@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -18,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
+import { getRestaurantLogo } from "@/constants/restaurantAssets";
 import { useListRestaurants } from "@workspace/api-client-react";
 
 const C = Colors.light;
@@ -133,9 +135,17 @@ export default function HomeScreen() {
               style={({ pressed }) => [styles.card, { opacity: pressed ? 0.92 : 1 }]}
               onPress={() => router.push({ pathname: "/restaurant/[id]", params: { id: item.id } })}
             >
-              <View style={styles.cardImagePlaceholder}>
-                <Feather name="coffee" size={36} color={C.tint} />
-              </View>
+              {getRestaurantLogo(item.id) ? (
+                <Image
+                  source={getRestaurantLogo(item.id)!}
+                  style={styles.cardImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={styles.cardImagePlaceholder}>
+                  <Feather name="coffee" size={36} color={C.tint} />
+                </View>
+              )}
               <View style={styles.cardBody}>
                 <View style={styles.cardHeader}>
                   <Text style={styles.cardName}>{item.name}</Text>
@@ -339,6 +349,12 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
     flexDirection: "row",
+  },
+  cardImage: {
+    width: 90,
+    height: 90,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
   },
   cardImagePlaceholder: {
     width: 90,

@@ -25,8 +25,8 @@ async function seed() {
         category: "Pizza",
       },
       {
-        name: "Döner Usta",
-        description: "Günlük taze döner ve Türk mutfağı lezzetleri",
+        name: "ÇD Döner",
+        description: "Gülümseten lezzet - Günlük taze döner ve Türk mutfağı lezzetleri",
         imageUrl: null,
         rating: 4.9,
         deliveryTime: "15-25 dk",

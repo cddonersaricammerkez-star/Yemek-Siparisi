@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -16,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
+import { getRestaurantLogo } from "@/constants/restaurantAssets";
 import { useGetRestaurant } from "@workspace/api-client-react";
 import type { MenuItem } from "@workspace/api-client-react";
 
@@ -124,7 +126,15 @@ export default function RestaurantScreen() {
       {/* Restaurant Info */}
       <View style={styles.restaurantInfo}>
         <View style={styles.restaurantIconWrap}>
-          <Feather name="coffee" size={32} color={C.tint} />
+          {getRestaurantLogo(restaurant.id) ? (
+            <Image
+              source={getRestaurantLogo(restaurant.id)!}
+              style={styles.restaurantLogoImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <Feather name="coffee" size={32} color={C.tint} />
+          )}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.restaurantName}>{restaurant.name}</Text>
@@ -294,6 +304,11 @@ const styles = StyleSheet.create({
     backgroundColor: `${C.tint}12`,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  restaurantLogoImage: {
+    width: 70,
+    height: 70,
   },
   restaurantName: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text, marginBottom: 4 },
   restaurantDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginBottom: 8 },
