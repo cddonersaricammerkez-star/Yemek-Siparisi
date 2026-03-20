@@ -1,22 +1,24 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Yemek Sipariş Uygulaması API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: restaurants
+    description: Restaurant operations
+  - name: orders
+    description: Order operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +26,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /restaurants:
+    get:
+      operationId: listRestaurants
+      tags: [restaurants]
+      summary: Restoranları listele
+      responses:
+        "200":
+          description: Restoran listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Restaurant"
+
+  /restaurants/{id}:
+    get:
+      operationId: getRestaurant
+      tags: [restaurants]
+      summary: Restoran detayı ve menüsü
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Restoran detayı
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantWithMenu"
+        "404":
+          description: Restoran bulunamadı
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /orders:
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Sipariş oluştur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "201":
+          description: Sipariş oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Geçersiz istek
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /orders/admin:
+    get:
+      operationId: listAdminOrders
+      tags: [orders]
+      summary: Admin - tüm siparişleri listele
+      responses:
+        "200":
+          description: Sipariş listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderWithItems"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +117,166 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Restaurant:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        imageUrl:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: float
+        deliveryTime:
+          type: string
+        minOrder:
+          type: number
+        category:
+          type: string
+      required:
+        - id
+        - name
+        - description
+        - rating
+        - deliveryTime
+        - minOrder
+        - category
+
+    MenuItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+          nullable: true
+        category:
+          type: string
+      required:
+        - id
+        - restaurantId
+        - name
+        - description
+        - price
+        - category
+
+    RestaurantWithMenu:
+      allOf:
+        - $ref: "#/components/schemas/Restaurant"
+        - type: object
+          properties:
+            menuItems:
+              type: array
+              items:
+                $ref: "#/components/schemas/MenuItem"
+          required:
+            - menuItems
+
+    OrderItem:
+      type: object
+      properties:
+        menuItemId:
+          type: integer
+        quantity:
+          type: integer
+        name:
+          type: string
+        price:
+          type: number
+      required:
+        - menuItemId
+        - quantity
+        - name
+        - price
+
+    CreateOrderRequest:
+      type: object
+      properties:
+        phoneNumber:
+          type: string
+        restaurantId:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        note:
+          type: string
+          nullable: true
+        paymentMethod:
+          type: string
+          enum: [cash, card]
+        totalPrice:
+          type: number
+      required:
+        - phoneNumber
+        - restaurantId
+        - items
+        - paymentMethod
+        - totalPrice
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        phoneNumber:
+          type: string
+        restaurantId:
+          type: integer
+        note:
+          type: string
+          nullable: true
+        paymentMethod:
+          type: string
+        totalPrice:
+          type: number
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - phoneNumber
+        - restaurantId
+        - paymentMethod
+        - totalPrice
+        - status
+        - createdAt
+
+    OrderWithItems:
+      allOf:
+        - $ref: "#/components/schemas/Order"
+        - type: object
+          properties:
+            restaurantName:
+              type: string
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrderItem"
+          required:
+            - restaurantName
+            - items
