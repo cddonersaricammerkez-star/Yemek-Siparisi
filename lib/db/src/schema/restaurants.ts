@@ -39,6 +39,14 @@ export const couriersTable = pgTable("couriers", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const cashCollectionsTable = pgTable("cash_collections", {
+  id: serial("id").primaryKey(),
+  courierId: integer("courier_id").notNull().references(() => couriersTable.id),
+  amount: real("amount").notNull(),
+  note: text("note"),
+  collectedAt: timestamp("collected_at").defaultNow().notNull(),
+});
+
 export const ordersTable = pgTable("orders", {
   id: serial("id").primaryKey(),
   dailyNumber: integer("daily_number"),
@@ -105,11 +113,13 @@ export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit(
 export const insertMenuItemSchema = createInsertSchema(menuItemsTable).omit({ id: true, createdAt: true });
 export const insertOrderSchema = createInsertSchema(ordersTable).omit({ id: true, createdAt: true });
 export const insertCourierSchema = createInsertSchema(couriersTable).omit({ id: true, createdAt: true });
+export const insertCashCollectionSchema = createInsertSchema(cashCollectionsTable).omit({ id: true, collectedAt: true });
 
 export type Restaurant = typeof restaurantsTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;
 export type Order = typeof ordersTable.$inferSelect;
 export type Courier = typeof couriersTable.$inferSelect;
+export type CashCollection = typeof cashCollectionsTable.$inferSelect;
 export type InsertRestaurant = z.infer<typeof insertRestaurantSchema>;
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;

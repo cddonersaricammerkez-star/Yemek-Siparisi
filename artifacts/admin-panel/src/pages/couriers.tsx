@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type Courier = {
@@ -9,6 +9,13 @@ type Courier = {
   phone: string;
   isActive: boolean;
   createdAt: string;
+};
+
+type CashSummary = {
+  cashEarned: number;
+  cashCollected: number;
+  pendingCash: number;
+  collections: { id: number; amount: number; note: string | null; collectedAt: string }[];
 };
 
 function useCouriers() {
@@ -30,6 +37,9 @@ function useCouriers() {
   return { couriers, loading, refresh: fetchAll };
 }
 
+const formatCurrency = (n: number) =>
+  new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n);
+
 export default function Couriers() {
   const { couriers, loading, refresh } = useCouriers();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -37,6 +47,11 @@ export default function Couriers() {
   const [form, setForm] = useState({ firstName: "", lastName: "", phone: "", isActive: true });
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+
+  const [collectingCourier, setCollectingCourier] = useState<Courier | null>(null);
+  const [collectAmount, setCollectAmount] = useState("");
+  const [collectNote, setCollectNote] = useState("");
+  const [collecting, setCollecting] = useState(false);
 
   const resetForm = () => { setForm({ firstName: "", lastName: "", phone: "", isActive: true }); setEditingId(null); };
 
@@ -97,6 +112,32 @@ export default function Couriers() {
     }
   };
 
+  const handleCollect = async () => {
+    if (!collectingCourier) return;
+    const amount = parseFloat(collectAmount.replace(",", "."));
+    if (!amount || amount <= 0) {
+      toast({ title: "Geçerli bir tutar girin", variant: "destructive" });
+      return;
+    }
+    setCollecting(true);
+    try {
+      const res = await fetch(`/api/couriers/${collectingCourier.id}/collect-cash`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, note: collectNote || undefined }),
+      });
+      if (!res.ok) throw new Error();
+      toast({ title: "Tahsilat kaydedildi", description: `${formatCurrency(amount)} tahsil edildi.` });
+      setCollectingCourier(null);
+      setCollectAmount("");
+      setCollectNote("");
+    } catch {
+      toast({ title: "Hata", description: "Tahsilat kaydedilemedi.", variant: "destructive" });
+    } finally {
+      setCollecting(false);
+    }
+  };
+
   const activeCouriers = couriers.filter(c => c.isActive);
   const inactiveCouriers = couriers.filter(c => !c.isActive);
 
@@ -131,7 +172,14 @@ export default function Couriers() {
             <div className="space-y-3">
               <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wide">Aktif ({activeCouriers.length})</h2>
               {activeCouriers.map(c => (
-                <CourierRow key={c.id} courier={c} onEdit={openEdit} onDelete={handleDelete} onToggle={handleToggleActive} />
+                <CourierRow
+                  key={c.id}
+                  courier={c}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                  onToggle={handleToggleActive}
+                  onCollect={() => setCollectingCourier(c)}
+                />
               ))}
             </div>
           )}
@@ -139,13 +187,88 @@ export default function Couriers() {
             <div className="space-y-3">
               <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wide">Pasif ({inactiveCouriers.length})</h2>
               {inactiveCouriers.map(c => (
-                <CourierRow key={c.id} courier={c} onEdit={openEdit} onDelete={handleDelete} onToggle={handleToggleActive} />
+                <CourierRow
+                  key={c.id}
+                  courier={c}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                  onToggle={handleToggleActive}
+                  onCollect={() => setCollectingCourier(c)}
+                />
               ))}
             </div>
           )}
         </div>
       )}
 
+      {/* Nakit Tahsilat Modalı */}
+      {collectingCourier && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => { setCollectingCourier(null); setCollectAmount(""); setCollectNote(""); }} />
+          <div className="bg-card w-full max-w-sm rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden">
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-green-50 dark:bg-green-950/30">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-green-500/10 rounded-full flex items-center justify-center">
+                  <Banknote className="w-5 h-5 text-green-600" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">Nakit Tahsil Et</h2>
+                  <p className="text-xs text-muted-foreground">{collectingCourier.firstName} {collectingCourier.lastName}</p>
+                </div>
+              </div>
+              <button onClick={() => { setCollectingCourier(null); setCollectAmount(""); setCollectNote(""); }} className="p-2 hover:bg-black/5 rounded-full transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold">Tahsil Edilen Tutar <span className="text-destructive">*</span></label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={collectAmount}
+                    onChange={e => setCollectAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full px-4 py-3 pr-12 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/50 text-lg font-bold"
+                    autoFocus
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">₺</span>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-muted-foreground">Not (opsiyonel)</label>
+                <input
+                  value={collectNote}
+                  onChange={e => setCollectNote(e.target.value)}
+                  placeholder="Örn: Akşam tahsilatı"
+                  className="w-full px-4 py-2.5 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/50 text-sm"
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { setCollectingCourier(null); setCollectAmount(""); setCollectNote(""); }}
+                  className="flex-1 py-3 font-semibold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
+                >
+                  İptal
+                </button>
+                <button
+                  onClick={handleCollect}
+                  disabled={collecting || !collectAmount}
+                  className="flex-1 py-3 font-bold rounded-xl bg-green-600 hover:bg-green-700 text-white transition-colors disabled:opacity-70 flex items-center justify-center gap-2"
+                >
+                  <Banknote className="w-4 h-4" />
+                  {collecting ? "Kaydediliyor..." : "Tahsil Et"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Kurye Ekle/Düzenle Modalı */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
           <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => { setIsModalOpen(false); resetForm(); }} />
@@ -215,42 +338,107 @@ export default function Couriers() {
   );
 }
 
-function CourierRow({ courier, onEdit, onDelete, onToggle }: {
+function CourierRow({ courier, onEdit, onDelete, onToggle, onCollect }: {
   courier: Courier;
   onEdit: (c: Courier) => void;
   onDelete: (id: number) => void;
   onToggle: (c: Courier) => void;
+  onCollect: () => void;
 }) {
+  const [summary, setSummary] = useState<CashSummary | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/couriers/${courier.id}/cash-summary`)
+      .then(r => r.json())
+      .then(setSummary)
+      .catch(() => {});
+  }, [courier.id]);
+
   return (
-    <div className={`bg-card border rounded-2xl px-5 py-4 flex items-center justify-between gap-4 shadow-subtle transition-opacity ${!courier.isActive ? "opacity-60" : ""}`}>
-      <div className="flex items-center gap-4">
-        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-          <span className="text-sm font-bold text-primary">{courier.firstName[0]}{courier.lastName[0]}</span>
-        </div>
-        <div>
-          <p className="font-bold text-sm text-foreground">{courier.firstName} {courier.lastName}</p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <Phone className="w-3 h-3 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground">{courier.phone}</span>
+    <div className={`bg-card border rounded-2xl shadow-subtle transition-opacity ${!courier.isActive ? "opacity-60" : ""}`}>
+      <div className="px-5 py-4 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <span className="text-sm font-bold text-primary">{courier.firstName[0]}{courier.lastName[0]}</span>
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold text-sm text-foreground">{courier.firstName} {courier.lastName}</p>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <Phone className="w-3 h-3 text-muted-foreground" />
+              <span className="text-xs text-muted-foreground">{courier.phone}</span>
+            </div>
           </div>
         </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {summary && summary.pendingCash > 0 && (
+            <button
+              onClick={() => setExpanded(e => !e)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 hover:bg-amber-200 transition-colors"
+            >
+              <Banknote className="w-3 h-3" />
+              {formatCurrency(summary.pendingCash)}
+              {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          )}
+          <button
+            onClick={onCollect}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-400 transition-colors"
+            title="Nakit Tahsil Et"
+          >
+            <Banknote className="w-3 h-3" /> Tahsil
+          </button>
+          <button
+            onClick={() => onToggle(courier)}
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all ${
+              courier.isActive ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20" : "bg-secondary text-muted-foreground hover:bg-secondary/80"
+            }`}
+          >
+            {courier.isActive ? <><CheckCircle className="w-3 h-3" /> Aktif</> : <><XCircle className="w-3 h-3" /> Pasif</>}
+          </button>
+          <button onClick={() => onEdit(courier)} className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
+            <Edit2 className="w-4 h-4" />
+          </button>
+          <button onClick={() => onDelete(courier.id)} className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <button
-          onClick={() => onToggle(courier)}
-          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all ${
-            courier.isActive ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20" : "bg-secondary text-muted-foreground hover:bg-secondary/80"
-          }`}
-        >
-          {courier.isActive ? <><CheckCircle className="w-3 h-3" /> Aktif</> : <><XCircle className="w-3 h-3" /> Pasif</>}
-        </button>
-        <button onClick={() => onEdit(courier)} className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
-          <Edit2 className="w-4 h-4" />
-        </button>
-        <button onClick={() => onDelete(courier.id)} className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
-          <Trash2 className="w-4 h-4" />
-        </button>
-      </div>
+
+      {expanded && summary && (
+        <div className="border-t border-border/60 px-5 py-4 space-y-3">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="bg-secondary/40 rounded-xl p-3">
+              <p className="text-xs text-muted-foreground mb-0.5">Toplam Nakit</p>
+              <p className="font-bold text-sm">{formatCurrency(summary.cashEarned)}</p>
+            </div>
+            <div className="bg-green-50 dark:bg-green-950/20 rounded-xl p-3">
+              <p className="text-xs text-muted-foreground mb-0.5">Tahsil Edildi</p>
+              <p className="font-bold text-sm text-green-600">{formatCurrency(summary.cashCollected)}</p>
+            </div>
+            <div className="bg-amber-50 dark:bg-amber-950/20 rounded-xl p-3">
+              <p className="text-xs text-muted-foreground mb-0.5">Bekleyen</p>
+              <p className="font-bold text-sm text-amber-600">{formatCurrency(summary.pendingCash)}</p>
+            </div>
+          </div>
+          {summary.collections.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-muted-foreground uppercase">Son Tahsilatlar</p>
+              {summary.collections.slice(0, 5).map(c => (
+                <div key={c.id} className="flex items-center justify-between text-sm px-3 py-2 bg-secondary/30 rounded-lg">
+                  <div>
+                    <span className="font-semibold text-green-600">{formatCurrency(c.amount)}</span>
+                    {c.note && <span className="text-muted-foreground ml-2 text-xs">· {c.note}</span>}
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(c.collectedAt).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
