@@ -376,14 +376,6 @@ export default function Couriers() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            {hasPin && (
-              <button
-                onClick={handlePinRemove}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg text-destructive hover:bg-destructive/10 transition-colors"
-              >
-                Kaldır
-              </button>
-            )}
             <button
               onClick={openPinSet}
               className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
