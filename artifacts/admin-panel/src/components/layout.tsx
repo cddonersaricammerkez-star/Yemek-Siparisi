@@ -14,7 +14,7 @@ import { CampaignModal } from "@/components/campaign-modal";
 const API = "/api";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Genel Bakış", icon: LayoutDashboard },
   { href: "/orders", label: "Siparişler", icon: ShoppingBag },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
   { href: "/accounting", label: "Raporlar", icon: PieChart },
