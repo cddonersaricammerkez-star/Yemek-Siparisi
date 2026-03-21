@@ -27,14 +27,14 @@ const CD_DONER_ID = 3;
 const CD_DONER_LOGO = require("@/assets/images/cd-doner-logo.jpeg");
 const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
-const SOCIAL_PLATFORMS: Record<string, { name: string; icon: string; color: string }> = {
-  instagram: { name: "Instagram", icon: "instagram", color: "#E1306C" },
-  tiktok: { name: "TikTok", icon: "video", color: "#000000" },
-  twitter: { name: "Twitter", icon: "twitter", color: "#1DA1F2" },
-  facebook: { name: "Facebook", icon: "facebook", color: "#1877F2" },
-  youtube: { name: "YouTube", icon: "youtube", color: "#FF0000" },
-  whatsapp: { name: "WhatsApp", icon: "message-circle", color: "#25D366" },
-  website: { name: "Web Sitesi", icon: "globe", color: "#6366F1" },
+const SOCIAL_PLATFORMS: Record<string, { name: string; emoji: string; color: string }> = {
+  instagram: { name: "Instagram", emoji: "📷", color: "#E1306C" },
+  tiktok: { name: "TikTok", emoji: "🎵", color: "#010101" },
+  twitter: { name: "Twitter", emoji: "🐦", color: "#1DA1F2" },
+  facebook: { name: "Facebook", emoji: "👍", color: "#1877F2" },
+  youtube: { name: "YouTube", emoji: "▶", color: "#FF0000" },
+  whatsapp: { name: "WhatsApp", emoji: "💬", color: "#25D366" },
+  website: { name: "Web Sitesi", emoji: "🌐", color: "#6366F1" },
 };
 
 type FlatRow =
@@ -389,9 +389,9 @@ export default function MenuScreen() {
               <Pressable
                 key={link.id}
                 onPress={() => Linking.openURL(link.url).catch(() => {})}
-                style={[styles.socialBtn, { backgroundColor: cfg.color + "18" }]}
+                style={[styles.socialBtn, { backgroundColor: cfg.color + "20" }]}
               >
-                <Feather name={cfg.icon as any} size={15} color={cfg.color} />
+                <Text style={styles.socialEmoji}>{cfg.emoji}</Text>
                 <Text style={[styles.socialLabel, { color: cfg.color }]}>
                   {link.label || cfg.name}
                 </Text>
@@ -637,6 +637,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
+  },
+  socialEmoji: {
+    fontSize: 16,
   },
   socialLabel: {
     fontSize: 12,
