@@ -13,6 +13,7 @@ export const restaurantsTable = pgTable("restaurants", {
   category: text("category").notNull(),
   isOpen: boolean("is_open").notNull().default(true),
   closedUntil: timestamp("closed_until"),
+  collectionPin: text("collection_pin"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
