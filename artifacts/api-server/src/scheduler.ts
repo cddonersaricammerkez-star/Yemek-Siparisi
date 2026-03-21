@@ -64,7 +64,11 @@ function getNextOpenDatetime(hours: DayHours[], utcFrom: Date): Date {
 async function tick() {
   try {
     const [restaurant] = await db
-      .select({ isOpen: restaurantsTable.isOpen, closedUntil: restaurantsTable.closedUntil })
+      .select({
+        isOpen: restaurantsTable.isOpen,
+        closedUntil: restaurantsTable.closedUntil,
+        schedulerOverride: restaurantsTable.schedulerOverride,
+      })
       .from(restaurantsTable)
       .where(eq(restaurantsTable.id, RESTAURANT_ID));
 
@@ -86,11 +90,11 @@ async function tick() {
     const timeStr = `${String(istNow.getUTCHours()).padStart(2, "0")}:${String(istNow.getUTCMinutes()).padStart(2, "0")}`;
 
     if (restaurant.isOpen) {
-      if (!withinHours) {
+      if (!withinHours && !restaurant.schedulerOverride) {
         const nextOpen = getNextOpenDatetime(hours, utcNow);
         await db
           .update(restaurantsTable)
-          .set({ isOpen: false, closedUntil: nextOpen })
+          .set({ isOpen: false, closedUntil: nextOpen, schedulerOverride: false })
           .where(eq(restaurantsTable.id, RESTAURANT_ID));
         logger.info(
           { istanbulTime: timeStr, nextOpen: nextOpen.toISOString() },

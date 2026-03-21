@@ -87,8 +87,10 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
   const [closedUntil, setClosedUntil] = useState<Date | null>(null);
+  const [schedulerOverride, setSchedulerOverride] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [showCloseMenu, setShowCloseMenu] = useState(false);
+  const [showOpenMenu, setShowOpenMenu] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
   const closeMenuRef = useRef<HTMLDivElement>(null);
@@ -109,6 +111,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
       .then(d => {
         setIsOpen(d.isOpen ?? true);
         setClosedUntil(d.closedUntil ? new Date(d.closedUntil) : null);
+        setSchedulerOverride(d.schedulerOverride ?? false);
       })
       .catch(() => setIsOpen(true));
   };
@@ -132,24 +135,31 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
     const handler = (e: MouseEvent) => {
       if (closeMenuRef.current && !closeMenuRef.current.contains(e.target as Node)) {
         setShowCloseMenu(false);
+        setShowOpenMenu(false);
       }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const setStatus = async (open: boolean, until?: Date | null) => {
+  const setStatus = async (open: boolean, until?: Date | null, override?: boolean) => {
     setTogglingStatus(true);
     setShowCloseMenu(false);
+    setShowOpenMenu(false);
     try {
       const res = await fetch(`${API}/restaurant-status`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isOpen: open, closedUntil: until ? until.toISOString() : null }),
+        body: JSON.stringify({
+          isOpen: open,
+          closedUntil: until ? until.toISOString() : null,
+          schedulerOverride: override ?? false,
+        }),
       });
       const data = await res.json();
       setIsOpen(data.isOpen);
       setClosedUntil(data.closedUntil ? new Date(data.closedUntil) : null);
+      setSchedulerOverride(data.schedulerOverride ?? false);
     } catch {}
     setTogglingStatus(false);
   };
@@ -288,20 +298,26 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
               <div className="relative" ref={closeMenuRef}>
                 {isOpen ? (
                   <button
-                    onClick={() => setShowCloseMenu(v => !v)}
+                    onClick={() => { setShowCloseMenu(v => !v); setShowOpenMenu(false); }}
                     disabled={togglingStatus}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 bg-emerald-500/10 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/20"
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 ${
+                      schedulerOverride
+                        ? "bg-amber-500/10 border-amber-500/30 text-amber-600 hover:bg-amber-500/20"
+                        : "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/20"
+                    }`}
                   >
                     {togglingStatus ? (
                       <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
                     ) : (
                       <Power className="w-3.5 h-3.5" />
                     )}
-                    <span className="hidden sm:inline">Açık</span>
+                    <span className="hidden sm:inline">
+                      {schedulerOverride ? "Manuel Açık" : "Açık"}
+                    </span>
                   </button>
                 ) : (
                   <button
-                    onClick={() => setStatus(true, null)}
+                    onClick={() => { setShowOpenMenu(v => !v); setShowCloseMenu(false); }}
                     disabled={togglingStatus}
                     className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 bg-red-500/10 border-red-500/30 text-red-600 hover:bg-red-500/20"
                   >
@@ -316,6 +332,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                   </button>
                 )}
 
+                {/* Kapatma seçenekleri */}
                 <AnimatePresence>
                   {showCloseMenu && (
                     <motion.div
@@ -343,6 +360,43 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                           {opt.label}
                         </button>
                       ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Açma seçenekleri */}
+                <AnimatePresence>
+                  {showOpenMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.95 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 top-full mt-2 w-52 bg-card border border-border rounded-2xl shadow-xl z-50 overflow-hidden"
+                    >
+                      <div className="px-3 py-2 border-b border-border">
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Nasıl açılsın?</p>
+                      </div>
+                      <button
+                        onClick={() => setStatus(true, null, false)}
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary flex items-center gap-2 text-emerald-600"
+                      >
+                        <Power className="w-3.5 h-3.5 opacity-70 flex-shrink-0" />
+                        <div>
+                          <p>Normal Aç</p>
+                          <p className="text-[11px] font-normal text-muted-foreground">Saatler dışında kapanır</p>
+                        </div>
+                      </button>
+                      <button
+                        onClick={() => setStatus(true, null, true)}
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-amber-50 dark:hover:bg-amber-950/30 flex items-center gap-2 text-amber-600"
+                      >
+                        <Power className="w-3.5 h-3.5 opacity-70 flex-shrink-0" />
+                        <div>
+                          <p>Manuel Aç</p>
+                          <p className="text-[11px] font-normal text-muted-foreground">Siz kapatana kadar açık kalır</p>
+                        </div>
+                      </button>
                     </motion.div>
                   )}
                 </AnimatePresence>
