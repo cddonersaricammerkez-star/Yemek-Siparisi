@@ -147,16 +147,14 @@ export default function MenuScreen() {
   const allItems = restaurant?.menuItems ?? [];
 
   useEffect(() => {
-    const runScroll = () => {
-      scrollAnim.setValue(320);
-      Animated.timing(scrollAnim, {
-        toValue: -(bannerWidth.current + 40),
-        duration: 12000,
-        useNativeDriver: true,
-      }).start(({ finished }) => { if (finished) runScroll(); });
-    };
-    const t = setTimeout(runScroll, 600);
-    return () => clearTimeout(t);
+    scrollAnim.setValue(1);
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(scrollAnim, { toValue: 0.25, duration: 700, useNativeDriver: true }),
+        Animated.timing(scrollAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
+      ])
+    ).start();
+    return () => scrollAnim.stopAnimation();
   }, []);
 
   // Geri sayım timer — closedUntil varsa ona, yoksa sonraki açılış saatine
@@ -408,9 +406,9 @@ export default function MenuScreen() {
         onPress={() => router.push("/campaigns")}
         style={styles.campaignsNavBtn}
       >
-        <Feather name="tag" size={15} color={C.tint} />
+        <Feather name="tag" size={16} color="#fff" />
         <Text style={styles.campaignsNavBtnText}>Kampanyalar</Text>
-        <Feather name="chevron-right" size={15} color={C.tint} />
+        <Feather name="chevron-right" size={16} color="#fff" />
       </Pressable>
 
       {/* ── Campaign Banner ── always visible ── */}
@@ -418,13 +416,11 @@ export default function MenuScreen() {
         <Feather name="tag" size={13} color="#fff" />
         <View style={styles.campaignBannerTrack}>
           <Animated.Text
-            style={[styles.campaignBannerText, { transform: [{ translateX: scrollAnim }] }]}
-            onLayout={e => { bannerWidth.current = e.nativeEvent.layout.width; }}
-            numberOfLines={1}
+            style={[styles.campaignBannerText, { opacity: scrollAnim }]}
           >
             {activeCampaign
-              ? `🔥 ${activeCampaign.title} — Güncel kampanyalar için "Kampanyalar" butonuna tıklayın!          `
-              : "🎯 Kampanyaları buradan takip edin — Güncel fırsatları kaçırmayın!          "}
+              ? `🔥 ${activeCampaign.title}`
+              : "🎯 Güncel kampanyalar ve fırsatlar için Kampanyalar butonuna göz atın!"}
           </Animated.Text>
         </View>
       </View>
@@ -659,31 +655,30 @@ const styles = StyleSheet.create({
   },
   campaignBannerTrack: {
     flex: 1,
-    overflow: "hidden",
   },
   campaignBannerText: {
     fontSize: 18,
     fontWeight: "900",
     color: "#fff",
-    width: 900,
     letterSpacing: 0.3,
   },
 
   campaignsNavBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FF572212",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    justifyContent: "center",
+    backgroundColor: C.tint,
+    marginHorizontal: 16,
+    marginVertical: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+    borderRadius: 14,
     gap: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#FF572220",
   },
   campaignsNavBtnText: {
-    flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: "Inter_700Bold",
-    color: C.tint,
+    color: "#fff",
   },
 
   // Category tabs
