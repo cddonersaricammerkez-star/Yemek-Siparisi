@@ -147,44 +147,43 @@ export default function Orders() {
     const fmt = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
     const num = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",");
 
-    const rows = items.map(it => {
-      return `<tr>
-        <td style="width:38%">${it.name}</td>
-        <td style="text-align:center;width:12%">${it.quantity}</td>
-        <td style="text-align:right;width:25%">${num(it.price)}</td>
-        <td style="text-align:right;width:25%">${num(it.price * it.quantity)}</td>
-      </tr>`;
-    }).join("");
+    const rows = items.map(it => `<tr>
+      <td style="width:38%">${it.name}</td>
+      <td style="text-align:center;width:12%">${it.quantity}</td>
+      <td style="text-align:right;width:25%">${num(it.price)}</td>
+      <td style="text-align:right;width:25%">${num(it.price * it.quantity)}</td>
+    </tr>`).join("");
 
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/>
-<title>Adisyon #${order.id}</title>
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Courier New', monospace; font-size: 13px; width: 80mm; padding: 6mm; color: #000; }
-  .center { text-align: center; }
-  .title { font-size: 22px; font-weight: 900; letter-spacing: 2px; }
-  .subtitle { font-size: 13px; font-weight: 700; letter-spacing: 1px; margin-top: 2px; }
-  .divider { border-top: 1px dashed #000; margin: 6px 0; }
-  .info { font-size: 11px; margin: 4px 0; }
-  table { width: 100%; border-collapse: collapse; margin: 4px 0; }
-  td { padding: 2px 0; font-size: 12px; vertical-align: top; }
-  .total-row td { font-size: 14px; font-weight: 900; padding-top: 6px; }
-  .address { font-size: 11px; margin: 4px 0; word-break: break-word; }
-  .note { font-size: 11px; font-style: italic; margin-top: 2px; color: #333; }
-  .payment { font-size: 11px; margin-top: 2px; }
-  @media print { @page { margin: 0; size: 80mm auto; } }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Courier New',monospace;font-size:13px;width:80mm;padding:6mm;color:#000}
+  .center{text-align:center}
+  .title{font-size:22px;font-weight:900;letter-spacing:2px}
+  .subtitle{font-size:13px;font-weight:700;letter-spacing:1px;margin-top:2px}
+  .divider{border-top:1px dashed #000;margin:6px 0}
+  .info{font-size:11px;margin:4px 0}
+  table{width:100%;border-collapse:collapse;margin:4px 0}
+  td{padding:2px 0;font-size:12px;vertical-align:top}
+  .total-row td{font-size:14px;font-weight:900;padding-top:6px}
+  .address{font-size:11px;margin:4px 0;word-break:break-word}
+  .note{font-size:11px;font-style:italic;margin-top:2px;color:#333}
+  .payment{font-size:11px;margin-top:2px}
+  @media print{@page{margin:0;size:80mm auto}}
 </style></head><body>
-<div class="center">
-  <div class="title">ÇD DÖNER</div>
-  <div class="subtitle">SARIÇAM MERKEZ</div>
-</div>
+<div class="center"><div class="title">ÇD DÖNER</div><div class="subtitle">SARIÇAM MERKEZ</div></div>
 <div class="divider"></div>
-<div class="info">Sipariş No : #${order.id}</div>
+<div class="info">Sipariş No : #${(order as any).dailyNumber ?? order.id}</div>
 <div class="info">Tarih      : ${dateStr} ${timeStr}</div>
 <div class="info">Telefon    : ${order.phoneNumber}</div>
 <div class="divider"></div>
 <table>
-  <thead><tr><td style="width:38%"><b>Ürün</b></td><td style="text-align:center;width:12%"><b>Adet</b></td><td style="text-align:right;width:25%"><b>Fiyat</b></td><td style="text-align:right;width:25%"><b>Toplam</b></td></tr></thead>
+  <thead><tr>
+    <td style="width:38%"><b>Ürün</b></td>
+    <td style="text-align:center;width:12%"><b>Adet</b></td>
+    <td style="text-align:right;width:25%"><b>Fiyat</b></td>
+    <td style="text-align:right;width:25%"><b>Toplam</b></td>
+  </tr></thead>
   <tbody>${rows}</tbody>
 </table>
 <div class="divider"></div>
@@ -195,11 +194,30 @@ export default function Orders() {
 ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 <div class="divider"></div>
 <div class="center" style="font-size:11px;margin-top:4px">Afiyet olsun!</div>
-<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),800);}<\/script>
 </body></html>`;
 
-    const w = window.open("", "_blank", "width=420,height=600,toolbar=0,scrollbars=1");
-    if (w) { w.document.write(html); w.document.close(); }
+    // Remove any leftover print iframe
+    const old = document.getElementById("__cd-print-frame");
+    if (old) old.remove();
+
+    // Create hidden iframe — avoids popup window, dialog opens in same browser tab
+    const iframe = document.createElement("iframe");
+    iframe.id = "__cd-print-frame";
+    iframe.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:none;opacity:0;";
+    document.body.appendChild(iframe);
+
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    iframe.src = url;
+
+    iframe.onload = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch (_) {}
+      URL.revokeObjectURL(url);
+      setTimeout(() => iframe.remove(), 3000);
+    };
   };
 
   const handleConfirmReject = async () => {
