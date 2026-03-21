@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -50,6 +50,7 @@ export default function Orders() {
   const [isRejecting, setIsRejecting] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [assigningId, setAssigningId] = useState<number | null>(null);
+  const [previewOrder, setPreviewOrder] = useState<any | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -340,6 +341,13 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </div>
                     <div className="flex items-center gap-2">
                       <button
+                        onClick={() => setPreviewOrder(order)}
+                        title="Ön İzleme"
+                        className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button
                         onClick={() => printOrder(order)}
                         title="Adisyon Yazdır"
                         className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
@@ -529,6 +537,110 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
           </AnimatePresence>
         </div>
       )}
+
+      {/* Receipt Preview Modal */}
+      <AnimatePresence>
+        {previewOrder && (() => {
+          const o = previewOrder;
+          const items: { name: string; quantity: number; price: number }[] = o.items ?? [];
+          const date = new Date(o.createdAt);
+          const dateStr = date.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+          const timeStr = date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+          const fmtNum = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",");
+          const fmtTL = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+              onClick={() => setPreviewOrder(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.92, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.92, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                onClick={e => e.stopPropagation()}
+                className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
+              >
+                {/* Modal Header */}
+                <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+                  <span className="font-bold text-gray-800 text-base">Adisyon Ön İzleme</span>
+                  <button onClick={() => setPreviewOrder(null)} className="text-gray-400 hover:text-gray-700 transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Receipt Content */}
+                <div className="px-6 py-4 font-mono text-[12px] text-black bg-white">
+                  <div className="text-center mb-2">
+                    <div className="text-[20px] font-black tracking-widest">ÇD DÖNER</div>
+                    <div className="text-[11px] font-bold tracking-wide">SARIÇAM MERKEZ</div>
+                  </div>
+                  <hr className="border-dashed border-black my-2" />
+                  <div className="text-[11px] space-y-0.5">
+                    <div>Sipariş No : #{o.id}</div>
+                    <div>Tarih      : {dateStr} {timeStr}</div>
+                    <div>Telefon    : {o.phoneNumber}</div>
+                  </div>
+                  <hr className="border-dashed border-black my-2" />
+                  <table className="w-full text-[11px] border-collapse">
+                    <thead>
+                      <tr>
+                        <td className="font-bold w-[38%]">Ürün</td>
+                        <td className="font-bold text-center w-[12%]">Adet</td>
+                        <td className="font-bold text-right w-[25%]">Fiyat</td>
+                        <td className="font-bold text-right w-[25%]">Toplam</td>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((it, i) => (
+                        <tr key={i}>
+                          <td className="py-0.5">{it.name}</td>
+                          <td className="text-center py-0.5">{it.quantity}</td>
+                          <td className="text-right py-0.5">{fmtNum(it.price)}</td>
+                          <td className="text-right py-0.5">{fmtNum(it.price * it.quantity)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <hr className="border-dashed border-black my-2" />
+                  <div className="flex justify-between font-black text-[13px]">
+                    <span>TOPLAM</span>
+                    <span>{fmtTL(o.totalPrice)}</span>
+                  </div>
+                  <hr className="border-dashed border-black my-2" />
+                  <div className="text-[10px] space-y-0.5">
+                    <div>Adres: {o.deliveryAddress}</div>
+                    <div>Ödeme: {o.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
+                    {o.note && <div className="italic text-gray-600">Not: {o.note}</div>}
+                  </div>
+                  <hr className="border-dashed border-black my-2" />
+                  <div className="text-center text-[10px] text-gray-500">Afiyet olsun!</div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="flex gap-2 px-5 py-4 border-t border-gray-100">
+                  <button
+                    onClick={() => setPreviewOrder(null)}
+                    className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-semibold text-sm hover:bg-gray-50 transition-colors"
+                  >
+                    Kapat
+                  </button>
+                  <button
+                    onClick={() => { printOrder(o); setPreviewOrder(null); }}
+                    className="flex-1 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Printer className="w-4 h-4" />
+                    Yazdır
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
     </div>
   );
 }
