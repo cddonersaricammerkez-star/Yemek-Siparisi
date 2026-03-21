@@ -8,7 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
-import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ChevronsUpDown } from "lucide-react";
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -312,17 +312,25 @@ export default function Menu() {
               <form id="menu-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-foreground">Kategori <span className="text-destructive">*</span></label>
-                  <div className="relative">
-                    <select
-                      {...form.register("category")}
-                      className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm appearance-none pr-10 cursor-pointer"
-                    >
-                      <option value="">Kategori seçin...</option>
-                      {PREDEFINED_CATEGORIES.map(cat => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
-                    <ChevronsUpDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                  <div className="grid grid-cols-3 gap-2">
+                    {PREDEFINED_CATEGORIES.map(cat => {
+                      const selected = form.watch("category") === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          data-category={cat}
+                          onClick={() => form.setValue("category", cat, { shouldValidate: true })}
+                          className={`px-3 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all text-center ${
+                            selected
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border bg-secondary/50 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
                   </div>
                   {form.formState.errors.category && <p className="text-xs text-destructive">{form.formState.errors.category.message}</p>}
                 </div>
