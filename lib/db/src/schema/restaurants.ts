@@ -103,6 +103,16 @@ export const socialLinksTable = pgTable("social_links", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const personnelTable = pgTable("personnel", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  name: text("name").notNull(),
+  surname: text("surname").notNull(),
+  dailyWage: real("daily_wage").notNull().default(0),
+  offDays: jsonb("off_days").notNull().default([]),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const adminUsersTable = pgTable("admin_users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
