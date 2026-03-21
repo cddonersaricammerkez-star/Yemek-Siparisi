@@ -13,8 +13,8 @@ import type { AdminUser } from "@/App";
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/orders", label: "Siparişler", icon: ShoppingBag },
-  { href: "/accounting", label: "Muhasebe", icon: PieChart },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
+  { href: "/accounting", label: "Muhasebe", icon: PieChart },
   { href: "/couriers", label: "Kuryeler", icon: Bike },
   { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
   { href: "/admin-users", label: "Kullanıcılar", icon: Users },
