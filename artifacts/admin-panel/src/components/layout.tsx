@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Megaphone
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Megaphone, Zap
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
@@ -94,7 +94,13 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [showOpenMenu, setShowOpenMenu] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [busyUntil, setBusyUntilDate] = useState<Date | null>(null);
+  const [togglingBusy, setTogglingBusy] = useState(false);
+  const [showBusyMenu, setShowBusyMenu] = useState(false);
+  const [busyRemainingSec, setBusyRemainingSec] = useState<number | null>(null);
   const closeMenuRef = useRef<HTMLDivElement>(null);
+  const busyMenuRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
 
   const { data: orders = [] } = useListAdminOrders({
@@ -113,6 +119,8 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         setIsOpen(d.isOpen ?? true);
         setClosedUntil(d.closedUntil ? new Date(d.closedUntil) : null);
         setSchedulerOverride(d.schedulerOverride ?? false);
+        setIsBusy(d.isBusy ?? false);
+        setBusyUntilDate(d.busyUntil ? new Date(d.busyUntil) : null);
       })
       .catch(() => setIsOpen(true));
   };
@@ -133,15 +141,47 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   }, [isOpen, closedUntil]);
 
   useEffect(() => {
+    const interval = setInterval(() => {
+      if (isBusy && busyUntil) {
+        const diff = Math.max(0, Math.ceil((busyUntil.getTime() - Date.now()) / 1000));
+        setBusyRemainingSec(diff);
+        if (diff === 0) fetchStatus();
+      } else {
+        setBusyRemainingSec(null);
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isBusy, busyUntil]);
+
+  useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (closeMenuRef.current && !closeMenuRef.current.contains(e.target as Node)) {
         setShowCloseMenu(false);
         setShowOpenMenu(false);
       }
+      if (busyMenuRef.current && !busyMenuRef.current.contains(e.target as Node)) {
+        setShowBusyMenu(false);
+      }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  const setBusy = async (minutes: number | null) => {
+    setTogglingBusy(true);
+    setShowBusyMenu(false);
+    try {
+      const res = await fetch(`${API}/restaurant-status/busy`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ minutes }),
+      });
+      const data = await res.json();
+      setIsBusy(data.isBusy ?? false);
+      setBusyUntilDate(data.busyUntil ? new Date(data.busyUntil) : null);
+    } catch {}
+    setTogglingBusy(false);
+  };
 
   const setStatus = async (open: boolean, until?: Date | null, override?: boolean) => {
     setTogglingStatus(true);
@@ -293,6 +333,70 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
               <Tag className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Kampanya</span>
             </button>
+
+            {/* Yoğun Modu */}
+            <div className="relative" ref={busyMenuRef}>
+              {isBusy ? (
+                <button
+                  onClick={() => setBusy(null)}
+                  disabled={togglingBusy}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 bg-orange-500/15 border-orange-500/40 text-orange-600 hover:bg-orange-500/25 animate-pulse"
+                >
+                  {togglingBusy ? (
+                    <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Zap className="w-3.5 h-3.5" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {busyRemainingSec !== null ? fmtRemaining(busyRemainingSec) : "Yoğun"}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => setShowBusyMenu(v => !v)}
+                  disabled={togglingBusy}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 bg-orange-50 border-orange-200 text-orange-500 hover:bg-orange-100 dark:bg-orange-950/20 dark:border-orange-800/40 dark:text-orange-400 dark:hover:bg-orange-900/30"
+                >
+                  {togglingBusy ? (
+                    <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Zap className="w-3.5 h-3.5" />
+                  )}
+                  <span className="hidden sm:inline">Yoğun</span>
+                </button>
+              )}
+
+              <AnimatePresence>
+                {showBusyMenu && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.95 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 top-full mt-2 w-48 bg-card border border-border rounded-2xl shadow-xl z-50 overflow-hidden"
+                  >
+                    <div className="px-3 py-2 border-b border-border">
+                      <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Ne kadar yoğun?</p>
+                    </div>
+                    {[
+                      { label: "15 dakika", minutes: 15 },
+                      { label: "30 dakika", minutes: 30 },
+                      { label: "45 dakika", minutes: 45 },
+                      { label: "1 saat", minutes: 60 },
+                    ].map((opt) => (
+                      <button
+                        key={opt.label}
+                        onClick={() => setBusy(opt.minutes)}
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary flex items-center gap-2 text-foreground"
+                      >
+                        <Clock className="w-3.5 h-3.5 opacity-60 flex-shrink-0" />
+                        {opt.label}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             {/* Restaurant Open/Close Toggle */}
             {isOpen !== null && (

@@ -7,6 +7,7 @@ import {
   Animated,
   FlatList,
   Image,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -86,6 +87,8 @@ export default function MenuScreen() {
   const [activeCampaignCount, setActiveCampaignCount] = useState(0);
   const [activeCampaignTitle, setActiveCampaignTitle] = useState<string | null>(null);
   const [marqueeText, setMarqueeText] = useState("📱 WhatsApp üzerinden bize sipariş verin!");
+  const [isBusy, setIsBusy] = useState(false);
+  const [busyDismissed, setBusyDismissed] = useState(false);
   const marqueeX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -97,6 +100,9 @@ export default function MenuScreen() {
           const cu = d.closedUntil ? new Date(d.closedUntil) : null;
           setClosedUntil(cu);
           if (cu) setRemainingSec(Math.max(0, Math.round((cu.getTime() - Date.now()) / 1000)));
+          const busy = d.isBusy ?? false;
+          setIsBusy(busy);
+          if (!busy) setBusyDismissed(false);
         })
         .catch(() => setRestaurantOpen(true));
     };
@@ -365,6 +371,35 @@ export default function MenuScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
+      {/* ── Yoğun Uyarı Modalı ── */}
+      <Modal
+        visible={isBusy && !busyDismissed}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+      >
+        <View style={styles.busyOverlay}>
+          <View style={styles.busyCard}>
+            <View style={styles.busyIconWrap}>
+              <Feather name="clock" size={32} color="#E65100" />
+            </View>
+            <Text style={styles.busyTitle}>Restoran Şu An Yoğun</Text>
+            <Text style={styles.busyMessage}>
+              Siparişinizin teslimatı normalden daha uzun sürebilir. Yine de sipariş vermek ister misiniz?
+            </Text>
+            <Pressable
+              style={styles.busyConfirmBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setBusyDismissed(true);
+              }}
+            >
+              <Text style={styles.busyConfirmText}>Anladım, Devam Et</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       {/* ── Header ── */}
       <View style={styles.header}>
         <Image source={CD_DONER_LOGO} style={styles.logo} resizeMode="cover" />
@@ -581,6 +616,65 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
   },
   loadingText: { fontSize: 14, fontFamily: "Inter_400Regular", color: C.textSecondary },
+  busyOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  busyCard: {
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    padding: 28,
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 340,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  busyIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#FFF3E0",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  busyTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: "#1a1a1a",
+    textAlign: "center",
+    marginBottom: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  busyMessage: {
+    fontSize: 14,
+    color: "#666",
+    textAlign: "center",
+    lineHeight: 21,
+    marginBottom: 24,
+    fontFamily: "Inter_400Regular",
+  },
+  busyConfirmBtn: {
+    backgroundColor: "#FF5722",
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    width: "100%",
+    alignItems: "center",
+  },
+  busyConfirmText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
 
   // Header
   header: {

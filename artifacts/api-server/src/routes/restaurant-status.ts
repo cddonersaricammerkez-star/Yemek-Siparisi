@@ -40,6 +40,7 @@ router.get("/restaurant-status", async (_req, res) => {
         isOpen: restaurantsTable.isOpen,
         closedUntil: restaurantsTable.closedUntil,
         schedulerOverride: restaurantsTable.schedulerOverride,
+        busyUntil: restaurantsTable.busyUntil,
       })
       .from(restaurantsTable)
       .where(eq(restaurantsTable.id, RESTAURANT_ID));
@@ -47,8 +48,10 @@ router.get("/restaurant-status", async (_req, res) => {
     let isOpen = rows[0]?.isOpen ?? true;
     let closedUntil = rows[0]?.closedUntil ?? null;
     const schedulerOverride = rows[0]?.schedulerOverride ?? false;
+    let busyUntil = rows[0]?.busyUntil ?? null;
+    const now = new Date();
 
-    if (!isOpen && closedUntil && new Date(closedUntil) <= new Date()) {
+    if (!isOpen && closedUntil && new Date(closedUntil) <= now) {
       await db
         .update(restaurantsTable)
         .set({ isOpen: true, closedUntil: null })
@@ -57,10 +60,42 @@ router.get("/restaurant-status", async (_req, res) => {
       closedUntil = null;
     }
 
+    if (busyUntil && new Date(busyUntil) <= now) {
+      await db
+        .update(restaurantsTable)
+        .set({ busyUntil: null })
+        .where(eq(restaurantsTable.id, RESTAURANT_ID));
+      busyUntil = null;
+    }
+
+    const isBusy = busyUntil !== null && new Date(busyUntil) > now;
+
     res.json({
       isOpen,
       closedUntil: closedUntil ? closedUntil.toISOString() : null,
       schedulerOverride,
+      isBusy,
+      busyUntil: busyUntil ? busyUntil.toISOString() : null,
+    });
+  } catch {
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
+router.put("/restaurant-status/busy", async (req, res) => {
+  try {
+    const { minutes } = req.body;
+    let busyUntil: Date | null = null;
+    if (typeof minutes === "number" && minutes > 0) {
+      busyUntil = new Date(Date.now() + minutes * 60 * 1000);
+    }
+    await db
+      .update(restaurantsTable)
+      .set({ busyUntil })
+      .where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({
+      isBusy: busyUntil !== null,
+      busyUntil: busyUntil ? busyUntil.toISOString() : null,
     });
   } catch {
     res.status(500).json({ error: "DB hatası" });

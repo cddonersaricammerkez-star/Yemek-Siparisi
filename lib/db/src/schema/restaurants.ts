@@ -14,6 +14,7 @@ export const restaurantsTable = pgTable("restaurants", {
   isOpen: boolean("is_open").notNull().default(true),
   closedUntil: timestamp("closed_until"),
   schedulerOverride: boolean("scheduler_override").notNull().default(false),
+  busyUntil: timestamp("busy_until"),
   marqueeText: text("marquee_text").notNull().default("📱 WhatsApp üzerinden bize sipariş verin!"),
   collectionPin: text("collection_pin"),
   costTablePin: text("cost_table_pin"),
