@@ -72,13 +72,18 @@ export default function MenuScreen() {
   const [allWorkingHours, setAllWorkingHours] = useState<{ dayOfWeek: number; isOpen: boolean; openTime: string; closeTime: string }[]>([]);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const colonAnim = useRef(new Animated.Value(1)).current;
-  const [activeCampaign, setActiveCampaign] = useState<{ title: string } | null>(null);
+  const [activeCampaignCount, setActiveCampaignCount] = useState(0);
+  const [activeCampaignTitle, setActiveCampaignTitle] = useState<string | null>(null);
   const scrollAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     fetch(`${BASE_URL}/api/campaigns/active`)
       .then(r => r.json())
-      .then(d => setActiveCampaign(d ? { title: d.title } : null))
+      .then(d => {
+        const arr = Array.isArray(d) ? d : (d ? [d] : []);
+        setActiveCampaignCount(arr.length);
+        setActiveCampaignTitle(arr.length > 0 ? arr[0].title : null);
+      })
       .catch(() => {});
 
     fetch(`${BASE_URL}/api/restaurant-status`)
@@ -374,9 +379,11 @@ export default function MenuScreen() {
           <Animated.Text
             style={[styles.campaignBannerText, { opacity: scrollAnim }]}
           >
-            {activeCampaign
-              ? `🔥 ${activeCampaign.title}`
-              : "🎯 Güncel kampanyalar ve fırsatlar için Kampanyalar butonuna göz atın!"}
+            {activeCampaignCount > 1
+              ? `🔥 ${activeCampaignCount} kampanya aktif — kaçırmayın!`
+              : activeCampaignTitle
+                ? `🔥 ${activeCampaignTitle}`
+                : "🎯 Güncel kampanyalar ve fırsatlar için Kampanyalar butonuna göz atın!"}
           </Animated.Text>
         </View>
       </View>

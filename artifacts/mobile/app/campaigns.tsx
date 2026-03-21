@@ -7,6 +7,7 @@ import {
   FlatList,
   Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -46,22 +47,73 @@ function formatCurrency(n: number) {
   return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 0 }).format(n);
 }
 
+function itemKey(item: CampaignItem) {
+  return item.id != null ? item.id : -(Math.abs(item.name.split("").reduce((a, c) => a + c.charCodeAt(0), 0)) + 1);
+}
+
+function CampaignItemCard({ item, qty, onAdd, onDecrease }: { item: CampaignItem; qty: number; onAdd: () => void; onDecrease: () => void }) {
+  const img = getImageUrl(item.imageUrl);
+  const hasDiscount = item.discountPrice != null && item.discountPrice < item.price;
+  const effectivePrice = hasDiscount ? item.discountPrice! : item.price;
+
+  return (
+    <View style={styles.card}>
+      {img ? (
+        <Image source={{ uri: img }} style={styles.cardImg} resizeMode="cover" />
+      ) : (
+        <View style={[styles.cardImg, styles.cardImgPlaceholder]}>
+          <Feather name="image" size={32} color={C.textMuted} />
+        </View>
+      )}
+      <View style={styles.cardBody}>
+        {item.campaignLabel ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{item.campaignLabel}</Text>
+          </View>
+        ) : null}
+        <Text style={styles.cardName}>{item.name}</Text>
+        <Text style={styles.cardCategory}>{item.category}</Text>
+        <View style={styles.cardFooter}>
+          <View>
+            <Text style={styles.cardPrice}>{formatCurrency(effectivePrice)}</Text>
+            {hasDiscount && (
+              <Text style={styles.cardOrigPrice}>{formatCurrency(item.price)}</Text>
+            )}
+          </View>
+          {qty === 0 ? (
+            <Pressable onPress={onAdd} style={styles.addBtn}>
+              <Feather name="plus" size={20} color="#fff" />
+            </Pressable>
+          ) : (
+            <View style={styles.qtyRow}>
+              <Pressable onPress={onDecrease} style={styles.qtyBtn}>
+                <Text style={styles.qtyBtnText}>−</Text>
+              </Pressable>
+              <Text style={styles.qtyNum}>{qty}</Text>
+              <Pressable onPress={onAdd} style={styles.qtyBtn}>
+                <Text style={styles.qtyBtnText}>+</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function CampaignsScreen() {
   const insets = useSafeAreaInsets();
   const { addItem, items: cartItems, updateQuantity } = useCart();
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch(`${BASE_URL}/api/campaigns/active`)
       .then(r => r.json())
-      .then(d => setCampaign(d))
+      .then(d => setCampaigns(Array.isArray(d) ? d : []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
-
-  const itemKey = (item: CampaignItem) =>
-    item.id != null ? item.id : -(Math.abs(item.name.split("").reduce((a, c) => a + c.charCodeAt(0), 0)) + 1);
 
   const getQty = (item: CampaignItem) =>
     cartItems.find(i => i.menuItemId === itemKey(item))?.quantity ?? 0;
@@ -82,6 +134,8 @@ export default function CampaignsScreen() {
     }
   };
 
+  const hasItems = campaigns.some(c => c.items.length > 0);
+
   return (
     <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
       {/* Header */}
@@ -90,7 +144,10 @@ export default function CampaignsScreen() {
           <Feather name="arrow-left" size={22} color={C.text} />
         </Pressable>
         <View style={{ flex: 1, alignItems: "center" }}>
-          <Text style={styles.headerTitle}>{campaign?.title ?? "Kampanyalar"}</Text>
+          <Text style={styles.headerTitle}>Kampanyalar</Text>
+          {!loading && campaigns.length > 0 && (
+            <Text style={styles.headerSub}>{campaigns.length} kampanya aktif</Text>
+          )}
         </View>
         <Pressable onPress={() => router.push("/cart")} style={styles.backBtn}>
           <Feather name="shopping-cart" size={22} color={C.text} />
@@ -101,7 +158,7 @@ export default function CampaignsScreen() {
         <View style={styles.center}>
           <ActivityIndicator size="large" color={C.tint} />
         </View>
-      ) : !campaign || campaign.items.length === 0 ? (
+      ) : !hasItems ? (
         <View style={styles.center}>
           <View style={styles.emptyIcon}>
             <Feather name="tag" size={36} color={C.tint} />
@@ -111,65 +168,36 @@ export default function CampaignsScreen() {
           <Text style={styles.emptySubText}>Güncel fırsatları kaçırmamak için{"\n"}bizi takip etmeye devam edin.</Text>
         </View>
       ) : (
-        <FlatList
-          data={campaign.items}
-          keyExtractor={(i, idx) => i.id != null ? String(i.id) : `custom-${idx}`}
-          contentContainerStyle={styles.list}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => {
-            const img = getImageUrl(item.imageUrl);
-            const hasDiscount = item.discountPrice != null && item.discountPrice < item.price;
-            const effectivePrice = hasDiscount ? item.discountPrice! : item.price;
-            const qty = getQty(item);
-
-            return (
-              <View style={styles.card}>
-                {img ? (
-                  <Image source={{ uri: img }} style={styles.cardImg} resizeMode="cover" />
-                ) : (
-                  <View style={[styles.cardImg, styles.cardImgPlaceholder]}>
-                    <Feather name="image" size={32} color={C.textMuted} />
-                  </View>
-                )}
-
-                <View style={styles.cardBody}>
-                  {item.campaignLabel ? (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{item.campaignLabel}</Text>
-                    </View>
-                  ) : null}
-                  <Text style={styles.cardName}>{item.name}</Text>
-                  <Text style={styles.cardCategory}>{item.category}</Text>
-
-                  <View style={styles.cardFooter}>
-                    <View>
-                      <Text style={styles.cardPrice}>{formatCurrency(effectivePrice)}</Text>
-                      {hasDiscount && (
-                        <Text style={styles.cardOrigPrice}>{formatCurrency(item.price)}</Text>
-                      )}
-                    </View>
-
-                    {qty === 0 ? (
-                      <Pressable onPress={() => handleAdd(item)} style={styles.addBtn}>
-                        <Feather name="plus" size={20} color="#fff" />
-                      </Pressable>
-                    ) : (
-                      <View style={styles.qtyRow}>
-                        <Pressable onPress={() => handleDecrease(item)} style={styles.qtyBtn}>
-                          <Text style={styles.qtyBtnText}>−</Text>
-                        </Pressable>
-                        <Text style={styles.qtyNum}>{qty}</Text>
-                        <Pressable onPress={() => handleAdd(item)} style={styles.qtyBtn}>
-                          <Text style={styles.qtyBtnText}>+</Text>
-                        </Pressable>
-                      </View>
-                    )}
-                  </View>
+        >
+          {campaigns.map((campaign, cIdx) => (
+            <View key={campaign.id} style={[styles.campaignSection, cIdx > 0 && styles.campaignSectionTop]}>
+              {/* Campaign Header */}
+              <View style={styles.campaignHeader}>
+                <View style={styles.campaignDot} />
+                <Text style={styles.campaignTitle}>{campaign.title}</Text>
+                <View style={styles.campaignBadge}>
+                  <Text style={styles.campaignBadgeText}>{campaign.items.length} ürün</Text>
                 </View>
               </View>
-            );
-          }}
-        />
+
+              {/* Items */}
+              <View style={styles.itemsContainer}>
+                {campaign.items.map((item, idx) => (
+                  <CampaignItemCard
+                    key={item.id != null ? String(item.id) : `custom-${cIdx}-${idx}`}
+                    item={item}
+                    qty={getQty(item)}
+                    onAdd={() => handleAdd(item)}
+                    onDecrease={() => handleDecrease(item)}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
       )}
     </View>
   );
@@ -188,6 +216,7 @@ const styles = StyleSheet.create({
   },
   backBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   headerTitle: { fontSize: 17, fontWeight: "800", color: C.text },
+  headerSub: { fontSize: 12, color: C.tint, fontWeight: "600", marginTop: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 32 },
   emptyIcon: {
     width: 80, height: 80, borderRadius: 24,
@@ -198,7 +227,30 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 22, fontWeight: "900", color: C.text, textAlign: "center" },
   emptyText: { fontSize: 15, color: C.textSecondary, fontWeight: "600", textAlign: "center", lineHeight: 22 },
   emptySubText: { fontSize: 13, color: C.textMuted, fontWeight: "500", textAlign: "center", lineHeight: 20, marginTop: 4 },
-  list: { padding: 16, gap: 14 },
+  scrollContent: { paddingBottom: 32 },
+  campaignSection: { paddingHorizontal: 16, paddingTop: 20 },
+  campaignSectionTop: { paddingTop: 8 },
+  campaignHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: C.tint + "25",
+  },
+  campaignDot: {
+    width: 8, height: 8, borderRadius: 4, backgroundColor: C.tint,
+  },
+  campaignTitle: { fontSize: 18, fontWeight: "900", color: C.text, flex: 1 },
+  campaignBadge: {
+    backgroundColor: C.tint + "18",
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  campaignBadgeText: { fontSize: 11, fontWeight: "800", color: C.tint },
+  itemsContainer: { gap: 14 },
   card: {
     backgroundColor: C.card,
     borderRadius: 20,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Tag, Search, CheckSquare, Square, Loader2, Trash2, Plus, PlusCircle, ImagePlus, Image, Pencil } from "lucide-react";
+import { X, Tag, Search, CheckSquare, Square, Loader2, Trash2, Plus, PlusCircle, ImagePlus, Image, Pencil, ToggleLeft, ToggleRight, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/format";
 
@@ -30,10 +30,12 @@ interface SelectedMenuEntry {
   campaignPrice: string;
 }
 
-interface Campaign {
+interface CampaignSummary {
   id: number;
   title: string;
   isActive: boolean;
+  itemCount: number;
+  createdAt: string;
 }
 
 interface Props {
@@ -54,57 +56,68 @@ async function uploadImage(file: File): Promise<string> {
   });
   if (!metaRes.ok) throw new Error("URL alınamadı");
   const { uploadURL, objectPath } = await metaRes.json();
-  const putRes = await fetch(uploadURL, {
-    method: "PUT",
-    body: file,
-    headers: { "Content-Type": file.type || "image/jpeg" },
-  });
+  const putRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
   if (!putRes.ok) throw new Error("Yükleme başarısız");
   return objectPath as string;
 }
 
 export function CampaignModal({ onClose }: Props) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Editor state
+  const [view, setView] = useState<"list" | "editor">("list");
+  const [editingId, setEditingId] = useState<number | null>(null); // null = create new
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<Map<number, SelectedMenuEntry>>(new Map());
   const [customItems, setCustomItems] = useState<CustomItem[]>([]);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const { toast } = useToast();
 
-  useEffect(() => {
-    Promise.all([
-      fetch(`${API}/menu-items?restaurantId=3`).then(r => r.json()),
-      fetch(`${API}/campaigns/active`).then(r => r.json()),
-    ]).then(([items, activeCampaign]) => {
+  const loadData = async () => {
+    try {
+      const [items, camps] = await Promise.all([
+        fetch(`${API}/menu-items?restaurantId=3`).then(r => r.json()),
+        fetch(`${API}/campaigns`).then(r => r.json()),
+      ]);
       setMenuItems((items || []).filter((i: MenuItem) => i.available));
-      if (activeCampaign) {
-        setCampaign({ id: activeCampaign.id, title: activeCampaign.title, isActive: true });
-        setTitle(activeCampaign.title);
-      }
-    }).catch(() => {}).finally(() => setLoading(false));
-  }, []);
+      setCampaigns(camps || []);
+    } catch {
+      toast({ title: "Veriler yüklenemedi", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const handleEdit = async () => {
+  useEffect(() => { loadData(); }, []);
+
+  const openCreate = () => {
+    setEditingId(null);
+    setTitle("");
+    setSelected(new Map());
+    setCustomItems([]);
+    setSearch("");
+    setView("editor");
+  };
+
+  const openEdit = async (id: number) => {
     setLoadingEdit(true);
     try {
-      const raw = await fetch(`${API}/campaigns/active/raw`).then(r => r.json());
+      const raw = await fetch(`${API}/campaigns/${id}/raw`).then(r => r.json());
       if (!raw) return;
+      setEditingId(id);
       setTitle(raw.title);
       const newSelected = new Map<number, SelectedMenuEntry>();
       const newCustom: CustomItem[] = [];
       for (const item of (raw.items as any[])) {
         if (item.type === "menu") {
-          newSelected.set(item.id, {
-            id: item.id,
-            campaignPrice: item.campaignPrice != null ? String(item.campaignPrice) : "",
-          });
+          newSelected.set(item.id, { id: item.id, campaignPrice: item.campaignPrice != null ? String(item.campaignPrice) : "" });
         } else {
           newCustom.push({
             _key: crypto.randomUUID(),
@@ -119,11 +132,42 @@ export function CampaignModal({ onClose }: Props) {
       }
       setSelected(newSelected);
       setCustomItems(newCustom);
-      setEditing(true);
+      setSearch("");
+      setView("editor");
     } catch {
-      toast({ title: "Düzenleme verileri yüklenemedi", variant: "destructive" });
+      toast({ title: "Kampanya verileri yüklenemedi", variant: "destructive" });
     } finally {
       setLoadingEdit(false);
+    }
+  };
+
+  const handleToggle = async (camp: CampaignSummary) => {
+    setTogglingId(camp.id);
+    try {
+      await fetch(`${API}/campaigns/${camp.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !camp.isActive }),
+      });
+      setCampaigns(prev => prev.map(c => c.id === camp.id ? { ...c, isActive: !c.isActive } : c));
+    } catch {
+      toast({ title: "Durum değiştirilemedi", variant: "destructive" });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Bu kampanyayı silmek istediğinize emin misiniz?")) return;
+    setDeletingId(id);
+    try {
+      await fetch(`${API}/campaigns/${id}`, { method: "DELETE" });
+      setCampaigns(prev => prev.filter(c => c.id !== id));
+      toast({ title: "Kampanya silindi" });
+    } catch {
+      toast({ title: "Silme başarısız", variant: "destructive" });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -133,9 +177,7 @@ export function CampaignModal({ onClose }: Props) {
       if (map.has(item.id)) {
         map.delete(item.id);
       } else {
-        const defaultPrice = item.discountPrice && item.discountPrice < item.price
-          ? String(item.discountPrice)
-          : String(item.price);
+        const defaultPrice = item.discountPrice && item.discountPrice < item.price ? String(item.discountPrice) : String(item.price);
         map.set(item.id, { id: item.id, campaignPrice: defaultPrice });
       }
       return map;
@@ -152,15 +194,7 @@ export function CampaignModal({ onClose }: Props) {
   };
 
   const addCustomItem = () => {
-    setCustomItems(prev => [...prev, {
-      _key: crypto.randomUUID(),
-      name: "",
-      price: "",
-      category: "Özel",
-      imageUrl: null,
-      imagePreview: null,
-      uploading: false,
-    }]);
+    setCustomItems(prev => [...prev, { _key: crypto.randomUUID(), name: "", price: "", category: "Özel", imageUrl: null, imagePreview: null, uploading: false }]);
   };
 
   const updateCustomItem = (key: string, field: keyof Omit<CustomItem, "_key" | "imageUrl" | "imagePreview" | "uploading">, val: string) => {
@@ -208,32 +242,28 @@ export function CampaignModal({ onClose }: Props) {
 
     setSaving(true);
     try {
-      const res = await fetch(`${API}/campaigns`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.trim(), items: allItems }),
-      });
-      if (!res.ok) throw new Error();
-      toast({ title: "Kampanya başlatıldı! 🎉" });
-      onClose();
+      if (editingId !== null) {
+        await fetch(`${API}/campaigns/${editingId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: title.trim(), items: allItems }),
+        });
+        toast({ title: "Kampanya güncellendi! ✅" });
+      } else {
+        await fetch(`${API}/campaigns`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: title.trim(), items: allItems, isActive: true }),
+        });
+        toast({ title: "Yeni kampanya oluşturuldu! 🎉" });
+      }
+      setView("list");
+      setLoading(true);
+      await loadData();
     } catch {
       toast({ title: "Kayıt başarısız", variant: "destructive" });
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!confirm("Aktif kampanyayı sonlandırmak istediğinize emin misiniz?")) return;
-    setDeleting(true);
-    try {
-      await fetch(`${API}/campaigns/active`, { method: "DELETE" });
-      toast({ title: "Kampanya sonlandırıldı" });
-      onClose();
-    } catch {
-      toast({ title: "İşlem başarısız", variant: "destructive" });
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -256,11 +286,16 @@ export function CampaignModal({ onClose }: Props) {
       <div className="bg-card w-full max-w-2xl rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden flex flex-col max-h-[92vh]">
 
         {/* Header */}
-        <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-gradient-to-r from-primary/5 to-orange-500/5 flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <Tag className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-bold">Kampanya Yönetimi</h2>
-          </div>
+        <div className="px-6 py-4 border-b border-border flex items-center gap-3 bg-gradient-to-r from-primary/5 to-orange-500/5 flex-shrink-0">
+          {view === "editor" && (
+            <button onClick={() => setView("list")} className="p-1.5 hover:bg-black/5 rounded-full transition-colors">
+              <ArrowLeft className="w-5 h-5 text-muted-foreground" />
+            </button>
+          )}
+          <Tag className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-bold flex-1">
+            {view === "list" ? "Kampanya Yönetimi" : editingId !== null ? "Kampanyayı Düzenle" : "Yeni Kampanya"}
+          </h2>
           <button onClick={onClose} className="p-2 hover:bg-black/5 rounded-full transition-colors">
             <X className="w-5 h-5" />
           </button>
@@ -270,51 +305,82 @@ export function CampaignModal({ onClose }: Props) {
           <div className="flex items-center justify-center h-48">
             <Loader2 className="w-6 h-6 animate-spin text-primary" />
           </div>
-        ) : (
+        ) : view === "list" ? (
+          /* ─── LIST VIEW ─── */
           <>
-            {/* Top controls */}
-            <div className="p-5 border-b border-border space-y-3 flex-shrink-0">
-              {campaign && (
-                <div className="p-3 bg-primary/8 border border-primary/20 rounded-xl space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-primary uppercase tracking-wide">Aktif Kampanya</span>
-                      <p className="font-bold text-sm text-foreground mt-0.5">{campaign.title}</p>
+            <div className="overflow-y-auto flex-1 p-5 space-y-3">
+              {campaigns.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
+                  <Tag className="w-10 h-10 opacity-30" />
+                  <p className="text-sm font-medium">Henüz kampanya oluşturulmadı</p>
+                </div>
+              ) : (
+                campaigns.map(camp => (
+                  <div key={camp.id} className={`rounded-2xl border-2 p-4 flex items-center gap-3 transition-all ${camp.isActive ? "border-primary/30 bg-primary/5" : "border-border bg-secondary/20"}`}>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${camp.isActive ? "bg-green-500/15 text-green-700" : "bg-gray-400/20 text-gray-500"}`}>
+                          {camp.isActive ? "Aktif" : "Pasif"}
+                        </span>
+                      </div>
+                      <p className="font-bold text-sm text-foreground truncate">{camp.title}</p>
+                      <p className="text-xs text-muted-foreground">{camp.itemCount} ürün</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
                       <button
-                        onClick={handleEdit}
-                        disabled={loadingEdit || editing}
-                        className={`flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
-                          editing
-                            ? "bg-amber-500/20 text-amber-600 cursor-default"
-                            : "bg-amber-500/10 hover:bg-amber-500/20 text-amber-600"
-                        }`}
+                        onClick={() => handleToggle(camp)}
+                        disabled={togglingId === camp.id}
+                        className={`p-2 rounded-lg transition-colors ${camp.isActive ? "text-green-600 hover:bg-green-500/10" : "text-gray-400 hover:bg-gray-400/10"}`}
+                        title={camp.isActive ? "Pasifleştir" : "Aktifleştir"}
                       >
-                        {loadingEdit
-                          ? <Loader2 className="w-3 h-3 animate-spin" />
-                          : <Pencil className="w-3 h-3" />
+                        {togglingId === camp.id
+                          ? <Loader2 className="w-4 h-4 animate-spin" />
+                          : camp.isActive
+                            ? <ToggleRight className="w-5 h-5" />
+                            : <ToggleLeft className="w-5 h-5" />
                         }
-                        {editing ? "Düzenleniyor" : "Düzenle"}
                       </button>
                       <button
-                        onClick={handleDelete}
-                        disabled={deleting}
-                        className="flex items-center gap-1 px-3 py-1.5 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs font-bold rounded-lg transition-colors"
+                        onClick={() => openEdit(camp.id)}
+                        disabled={loadingEdit}
+                        className="p-2 text-amber-600 hover:bg-amber-500/10 rounded-lg transition-colors"
+                        title="Düzenle"
                       >
-                        {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                        Sonlandır
+                        {loadingEdit ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pencil className="w-4 h-4" />}
+                      </button>
+                      <button
+                        onClick={() => handleDelete(camp.id)}
+                        disabled={deletingId === camp.id}
+                        className="p-2 text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+                        title="Sil"
+                      >
+                        {deletingId === camp.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
-                  {editing && (
-                    <p className="text-xs text-amber-600 font-medium">
-                      Aşağıda değişiklik yapıp "Güncelle" butonuna basın. Mevcut kampanya yeni içerikle güncellenecek.
-                    </p>
-                  )}
-                </div>
+                ))
               )}
-
+            </div>
+            <div className="p-5 border-t border-border bg-secondary/20 flex items-center justify-between gap-3 flex-shrink-0">
+              <span className="text-sm text-muted-foreground">{campaigns.filter(c => c.isActive).length} aktif / {campaigns.length} toplam kampanya</span>
+              <div className="flex gap-3">
+                <button onClick={onClose} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors text-sm">
+                  Kapat
+                </button>
+                <button
+                  onClick={openCreate}
+                  className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-md shadow-primary/20 transition-all text-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  Yeni Kampanya
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* ─── EDITOR VIEW ─── */
+          <>
+            <div className="p-5 border-b border-border space-y-3 flex-shrink-0">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Kampanya Başlığı</label>
                 <input
@@ -324,7 +390,6 @@ export function CampaignModal({ onClose }: Props) {
                   className="w-full px-4 py-2.5 bg-secondary/50 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
                 />
               </div>
-
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
@@ -336,27 +401,18 @@ export function CampaignModal({ onClose }: Props) {
               </div>
             </div>
 
-            {/* Scrollable section */}
             <div className="overflow-y-auto flex-1 p-4 space-y-6">
-
               {/* Custom items */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Menüde Olmayan Özel Ürünler</p>
-                  <button
-                    onClick={addCustomItem}
-                    className="flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors"
-                  >
+                  <button onClick={addCustomItem} className="flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors">
                     <PlusCircle className="w-3.5 h-3.5" />
                     Ürün Ekle
                   </button>
                 </div>
-
                 {customItems.length === 0 ? (
-                  <button
-                    onClick={addCustomItem}
-                    className="w-full py-3 border-2 border-dashed border-border rounded-xl text-sm text-muted-foreground hover:border-primary/40 hover:text-primary transition-all flex items-center justify-center gap-2"
-                  >
+                  <button onClick={addCustomItem} className="w-full py-3 border-2 border-dashed border-border rounded-xl text-sm text-muted-foreground hover:border-primary/40 hover:text-primary transition-all flex items-center justify-center gap-2">
                     <Plus className="w-4 h-4" />
                     Menüde olmayan özel ürün ekle
                   </button>
@@ -364,72 +420,27 @@ export function CampaignModal({ onClose }: Props) {
                   <div className="space-y-3">
                     {customItems.map(c => (
                       <div key={c._key} className="border-2 border-primary/20 bg-primary/5 rounded-2xl overflow-hidden">
-                        {/* Full-width 16:9 image preview — matches mobile card ratio */}
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          className="hidden"
-                          ref={el => { fileInputRefs.current[c._key] = el; }}
-                          onChange={e => handleCustomImageChange(c._key, e)}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => fileInputRefs.current[c._key]?.click()}
-                          disabled={c.uploading}
-                          className="relative w-full aspect-video bg-secondary/60 hover:bg-secondary/80 transition-colors flex flex-col items-center justify-center gap-2 group"
-                        >
+                        <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" ref={el => { fileInputRefs.current[c._key] = el; }} onChange={e => handleCustomImageChange(c._key, e)} />
+                        <button type="button" onClick={() => fileInputRefs.current[c._key]?.click()} disabled={c.uploading} className="relative w-full aspect-video bg-secondary/60 hover:bg-secondary/80 transition-colors flex flex-col items-center justify-center gap-2 group">
                           {c.uploading ? (
-                            <>
-                              <Loader2 className="w-7 h-7 animate-spin text-primary" />
-                              <span className="text-xs text-muted-foreground font-medium">Yükleniyor…</span>
-                            </>
+                            <><Loader2 className="w-7 h-7 animate-spin text-primary" /><span className="text-xs text-muted-foreground font-medium">Yükleniyor…</span></>
                           ) : c.imagePreview ? (
                             <>
-                              <img
-                                src={c.imagePreview}
-                                alt="önizleme"
-                                className="absolute inset-0 w-full h-full object-cover"
-                              />
+                              <img src={c.imagePreview} alt="önizleme" className="absolute inset-0 w-full h-full object-cover" />
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1">
                                 <ImagePlus className="w-6 h-6 text-white" />
                                 <span className="text-xs text-white font-semibold">Resmi değiştir</span>
                               </div>
                             </>
                           ) : (
-                            <>
-                              <ImagePlus className="w-7 h-7 text-muted-foreground" />
-                              <span className="text-xs text-muted-foreground font-medium">Resim ekle (opsiyonel)</span>
-                              <span className="text-[10px] text-muted-foreground/60">Uygulamada bu alanda görünecek</span>
-                            </>
+                            <><ImagePlus className="w-7 h-7 text-muted-foreground" /><span className="text-xs text-muted-foreground font-medium">Resim ekle (opsiyonel)</span></>
                           )}
                         </button>
-
-                        {/* Fields */}
                         <div className="p-3 grid grid-cols-2 gap-2">
-                          <input
-                            value={c.name}
-                            onChange={e => updateCustomItem(c._key, "name", e.target.value)}
-                            placeholder="Ürün adı *"
-                            className="col-span-2 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
-                          <input
-                            value={c.price}
-                            onChange={e => updateCustomItem(c._key, "price", e.target.value)}
-                            placeholder="Fiyat ₺ *"
-                            type="number"
-                            min="0"
-                            className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
-                          <input
-                            value={c.category}
-                            onChange={e => updateCustomItem(c._key, "category", e.target.value)}
-                            placeholder="Kategori"
-                            className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
-                          <button
-                            onClick={() => removeCustomItem(c._key)}
-                            className="col-span-2 flex items-center justify-center gap-1 py-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors text-xs font-semibold"
-                          >
+                          <input value={c.name} onChange={e => updateCustomItem(c._key, "name", e.target.value)} placeholder="Ürün adı *" className="col-span-2 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                          <input value={c.price} onChange={e => updateCustomItem(c._key, "price", e.target.value)} placeholder="Fiyat ₺ *" type="number" min="0" className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                          <input value={c.category} onChange={e => updateCustomItem(c._key, "category", e.target.value)} placeholder="Kategori" className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                          <button onClick={() => removeCustomItem(c._key)} className="col-span-2 flex items-center justify-center gap-1 py-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors text-xs font-semibold">
                             <X className="w-3.5 h-3.5" />
                             Ürünü Kaldır
                           </button>
@@ -453,22 +464,9 @@ export function CampaignModal({ onClose }: Props) {
                         const img = imageServingUrl(item.imageUrl);
                         const originalPrice = item.discountPrice && item.discountPrice < item.price ? item.discountPrice : item.price;
                         return (
-                          <div
-                            key={item.id}
-                            className={`rounded-xl border-2 transition-all overflow-hidden ${
-                              isSelected
-                                ? "border-primary bg-primary/5"
-                                : "border-border bg-secondary/20"
-                            }`}
-                          >
-                            <button
-                              onClick={() => toggleMenu(item)}
-                              className="w-full flex items-center gap-3 p-3 text-left hover:bg-primary/5 transition-colors"
-                            >
-                              {isSelected
-                                ? <CheckSquare className="w-5 h-5 text-primary flex-shrink-0" />
-                                : <Square className="w-5 h-5 text-muted-foreground/40 flex-shrink-0" />
-                              }
+                          <div key={item.id} className={`rounded-xl border-2 transition-all overflow-hidden ${isSelected ? "border-primary bg-primary/5" : "border-border bg-secondary/20"}`}>
+                            <button onClick={() => toggleMenu(item)} className="w-full flex items-center gap-3 p-3 text-left hover:bg-primary/5 transition-colors">
+                              {isSelected ? <CheckSquare className="w-5 h-5 text-primary flex-shrink-0" /> : <Square className="w-5 h-5 text-muted-foreground/40 flex-shrink-0" />}
                               {img ? (
                                 <img src={img} alt={item.name} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
                               ) : (
@@ -484,7 +482,6 @@ export function CampaignModal({ onClose }: Props) {
                                 {formatCurrency(originalPrice)}
                               </span>
                             </button>
-
                             {isSelected && (
                               <div className="px-4 pb-3 flex items-center gap-3">
                                 <span className="text-xs font-semibold text-primary">Kampanya Fiyatı:</span>
@@ -494,9 +491,7 @@ export function CampaignModal({ onClose }: Props) {
                                     value={entry?.campaignPrice ?? ""}
                                     onChange={e => updateMenuPrice(item.id, e.target.value)}
                                     onClick={e => e.stopPropagation()}
-                                    type="number"
-                                    min="0"
-                                    placeholder="Yeni fiyat"
+                                    type="number" min="0" placeholder="Yeni fiyat"
                                     className="w-28 px-3 py-1.5 bg-background border-2 border-primary/30 rounded-lg text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
                                   />
                                 </div>
@@ -518,26 +513,18 @@ export function CampaignModal({ onClose }: Props) {
 
             {/* Footer */}
             <div className="p-5 border-t border-border bg-secondary/20 flex items-center justify-between gap-3 flex-shrink-0">
-              <span className="text-sm text-muted-foreground font-medium">
-                {totalSelected} ürün kampanyada
-              </span>
+              <span className="text-sm text-muted-foreground font-medium">{totalSelected} ürün seçildi</span>
               <div className="flex gap-3">
-                <button onClick={onClose} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors text-sm">
-                  İptal
+                <button onClick={() => setView("list")} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors text-sm">
+                  Geri
                 </button>
                 <button
                   onClick={handleSave}
                   disabled={saving || totalSelected === 0 || !title.trim()}
                   className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-md shadow-primary/20 transition-all disabled:opacity-60 text-sm"
                 >
-                  {saving ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : editing ? (
-                    <Pencil className="w-4 h-4" />
-                  ) : (
-                    <Tag className="w-4 h-4" />
-                  )}
-                  {editing ? "Güncelle" : "Kampanyayı Başlat"}
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : editingId !== null ? <Pencil className="w-4 h-4" /> : <Tag className="w-4 h-4" />}
+                  {editingId !== null ? "Güncelle" : "Kampanya Oluştur"}
                 </button>
               </div>
             </div>
