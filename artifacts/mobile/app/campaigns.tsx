@@ -48,7 +48,7 @@ function formatCurrency(n: number) {
 
 export default function CampaignsScreen() {
   const insets = useSafeAreaInsets();
-  const { addItem, cartItems, updateQuantity } = useCart();
+  const { addItem, items: cartItems, updateQuantity } = useCart();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
 
