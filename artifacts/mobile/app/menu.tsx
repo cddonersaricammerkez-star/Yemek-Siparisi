@@ -96,14 +96,14 @@ export default function MenuScreen() {
   useEffect(() => {
     if (!activeCampaign) return;
     const runScroll = () => {
-      scrollAnim.setValue(300);
+      scrollAnim.setValue(320);
       Animated.timing(scrollAnim, {
-        toValue: -bannerWidth.current,
-        duration: 6000,
+        toValue: -(bannerWidth.current + 40),
+        duration: 12000,
         useNativeDriver: true,
       }).start(({ finished }) => { if (finished) runScroll(); });
     };
-    const t = setTimeout(runScroll, 500);
+    const t = setTimeout(runScroll, 600);
     return () => clearTimeout(t);
   }, [activeCampaign]);
 
@@ -461,10 +461,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   campaignBannerText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 15,
+    fontWeight: "900",
     color: "#fff",
-    width: 800,
+    width: 900,
+    letterSpacing: 0.3,
   },
 
   // Category tabs

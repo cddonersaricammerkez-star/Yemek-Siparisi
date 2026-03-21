@@ -21,7 +21,7 @@ const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 const CD_DONER_ID = 3;
 
 interface CampaignItem {
-  id: number;
+  id: number | null;
   name: string;
   price: number;
   discountPrice?: number | null;
@@ -60,21 +60,24 @@ export default function CampaignsScreen() {
       .finally(() => setLoading(false));
   }, []);
 
-  const getQty = (id: number) =>
-    cartItems.find(i => i.menuItemId === id)?.quantity ?? 0;
+  const itemKey = (item: CampaignItem) =>
+    item.id != null ? item.id : -(Math.abs(item.name.split("").reduce((a, c) => a + c.charCodeAt(0), 0)) + 1);
+
+  const getQty = (item: CampaignItem) =>
+    cartItems.find(i => i.menuItemId === itemKey(item))?.quantity ?? 0;
 
   const handleAdd = (item: CampaignItem) => {
-    const price = item.discountPrice && item.discountPrice < item.price
+    const price = item.discountPrice != null && item.discountPrice < item.price
       ? item.discountPrice
       : item.price;
-    addItem(CD_DONER_ID, "ÇD Döner", { menuItemId: item.id, name: item.name, price });
+    addItem(CD_DONER_ID, "ÇD Döner", { menuItemId: itemKey(item), name: item.name, price });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const handleDecrease = (item: CampaignItem) => {
-    const qty = getQty(item.id);
+    const qty = getQty(item);
     if (qty > 0) {
-      updateQuantity(item.id, qty - 1);
+      updateQuantity(itemKey(item), qty - 1);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   };
@@ -106,14 +109,14 @@ export default function CampaignsScreen() {
       ) : (
         <FlatList
           data={campaign.items}
-          keyExtractor={i => String(i.id)}
+          keyExtractor={(i, idx) => i.id != null ? String(i.id) : `custom-${idx}`}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {
             const img = getImageUrl(item.imageUrl);
             const hasDiscount = item.discountPrice != null && item.discountPrice < item.price;
             const effectivePrice = hasDiscount ? item.discountPrice! : item.price;
-            const qty = getQty(item.id);
+            const qty = getQty(item);
 
             return (
               <View style={styles.card}>

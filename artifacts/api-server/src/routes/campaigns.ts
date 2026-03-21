@@ -5,6 +5,10 @@ import { z } from "zod";
 
 const router: IRouter = Router();
 
+// Item stored in DB:
+//   { type:"menu",   id:5, campaignPrice:90 }
+//   { type:"custom", name:"...", price:200, category:"Özel" }
+
 router.get("/campaigns/active", async (_req, res) => {
   try {
     const rows = await db
@@ -17,24 +21,71 @@ router.get("/campaigns/active", async (_req, res) => {
     if (rows.length === 0) return res.json(null);
 
     const campaign = rows[0];
-    const ids = (campaign.itemIds as number[]) ?? [];
+    const storedItems: any[] = (campaign.itemIds as any[]) ?? [];
 
-    let items: any[] = [];
-    if (ids.length > 0) {
-      items = await db.select().from(menuItemsTable).where(inArray(menuItemsTable.id, ids));
-      items = ids.map(id => items.find(i => i.id === id)).filter(Boolean);
+    // Separate menu vs custom
+    const menuEntries = storedItems.filter(i => i.type === "menu" && i.id);
+    const customEntries = storedItems.filter(i => i.type === "custom");
+
+    // Fetch menu items from DB for menu entries
+    const menuIds = menuEntries.map(i => i.id);
+    let dbItems: any[] = [];
+    if (menuIds.length > 0) {
+      dbItems = await db.select().from(menuItemsTable).where(inArray(menuItemsTable.id, menuIds));
     }
 
-    res.json({ ...campaign, items });
+    // Build final items list, preserving order
+    const items = storedItems.map(stored => {
+      if (stored.type === "menu") {
+        const dbItem = dbItems.find(d => d.id === stored.id);
+        if (!dbItem) return null;
+        return {
+          id: dbItem.id,
+          name: dbItem.name,
+          price: dbItem.price,
+          discountPrice: stored.campaignPrice != null ? stored.campaignPrice : dbItem.discountPrice,
+          category: dbItem.category,
+          imageUrl: dbItem.imageUrl,
+          campaignLabel: stored.campaignPrice != null && stored.campaignPrice < dbItem.price ? "İndirimli" : null,
+        };
+      } else {
+        // custom item
+        return {
+          id: null,
+          name: stored.name,
+          price: stored.price,
+          discountPrice: null,
+          category: stored.category || "Özel",
+          imageUrl: null,
+          campaignLabel: stored.label || null,
+        };
+      }
+    }).filter(Boolean);
+
+    res.json({ id: campaign.id, title: campaign.title, isActive: campaign.isActive, items });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "DB hatası" });
   }
 });
 
+const menuItemEntrySchema = z.object({
+  type: z.literal("menu"),
+  id: z.number().int().positive(),
+  campaignPrice: z.number().positive().optional(),
+});
+
+const customItemEntrySchema = z.object({
+  type: z.literal("custom"),
+  name: z.string().min(1),
+  price: z.number().positive(),
+  category: z.string().optional(),
+  label: z.string().optional(),
+});
+
 const campaignSchema = z.object({
   title: z.string().min(1),
-  itemIds: z.array(z.number().int().positive()),
+  items: z.array(z.union([menuItemEntrySchema, customItemEntrySchema])).min(1),
 });
 
 router.post("/campaigns", async (req, res) => {
@@ -46,7 +97,7 @@ router.post("/campaigns", async (req, res) => {
 
     const [campaign] = await db
       .insert(campaignsTable)
-      .values({ title: parsed.data.title, itemIds: parsed.data.itemIds, isActive: true })
+      .values({ title: parsed.data.title, itemIds: parsed.data.items as any, isActive: true })
       .returning();
 
     res.json(campaign);
