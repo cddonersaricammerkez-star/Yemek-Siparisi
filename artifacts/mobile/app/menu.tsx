@@ -1,13 +1,14 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Image,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,7 +17,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
-import { useAuth } from "@/context/AuthContext";
 import { useGetRestaurant } from "@workspace/api-client-react";
 import type { MenuItem } from "@workspace/api-client-react";
 
@@ -28,12 +28,17 @@ type FlatRow =
   | { type: "header"; title: string }
   | { type: "item"; item: MenuItem };
 
-function groupIntoFlat(items: MenuItem[]): FlatRow[] {
+function groupIntoFlat(items: MenuItem[], activeCategory: string): FlatRow[] {
+  const filtered = activeCategory === "Tümü"
+    ? items
+    : items.filter((i) => i.category === activeCategory);
+
   const map: Record<string, MenuItem[]> = {};
-  items.forEach((item) => {
+  filtered.forEach((item) => {
     if (!map[item.category]) map[item.category] = [];
     map[item.category].push(item);
   });
+
   const rows: FlatRow[] = [];
   Object.entries(map).forEach(([category, catItems]) => {
     rows.push({ type: "header", title: category });
@@ -44,17 +49,35 @@ function groupIntoFlat(items: MenuItem[]): FlatRow[] {
 
 export default function MenuScreen() {
   const insets = useSafeAreaInsets();
-  const { logout } = useAuth();
   const {
     addItem,
     items: cartItems,
-    restaurantId,
     totalItems,
     totalPrice,
     updateQuantity,
   } = useCart();
 
   const { data: restaurant, isLoading } = useGetRestaurant(CD_DONER_ID);
+  const [activeCategory, setActiveCategory] = useState("Tümü");
+  const listRef = useRef<FlatList>(null);
+
+  const allItems = restaurant?.menuItems ?? [];
+
+  const categories = useMemo(() => {
+    const cats = Array.from(new Set(allItems.map((i) => i.category)));
+    return ["Tümü", ...cats];
+  }, [allItems]);
+
+  const flatData = useMemo(
+    () => groupIntoFlat(allItems, activeCategory),
+    [allItems, activeCategory]
+  );
+
+  const handleCategoryPress = (cat: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setActiveCategory(cat);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
 
   const handleAdd = (item: MenuItem) => {
     addItem(CD_DONER_ID, "ÇD Döner", {
@@ -77,11 +100,9 @@ export default function MenuScreen() {
     );
   }
 
-  const flatData = groupIntoFlat(restaurant?.menuItems ?? []);
-
   return (
     <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
-      {/* Header */}
+      {/* ── Header ── */}
       <View style={styles.header}>
         <Image source={CD_DONER_LOGO} style={styles.logo} resizeMode="cover" />
         <View style={styles.headerInfo}>
@@ -111,23 +132,42 @@ export default function MenuScreen() {
               </View>
             )}
           </Pressable>
-          <Pressable
-            onPress={() => router.push("/orders-history")}
-            style={styles.iconBtn}
-          >
+          <Pressable onPress={() => router.push("/orders-history")} style={styles.iconBtn}>
             <Feather name="list" size={20} color={C.textSecondary} />
           </Pressable>
-          <Pressable
-            onPress={() => router.push("/admin")}
-            style={styles.iconBtn}
-          >
+          <Pressable onPress={() => router.push("/admin")} style={styles.iconBtn}>
             <Feather name="settings" size={20} color={C.textSecondary} />
           </Pressable>
         </View>
       </View>
 
-      {/* Menu */}
+      {/* ── Category Tabs ── */}
+      <View style={styles.categoryBar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryBarContent}
+        >
+          {categories.map((cat) => {
+            const isActive = activeCategory === cat;
+            return (
+              <Pressable
+                key={cat}
+                style={[styles.categoryTab, isActive && styles.categoryTabActive]}
+                onPress={() => handleCategoryPress(cat)}
+              >
+                <Text style={[styles.categoryTabText, isActive && styles.categoryTabTextActive]}>
+                  {cat}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* ── Menu List ── */}
       <FlatList
+        ref={listRef}
         data={flatData}
         keyExtractor={(row, idx) =>
           row.type === "header" ? `h-${row.title}-${idx}` : `item-${row.item.id}`
@@ -145,9 +185,9 @@ export default function MenuScreen() {
         renderItem={({ item: row }) => {
           if (row.type === "header") {
             return (
-              <View style={styles.categoryRow}>
-                <Text style={styles.categoryTitle}>{row.title}</Text>
-                <View style={styles.categoryLine} />
+              <View style={styles.groupHeader}>
+                <Text style={styles.groupHeaderText}>{row.title}</Text>
+                <View style={styles.groupHeaderLine} />
               </View>
             );
           }
@@ -196,12 +236,12 @@ export default function MenuScreen() {
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <Feather name="alert-circle" size={40} color={C.textMuted} />
-            <Text style={styles.emptyText}>Menü yüklenemedi</Text>
+            <Text style={styles.emptyText}>Bu kategoride ürün yok</Text>
           </View>
         }
       />
 
-      {/* Cart Summary Bar */}
+      {/* ── Cart Bar ── */}
       {totalItems > 0 && (
         <View
           style={[
@@ -236,6 +276,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
   },
   loadingText: { fontSize: 14, fontFamily: "Inter_400Regular", color: C.textSecondary },
+
+  // Header
   header: {
     backgroundColor: C.background,
     flexDirection: "row",
@@ -246,11 +288,7 @@ const styles = StyleSheet.create({
     borderBottomColor: C.borderLight,
     gap: 12,
   },
-  logo: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-  },
+  logo: { width: 64, height: 64, borderRadius: 32 },
   headerInfo: { flex: 1 },
   brandName: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text, marginBottom: 2 },
   brandSlogan: {
@@ -284,20 +322,56 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: { color: "#fff", fontSize: 10, fontFamily: "Inter_700Bold" },
+
+  // Category tabs
+  categoryBar: {
+    backgroundColor: C.background,
+    borderBottomWidth: 1,
+    borderBottomColor: C.borderLight,
+  },
+  categoryBarContent: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+    flexDirection: "row",
+  },
+  categoryTab: {
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    backgroundColor: C.background,
+  },
+  categoryTabActive: {
+    backgroundColor: C.tint,
+    borderColor: C.tint,
+  },
+  categoryTabText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: C.textSecondary,
+  },
+  categoryTabTextActive: {
+    color: "#fff",
+    fontFamily: "Inter_600SemiBold",
+  },
+
+  // Menu list
   listContent: { paddingHorizontal: 16, paddingTop: 8 },
-  categoryRow: {
+  groupHeader: {
     flexDirection: "row",
     alignItems: "center",
     marginTop: 20,
     marginBottom: 10,
     gap: 10,
   },
-  categoryTitle: {
+  groupHeaderText: {
     fontSize: 15,
     fontFamily: "Inter_700Bold",
     color: C.text,
   },
-  categoryLine: {
+  groupHeaderLine: {
     flex: 1,
     height: 1,
     backgroundColor: C.borderLight,
@@ -347,6 +421,8 @@ const styles = StyleSheet.create({
   },
   emptyWrap: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
   emptyText: { fontSize: 15, fontFamily: "Inter_400Regular", color: C.textMuted },
+
+  // Cart bar
   cartBar: {
     position: "absolute",
     bottom: 0,
