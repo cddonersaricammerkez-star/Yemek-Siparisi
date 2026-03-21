@@ -380,6 +380,20 @@ export default function MenuScreen() {
         </View>
       </View>
 
+      {/* ── İletişim & Adres Çubuğu ── */}
+      <View style={styles.contactBar}>
+        <View style={styles.contactRow}>
+          <Feather name="phone" size={11} color={C.primary} />
+          <Text style={styles.contactPhone}>0538 458 90 00</Text>
+          <Text style={styles.contactSep}>·</Text>
+          <Text style={styles.contactPhone}>0322 351 90 00</Text>
+        </View>
+        <View style={styles.contactRow}>
+          <Feather name="map-pin" size={11} color={C.textMuted} />
+          <Text style={styles.contactAddress}>Gültepe Mah. Elifsu Uludağ Cad. No:138</Text>
+        </View>
+      </View>
+
       {/* ── Kampanyalar Butonu ── */}
       <Pressable
         onPress={() => router.push("/campaigns")}
@@ -618,6 +632,36 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: "#fff",
     letterSpacing: 0.3,
+  },
+
+  contactBar: {
+    backgroundColor: "#FAFAFA",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0F0F0",
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    gap: 4,
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  contactPhone: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: C.primary,
+    letterSpacing: 0.3,
+  },
+  contactSep: {
+    fontSize: 12,
+    color: "#CCC",
+    fontWeight: "700",
+  },
+  contactAddress: {
+    fontSize: 11,
+    color: C.textMuted,
+    fontWeight: "500",
   },
 
   campaignsNavBtn: {
