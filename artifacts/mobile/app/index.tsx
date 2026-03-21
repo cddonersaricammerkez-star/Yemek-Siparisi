@@ -96,10 +96,6 @@ export default function LoginScreen() {
           )}
         </Pressable>
 
-        <Pressable onPress={() => router.push("/admin")} style={styles.adminLink}>
-          <Feather name="settings" size={13} color={C.textMuted} />
-          <Text style={styles.adminLinkText}>Admin Paneli</Text>
-        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -193,16 +189,5 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-  },
-  adminLink: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginTop: 32,
-  },
-  adminLinkText: {
-    fontSize: 12,
-    color: C.textMuted,
-    fontFamily: "Inter_400Regular",
   },
 });

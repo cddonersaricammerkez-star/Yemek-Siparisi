@@ -3,9 +3,9 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
-  FlatList,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,7 +13,6 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
@@ -107,14 +106,13 @@ export default function CartScreen() {
           </Pressable>
         </View>
       ) : (
-        <KeyboardAwareScrollView
+        <ScrollView
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: insets.bottom + 160 + (Platform.OS === "web" ? 34 : 0) },
           ]}
           keyboardShouldPersistTaps="handled"
-          bottomOffset={120}
           showsVerticalScrollIndicator={false}
         >
           {/* Restaurant Name */}
@@ -246,7 +244,7 @@ export default function CartScreen() {
             <Feather name="phone" size={14} color={C.textMuted} />
             <Text style={styles.phoneSummaryText}>Telefon: {phoneNumber}</Text>
           </View>
-        </KeyboardAwareScrollView>
+        </ScrollView>
       )}
 
       {/* Order Footer */}
@@ -378,7 +376,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: C.text,
-    minHeight: 72,
+    height: 80,
   },
   paymentRow: { flexDirection: "row", gap: 10 },
   paymentBtn: {
