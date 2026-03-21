@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, Lock, Delete } from "lucide-react";
 
 const API = "/api";
@@ -175,87 +175,91 @@ function CategoryTable({
 }
 
 function PinScreen({ onUnlock }: { onUnlock: () => void }) {
-  const [pin, setPin] = useState("");
-  const [shake, setShake] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [digits, setDigits] = useState<string[]>([]);
+  const [error, setError] = useState(false);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
-
-  const handleDigit = (d: string) => {
-    if (pin.length >= 5) return;
-    const next = pin + d;
-    setPin(next);
-    if (next.length === 5) {
-      if (next === COST_PIN) {
-        sessionStorage.setItem(SESSION_KEY, "1");
-        onUnlock();
-      } else {
-        setShake(true);
-        setTimeout(() => { setShake(false); setPin(""); }, 600);
-      }
+  const check = (next: string[]) => {
+    if (next.length < 5) return;
+    const entered = next.join("");
+    if (entered === COST_PIN) {
+      sessionStorage.setItem(SESSION_KEY, "1");
+      onUnlock();
+    } else {
+      setError(true);
+      setTimeout(() => { setError(false); setDigits([]); }, 700);
     }
   };
 
-  const handleDelete = () => setPin((p) => p.slice(0, -1));
+  const addDigit = (d: string) => {
+    if (error) return;
+    setDigits((prev) => {
+      if (prev.length >= 5) return prev;
+      const next = [...prev, d];
+      if (next.length === 5) setTimeout(() => check(next), 0);
+      return next;
+    });
+  };
 
-  const KEYS = [["1","2","3"],["4","5","6"],["7","8","9"],["","0","⌫"]];
+  const removeDigit = () => {
+    if (error) return;
+    setDigits((prev) => prev.slice(0, -1));
+  };
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key >= "0" && e.key <= "9") addDigit(e.key);
+      else if (e.key === "Backspace") removeDigit();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [error]);
+
+  const ROWS = [["1","2","3"],["4","5","6"],["7","8","9"],["⌫","0",""]];
 
   return (
     <div className="fixed inset-0 bg-background flex flex-col items-center justify-center z-50">
-      <div className="flex flex-col items-center gap-6 w-full max-w-xs px-6">
-        <div className="w-14 h-14 rounded-2xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center mb-2">
+      <div className="flex flex-col items-center gap-7 w-full max-w-xs px-6">
+        <div className="w-14 h-14 rounded-2xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
           <Lock className="w-7 h-7 text-orange-500" />
         </div>
+
         <div className="text-center">
           <h2 className="text-xl font-extrabold text-foreground">Maliyet Tablosu</h2>
           <p className="text-sm text-muted-foreground mt-1">5 haneli şifreyi girin</p>
         </div>
 
-        <div className={`flex gap-3 transition-all ${shake ? "animate-[wiggle_0.5s_ease-in-out]" : ""}`}
-          style={shake ? { animation: "shake 0.5s ease" } : {}}>
+        <div className="flex gap-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center text-xl transition-all
-                ${i < pin.length
-                  ? "border-orange-500 bg-orange-500"
-                  : "border-border bg-secondary/50"
-                } ${shake ? "border-red-500 bg-red-500" : ""}`}
+              className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center transition-all duration-150
+                ${error
+                  ? "border-red-500 bg-red-500"
+                  : i < digits.length
+                    ? "border-orange-500 bg-orange-500"
+                    : "border-border bg-secondary/50"
+                }`}
             >
-              {i < pin.length && <span className="w-2.5 h-2.5 rounded-full bg-white block" />}
+              {i < digits.length && (
+                <span className="w-2.5 h-2.5 rounded-full bg-white block" />
+              )}
             </div>
           ))}
         </div>
 
-        <input
-          ref={inputRef}
-          type="tel"
-          inputMode="numeric"
-          className="sr-only"
-          value={pin}
-          onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, 5);
-            setPin(v);
-            if (v.length === 5) {
-              if (v === COST_PIN) {
-                sessionStorage.setItem(SESSION_KEY, "1");
-                onUnlock();
-              } else {
-                setShake(true);
-                setTimeout(() => { setShake(false); setPin(""); inputRef.current?.focus(); }, 600);
-              }
-            }
-          }}
-        />
+        {error && (
+          <p className="text-sm text-red-500 font-semibold -mt-3">Hatalı şifre, tekrar deneyin</p>
+        )}
 
         <div className="grid grid-cols-3 gap-3 w-full">
-          {KEYS.flat().map((k, i) => {
+          {ROWS.flat().map((k, i) => {
             if (k === "") return <div key={i} />;
             return (
               <button
                 key={k}
-                onClick={() => k === "⌫" ? handleDelete() : handleDigit(k)}
-                className={`h-14 rounded-2xl text-xl font-bold transition-all active:scale-95
+                onClick={() => k === "⌫" ? removeDigit() : addDigit(k)}
+                disabled={error}
+                className={`h-14 rounded-2xl text-xl font-bold transition-all active:scale-95 disabled:opacity-40
                   ${k === "⌫"
                     ? "bg-secondary hover:bg-secondary/80 text-muted-foreground"
                     : "bg-card border border-border hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-400 hover:text-orange-600 text-foreground shadow-sm"
@@ -266,31 +270,17 @@ function PinScreen({ onUnlock }: { onUnlock: () => void }) {
             );
           })}
         </div>
-
-        {shake && (
-          <p className="text-sm text-red-500 font-semibold animate-pulse">Hatalı şifre, tekrar deneyin</p>
-        )}
       </div>
-      <style>{`
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          20%, 60% { transform: translateX(-8px); }
-          40%, 80% { transform: translateX(8px); }
-        }
-      `}</style>
     </div>
   );
 }
 
-export default function CostTablePage() {
-  const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(SESSION_KEY) === "1");
+function CostTableContent() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [costs, setCosts] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState<Record<number, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
-
-  if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />;
 
   const showToast = (msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -422,4 +412,10 @@ export default function CostTablePage() {
       )}
     </div>
   );
+}
+
+export default function CostTablePage() {
+  const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(SESSION_KEY) === "1");
+  if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />;
+  return <CostTableContent />;
 }
