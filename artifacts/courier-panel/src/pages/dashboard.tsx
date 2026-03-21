@@ -61,6 +61,8 @@ const STATUS_COLORS: Record<string, string> = {
 type CashSummary = {
   cashEarned: number; cashCollected: number; pendingCash: number;
   cardEarned: number; cardCollected: number; pendingCard: number;
+  totalCashCollected: number; totalCardCollected: number;
+  recentCollections: { id: number; paymentType: string; amount: number; note: string | null; collectedAt: string }[];
 };
 
 export default function Dashboard({ courier, onLogout }: Props) {
@@ -195,9 +197,15 @@ export default function Dashboard({ courier, onLogout }: Props) {
     }
   };
 
+  const todayStr = new Date().toLocaleDateString("fr-CA");
+  const isToday = (dateStr: string) => new Date(dateStr).toLocaleDateString("fr-CA") === todayStr;
+
   const activeOrders = orders.filter(o => o.status === "on-the-way" || o.status === "preparing");
   const deliveredOrders = orders.filter(o => o.status === "delivered");
   const cancelledOrders = orders.filter(o => o.status === "rejected");
+
+  // Bugünkü tahsilat kartı için sadece bugün teslim edilenler
+  const todayDeliveredOrders = deliveredOrders.filter(o => isToday(o.createdAt));
 
   const formatTime = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -206,8 +214,8 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   const formatCurrency = (n: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n);
 
-  const cashTotal = deliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
-  const cardTotal = deliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
+  const cashTotal = todayDeliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
+  const cardTotal = todayDeliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
   const grandTotal = cashTotal + cardTotal;
 
   return (
@@ -274,7 +282,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
         {/* Kazanç Özeti */}
-        {deliveredOrders.length > 0 && (
+        {todayDeliveredOrders.length > 0 && (
           <div className="bg-card rounded-2xl border border-border shadow-sm p-4">
             <p className="text-xs font-bold text-muted-foreground uppercase mb-3 tracking-wide">Bugünkü Tahsilat</p>
             <div className="flex items-end justify-between mb-3">
@@ -282,7 +290,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
                 <p className="text-xs text-muted-foreground mb-0.5">Toplam</p>
                 <p className="text-3xl font-black text-foreground">{formatCurrency(grandTotal)}</p>
               </div>
-              <p className="text-xs text-muted-foreground pb-1">{deliveredOrders.length} teslimat</p>
+              <p className="text-xs text-muted-foreground pb-1">{todayDeliveredOrders.length} teslimat</p>
             </div>
             <div className="grid grid-cols-2 gap-2 mb-2">
               <div className="bg-green-50 dark:bg-green-950/30 rounded-xl px-3 py-2.5 border border-green-200 dark:border-green-800">
@@ -334,6 +342,25 @@ export default function Dashboard({ courier, onLogout }: Props) {
                 </>
               );
             })()}
+
+            {/* Bilgi: Tüm zamanlar toplam tahsilat */}
+            {cashSummary && (cashSummary.totalCashCollected > 0 || cashSummary.totalCardCollected > 0) && (
+              <div className="mt-3 pt-3 border-t border-border/50">
+                <p className="text-xs text-muted-foreground font-semibold mb-2 uppercase tracking-wide">Geçmiş Tahsilatlar (Bilgi)</p>
+                <div className="flex gap-3 text-xs">
+                  {cashSummary.totalCashCollected > 0 && (
+                    <span className="flex items-center gap-1 text-muted-foreground">
+                      💵 <span className="font-semibold">{formatCurrency(cashSummary.totalCashCollected)}</span> nakit
+                    </span>
+                  )}
+                  {cashSummary.totalCardCollected > 0 && (
+                    <span className="flex items-center gap-1 text-muted-foreground">
+                      💳 <span className="font-semibold">{formatCurrency(cashSummary.totalCardCollected)}</span> kart
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
