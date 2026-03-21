@@ -19,16 +19,23 @@ const FILTERS: { value: FilterStatus; label: string }[] = [
   { value: "rejected", label: "Reddedildi" },
 ];
 
-const QUICK_REASONS = [
+const QUICK_REASONS_REJECT = [
   "Yoğunluk nedeniyle sipariş kabul edilemiyor",
   "Teslimat bölgesi dışında",
   "Ürün stokta yok",
   "Restoran kapandı",
 ];
 
+const QUICK_REASONS_CANCEL = [
+  "Kurye müsait değil",
+  "Teslimat aracı arızalandı",
+  "Ürün hazırlanamadı",
+  "Müşteri isteği ile iptal edildi",
+];
+
 export default function Orders() {
   const [filter, setFilter] = useState<FilterStatus>("all");
-  const [rejectModal, setRejectModal] = useState<{ orderId: number } | null>(null);
+  const [rejectModal, setRejectModal] = useState<{ orderId: number; mode: "reject" | "cancel" } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [isRejecting, setIsRejecting] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -60,9 +67,9 @@ export default function Orders() {
     }
   };
 
-  const openRejectModal = (orderId: number) => {
+  const openRejectModal = (orderId: number, mode: "reject" | "cancel" = "reject") => {
     setRejectReason("");
-    setRejectModal({ orderId });
+    setRejectModal({ orderId, mode });
     setTimeout(() => textareaRef.current?.focus(), 100);
   };
 
@@ -104,7 +111,9 @@ export default function Orders() {
                     <XCircle className="w-5 h-5 text-destructive" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-foreground">Siparişi Reddet</h2>
+                    <h2 className="text-lg font-bold text-foreground">
+                      {rejectModal.mode === "cancel" ? "Siparişi İptal Et" : "Siparişi Reddet"}
+                    </h2>
                     <p className="text-sm text-muted-foreground">#{rejectModal.orderId} numaralı sipariş</p>
                   </div>
                 </div>
@@ -117,12 +126,14 @@ export default function Orders() {
               </div>
 
               <p className="text-sm text-muted-foreground mb-4">
-                Müşteriye iletilecek red nedenini açıklayın. Bu mesaj müşteri uygulamasında görüntülenecektir.
+                {rejectModal.mode === "cancel"
+                  ? "İptal nedenini müşteriye iletin. Bu mesaj müşteri uygulamasında görüntülenecektir."
+                  : "Müşteriye iletilecek red nedenini açıklayın. Bu mesaj müşteri uygulamasında görüntülenecektir."}
               </p>
 
               {/* Quick reason chips */}
               <div className="flex flex-wrap gap-2 mb-4">
-                {QUICK_REASONS.map((r) => (
+                {(rejectModal.mode === "cancel" ? QUICK_REASONS_CANCEL : QUICK_REASONS_REJECT).map((r) => (
                   <button
                     key={r}
                     onClick={() => setRejectReason(r)}
@@ -159,7 +170,7 @@ export default function Orders() {
                   className="flex-1 py-2.5 rounded-xl bg-destructive text-white text-sm font-bold hover:bg-destructive/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isRejecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
-                  Siparişi Reddet
+                  {rejectModal?.mode === "cancel" ? "Siparişi İptal Et" : "Siparişi Reddet"}
                 </button>
               </div>
             </motion.div>
@@ -330,22 +341,42 @@ export default function Orders() {
                       </>
                     )}
                     {order.status === "preparing" && (
-                      <button
-                        onClick={() => updateStatus(order.id, "on-the-way")}
-                        disabled={isThisUpdating}
-                        className="w-full py-3 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                      >
-                        {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Yola Çıktı Olarak İşaretle"}
-                      </button>
+                      <>
+                        <button
+                          onClick={() => updateStatus(order.id, "on-the-way")}
+                          disabled={isThisUpdating}
+                          className="flex-1 py-3 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
+                        >
+                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Yola Çıktı Olarak İşaretle"}
+                        </button>
+                        <button
+                          onClick={() => openRejectModal(order.id, "cancel")}
+                          disabled={isThisUpdating}
+                          className="py-3 px-4 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2 whitespace-nowrap"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          İptal Et
+                        </button>
+                      </>
                     )}
                     {order.status === "on-the-way" && (
-                      <button
-                        onClick={() => updateStatus(order.id, "delivered")}
-                        disabled={isThisUpdating}
-                        className="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                      >
-                        {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Teslim Edildi Olarak İşaretle"}
-                      </button>
+                      <>
+                        <button
+                          onClick={() => updateStatus(order.id, "delivered")}
+                          disabled={isThisUpdating}
+                          className="flex-1 py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
+                        >
+                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Teslim Edildi Olarak İşaretle"}
+                        </button>
+                        <button
+                          onClick={() => openRejectModal(order.id, "cancel")}
+                          disabled={isThisUpdating}
+                          className="py-3 px-4 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2 whitespace-nowrap"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          İptal Et
+                        </button>
+                      </>
                     )}
                   </div>
                 </motion.div>
