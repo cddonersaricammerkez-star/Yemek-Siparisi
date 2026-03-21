@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -66,6 +66,166 @@ const QUICK_REASONS_CANCEL = [
   "Müşteri isteği ile iptal edildi",
 ];
 
+type ChatMessage = { id: number; orderId: number; sender: string; text: string; createdAt: string; };
+
+function ChatModal({ orderId, phoneNumber, onClose, onMessagesRead }: {
+  orderId: number;
+  phoneNumber: string;
+  onClose: () => void;
+  onMessagesRead: () => void;
+}) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const loadMessages = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/orders/${orderId}/messages?sender=restaurant`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setMessages(data.messages ?? []);
+      setClosed(data.messagingClosed ?? false);
+      setLoading(false);
+      onMessagesRead();
+    } catch {}
+  }, [orderId, onMessagesRead]);
+
+  useEffect(() => {
+    loadMessages();
+    const id = setInterval(loadMessages, 5000);
+    return () => clearInterval(id);
+  }, [loadMessages]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const sendMessage = async () => {
+    if (!text.trim() || sending || closed) return;
+    setSending(true);
+    try {
+      await fetch(`/api/orders/${orderId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sender: "restaurant", text: text.trim() }),
+      });
+      setText("");
+      await loadMessages();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const closeConversation = async () => {
+    setClosing(true);
+    try {
+      await fetch(`/api/orders/${orderId}/messages/close`, { method: "PATCH" });
+      setClosed(true);
+    } finally {
+      setClosing(false);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.92, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.92, opacity: 0 }}
+        transition={{ type: "spring", stiffness: 300, damping: 25 }}
+        className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm flex flex-col overflow-hidden"
+        style={{ height: "min(600px, 85vh)" }}
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-card flex-shrink-0">
+          <div>
+            <p className="font-bold text-sm text-foreground flex items-center gap-2">
+              <MessageCircle className="w-4 h-4 text-primary" />
+              Sipariş #{orderId} — Mesajlar
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">{phoneNumber}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {!closed && (
+              <button
+                onClick={closeConversation}
+                disabled={closing}
+                className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex items-center gap-1.5"
+              >
+                {closing ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />}
+                Sonlandır
+              </button>
+            )}
+            <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-secondary flex items-center justify-center transition-colors">
+              <X className="w-4 h-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {loading ? (
+            <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+          ) : messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full gap-2 text-center">
+              <MessageCircle className="w-10 h-10 text-muted-foreground/30" />
+              <p className="text-sm text-muted-foreground">Henüz mesaj yok.</p>
+            </div>
+          ) : (
+            messages.map(msg => (
+              <div key={msg.id} className={`flex ${msg.sender === "restaurant" ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[82%] px-3 py-2 rounded-2xl text-sm ${msg.sender === "restaurant" ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-secondary text-foreground rounded-bl-sm"}`}>
+                  <p className="leading-snug break-words">{msg.text}</p>
+                  <p className={`text-[10px] mt-1 ${msg.sender === "restaurant" ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                    {new Date(msg.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+              </div>
+            ))
+          )}
+          {closed && (
+            <div className="text-center text-xs text-muted-foreground py-3 border-t border-border mt-2">
+              Görüşme sonlandırıldı.
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {!closed && (
+          <div className="px-4 py-3 border-t border-border flex items-end gap-2 flex-shrink-0">
+            <textarea
+              ref={textareaRef}
+              value={text}
+              onChange={e => setText(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
+              placeholder="Müşteriye mesaj yazın..."
+              rows={2}
+              className="flex-1 resize-none rounded-xl border border-border bg-secondary/30 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <button
+              onClick={sendMessage}
+              disabled={!text.trim() || sending}
+              className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            </button>
+          </div>
+        )}
+      </motion.div>
+    </motion.div>
+  );
+}
+
 export default function Orders() {
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [rejectModal, setRejectModal] = useState<{ orderId: number; mode: "reject" | "cancel" } | null>(null);
@@ -86,7 +246,10 @@ export default function Orders() {
   const [courierRejectAlert, setCourierRejectAlert] = useState<{
     orderId: number; orderNum: number | null; reason: string | null;
   } | null>(null);
+  const [chatOrder, setChatOrder] = useState<{ id: number; phoneNumber: string } | null>(null);
+  const [unreadMsgOrderIds, setUnreadMsgOrderIds] = useState<Set<number>>(new Set());
   const seenRejectedIds = useRef<Set<number>>(new Set());
+  const seenMsgOrderIds = useRef<Set<number>>(new Set());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const couriers = useCouriers();
@@ -118,6 +281,48 @@ export default function Orders() {
       play(440, 0.8, 0.3);
     } catch {}
   };
+
+  const playMessageAlertSound = () => {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const play = (freq: number, start: number, dur: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        osc.type = "sine";
+        gain.gain.setValueAtTime(0, ctx.currentTime + start);
+        gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + start + 0.02);
+        gain.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+        osc.start(ctx.currentTime + start);
+        osc.stop(ctx.currentTime + start + dur + 0.05);
+      };
+      play(1047, 0, 0.12);
+      play(1319, 0.15, 0.12);
+      play(1047, 0.3, 0.2);
+    } catch {}
+  };
+
+  useEffect(() => {
+    const fetch_ = async () => {
+      try {
+        const res = await fetch("/api/admin/unread-messages");
+        if (!res.ok) return;
+        const data = await res.json();
+        const orderIds: number[] = [...new Set<number>(data.map((m: any) => m.orderId as number))];
+        const newIds = orderIds.filter(id => !seenMsgOrderIds.current.has(id));
+        if (newIds.length > 0) {
+          playMessageAlertSound();
+          newIds.forEach(id => seenMsgOrderIds.current.add(id));
+        }
+        setUnreadMsgOrderIds(new Set(orderIds));
+      } catch {}
+    };
+    fetch_();
+    const id = setInterval(fetch_, 8000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     for (const order of orders) {
@@ -553,8 +758,18 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       <td className="px-3 py-3.5 align-middle w-28 text-right">
                         <span className="font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
                       </td>
-                      <td className="px-4 py-3.5 align-middle w-16" onClick={e => e.stopPropagation()}>
-                        <div className="flex justify-end">
+                      <td className="px-4 py-3.5 align-middle w-24" onClick={e => e.stopPropagation()}>
+                        <div className="flex justify-end items-center gap-1.5">
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setChatOrder({ id: order.id, phoneNumber: order.phoneNumber }); seenMsgOrderIds.current.add(order.id); setUnreadMsgOrderIds(prev => { const n = new Set(prev); n.delete(order.id); return n; }); }}
+                            title="Mesajlar"
+                            className={`relative w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${unreadMsgOrderIds.has(order.id) ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600"}`}
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            {unreadMsgOrderIds.has(order.id) && (
+                              <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-primary text-[8px] text-primary-foreground font-bold flex items-center justify-center animate-pulse">!</span>
+                            )}
+                          </button>
                           <button
                             onClick={() => setPreviewOrder(order)}
                             title="Önizle & Yazdır"
@@ -601,6 +816,16 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     <p className="text-xs text-muted-foreground mt-0.5">{formatDate(order.createdAt)}</p>
                   </div>
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => { setChatOrder({ id: order.id, phoneNumber: order.phoneNumber }); seenMsgOrderIds.current.add(order.id); setUnreadMsgOrderIds(prev => { const n = new Set(prev); n.delete(order.id); return n; }); }}
+                      title="Mesajlar"
+                      className={`relative w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${unreadMsgOrderIds.has(order.id) ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:bg-primary/10 hover:border-primary/40 hover:text-primary"}`}
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      {unreadMsgOrderIds.has(order.id) && (
+                        <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-primary text-[9px] text-primary-foreground font-bold flex items-center justify-center animate-pulse">!</span>
+                      )}
+                    </button>
                     <button onClick={() => setPreviewOrder(order)} title="Önizle & Yazdır" className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600 flex items-center justify-center transition-colors text-muted-foreground">
                       <Printer className="w-4 h-4" />
                     </button>
@@ -896,6 +1121,21 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
               </div>
             </motion.div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Chat Modal */}
+      <AnimatePresence>
+        {chatOrder && (
+          <ChatModal
+            orderId={chatOrder.id}
+            phoneNumber={chatOrder.phoneNumber}
+            onClose={() => setChatOrder(null)}
+            onMessagesRead={() => {
+              setUnreadMsgOrderIds(prev => { const n = new Set(prev); n.delete(chatOrder.id); return n; });
+              seenMsgOrderIds.current.add(chatOrder.id);
+            }}
+          />
         )}
       </AnimatePresence>
 

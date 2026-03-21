@@ -68,6 +68,7 @@ export const ordersTable = pgTable("orders", {
   courierRejectionReason: text("courier_rejection_reason"),
   courierRejectedAt: timestamp("courier_rejected_at"),
   pendingCourierRejection: boolean("pending_courier_rejection").notNull().default(false),
+  messagingClosed: boolean("messaging_closed").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -113,6 +114,16 @@ export const personnelTable = pgTable("personnel", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const orderMessagesTable = pgTable("order_messages", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => ordersTable.id),
+  sender: text("sender").notNull(), // 'customer' | 'restaurant'
+  text: text("text").notNull(),
+  readByRestaurant: boolean("read_by_restaurant").notNull().default(false),
+  readByCustomer: boolean("read_by_customer").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const adminUsersTable = pgTable("admin_users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
@@ -128,8 +139,10 @@ export const insertMenuItemSchema = createInsertSchema(menuItemsTable).omit({ id
 export const insertOrderSchema = createInsertSchema(ordersTable).omit({ id: true, createdAt: true });
 export const insertCourierSchema = createInsertSchema(couriersTable).omit({ id: true, createdAt: true });
 export const insertCashCollectionSchema = createInsertSchema(cashCollectionsTable).omit({ id: true, collectedAt: true });
+export const insertOrderMessageSchema = createInsertSchema(orderMessagesTable).omit({ id: true, createdAt: true });
 
 export type Restaurant = typeof restaurantsTable.$inferSelect;
+export type OrderMessage = typeof orderMessagesTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;
 export type Order = typeof ordersTable.$inferSelect;
 export type Courier = typeof couriersTable.$inferSelect;

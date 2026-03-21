@@ -11,6 +11,7 @@ import restaurantStatusRouter from "./restaurant-status";
 import campaignsRouter from "./campaigns";
 import socialLinksRouter from "./social-links";
 import personnelRouter from "./personnel";
+import messagesRouter from "./messages";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(restaurantStatusRouter);
 router.use(campaignsRouter);
 router.use(socialLinksRouter);
 router.use(personnelRouter);
+router.use(messagesRouter);
 
 export default router;
