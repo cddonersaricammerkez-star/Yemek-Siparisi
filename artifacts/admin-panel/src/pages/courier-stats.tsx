@@ -4,7 +4,10 @@ import { formatCurrency } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isToday, isThisWeek, isThisMonth, format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { Package, Phone, TrendingUp, Calendar, Bike, MapPin, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  Package, TrendingUp, Bike, ChevronDown, ChevronUp,
+  MapPin, Clock, CreditCard, Banknote, Phone,
+} from "lucide-react";
 
 type Period = "today" | "week" | "month" | "all";
 
@@ -24,16 +27,7 @@ function filterByPeriod(date: Date, period: Period): boolean {
 
 export default function CourierStats() {
   const [period, setPeriod] = useState<Period>("today");
-  const [expandedAddresses, setExpandedAddresses] = useState<Set<number>>(new Set());
-
-  const toggleAddress = (orderId: number) => {
-    setExpandedAddresses((prev) => {
-      const next = new Set(prev);
-      if (next.has(orderId)) next.delete(orderId);
-      else next.add(orderId);
-      return next;
-    });
-  };
+  const [expandedCourier, setExpandedCourier] = useState<number | null>(null);
 
   const { data: allOrders = [], isLoading } = useListAdminOrders();
 
@@ -42,21 +36,17 @@ export default function CourierStats() {
       (o) => o.courierId != null && o.status !== "rejected"
     );
 
-    const map = new Map<
-      number,
-      {
-        id: number;
-        firstName: string;
-        lastName: string;
-        phone: string;
-        allOrders: typeof ordersWithCourier;
-        periodOrders: typeof ordersWithCourier;
-        todayCount: number;
-        weekCount: number;
-        monthCount: number;
-        totalCount: number;
-      }
-    >();
+    const map = new Map<number, {
+      id: number;
+      firstName: string;
+      lastName: string;
+      phone: string;
+      periodOrders: typeof ordersWithCourier;
+      todayCount: number;
+      weekCount: number;
+      monthCount: number;
+      totalCount: number;
+    }>();
 
     for (const o of ordersWithCourier) {
       const cid = o.courierId!;
@@ -66,7 +56,6 @@ export default function CourierStats() {
           firstName: o.courierFirstName ?? "",
           lastName: o.courierLastName ?? "",
           phone: o.courierPhone ?? "",
-          allOrders: [],
           periodOrders: [],
           todayCount: 0,
           weekCount: 0,
@@ -76,7 +65,6 @@ export default function CourierStats() {
       }
       const entry = map.get(cid)!;
       const d = new Date(o.createdAt);
-      entry.allOrders.push(o);
       entry.totalCount++;
       if (isToday(d)) entry.todayCount++;
       if (isThisWeek(d, { weekStartsOn: 1 })) entry.weekCount++;
@@ -84,36 +72,35 @@ export default function CourierStats() {
       if (filterByPeriod(d, period)) entry.periodOrders.push(o);
     }
 
-    return Array.from(map.values()).sort((a, b) =>
-      b.periodOrders.length - a.periodOrders.length
+    return Array.from(map.values()).sort(
+      (a, b) => b.periodOrders.length - a.periodOrders.length
     );
   }, [allOrders, period]);
 
-  const totalOrdersInPeriod = couriersData.reduce(
-    (s, c) => s + c.periodOrders.length,
-    0
-  );
+  const totalOrdersInPeriod = couriersData.reduce((s, c) => s + c.periodOrders.length, 0);
   const totalRevenueInPeriod = couriersData.reduce(
-    (s, c) =>
-      s + c.periodOrders.reduce((r, o) => r + Number(o.totalPrice), 0),
+    (s, c) => s + c.periodOrders.reduce((r, o) => r + Number(o.totalPrice), 0),
     0
   );
 
+  const toggle = (id: number) =>
+    setExpandedCourier((prev) => (prev === id ? null : id));
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Kurye İstatistikleri</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Kuryeler bazında teslimat detayları ve özet sayılar
+            Kuryeye tıklayarak sipariş detaylarını görüntüleyin
           </p>
         </div>
-
         <div className="flex items-center bg-secondary/50 rounded-xl p-1 gap-1 self-start">
           {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
             <button
               key={p}
-              onClick={() => setPeriod(p)}
+              onClick={() => { setPeriod(p); setExpandedCourier(null); }}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 period === p
                   ? "bg-primary text-white shadow-sm"
@@ -126,10 +113,10 @@ export default function CourierStats() {
         </div>
       </div>
 
-      {/* Summary row */}
+      {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
             <Package className="w-5 h-5 text-primary" />
           </div>
           <div>
@@ -138,7 +125,7 @@ export default function CourierStats() {
           </div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center shrink-0">
             <TrendingUp className="w-5 h-5 text-green-600" />
           </div>
           <div>
@@ -147,146 +134,173 @@ export default function CourierStats() {
           </div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3 col-span-2 sm:col-span-1">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
             <Bike className="w-5 h-5 text-blue-600" />
           </div>
           <div>
             <p className="text-xs text-muted-foreground font-medium">Aktif Kurye</p>
-            <p className="text-xl font-bold text-foreground">{couriersData.filter(c => c.periodOrders.length > 0).length}</p>
+            <p className="text-xl font-bold text-foreground">
+              {couriersData.filter((c) => c.periodOrders.length > 0).length}
+            </p>
           </div>
         </div>
       </div>
 
+      {/* Courier list */}
       {isLoading ? (
-        <div className="space-y-4">
-          {[1, 2].map((i) => (
-            <Skeleton key={i} className="h-48 rounded-2xl" />
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
       ) : couriersData.length === 0 ? (
         <div className="bg-card border border-border rounded-2xl p-12 text-center">
           <Bike className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
           <p className="text-muted-foreground font-medium">
-            {period === "today"
-              ? "Bugün henüz teslimat yok"
-              : period === "week"
-              ? "Bu hafta henüz teslimat yok"
-              : period === "month"
-              ? "Bu ay henüz teslimat yok"
-              : "Henüz teslimat yok"}
+            {period === "today" ? "Bugün henüz teslimat yok" :
+             period === "week" ? "Bu hafta henüz teslimat yok" :
+             period === "month" ? "Bu ay henüz teslimat yok" :
+             "Henüz teslimat yok"}
           </p>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {couriersData.map((courier) => {
+            const isExpanded = expandedCourier === courier.id;
             const periodTotal = courier.periodOrders.reduce(
-              (s, o) => s + Number(o.totalPrice),
-              0
+              (s, o) => s + Number(o.totalPrice), 0
             );
+            const initials = (courier.firstName[0] ?? "") + (courier.lastName[0] ?? "");
+
             return (
               <div
                 key={courier.id}
-                className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm"
+                className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm transition-shadow hover:shadow-md"
               >
-                {/* Courier header */}
-                <div className="px-6 py-4 border-b border-border/50 bg-secondary/20 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center font-bold text-sm text-primary">
-                      {(courier.firstName[0] ?? "") + (courier.lastName[0] ?? "")}
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-foreground text-base">
-                        {courier.firstName} {courier.lastName}
-                      </h3>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Phone className="w-3 h-3" />
-                        {courier.phone}
-                      </p>
-                    </div>
+                {/* Courier row — clickable */}
+                <button
+                  onClick={() => toggle(courier.id)}
+                  className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-secondary/30 transition-colors"
+                >
+                  {/* Avatar */}
+                  <div className="w-11 h-11 rounded-full bg-primary/10 border-2 border-primary/25 flex items-center justify-center font-bold text-primary text-sm shrink-0">
+                    {initials}
                   </div>
 
-                  {/* Period counters */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <CountBadge label="Bugün" value={courier.todayCount} color="orange" />
-                    <CountBadge label="Hafta" value={courier.weekCount} color="blue" />
-                    <CountBadge label="Ay" value={courier.monthCount} color="purple" />
-                    <CountBadge label="Toplam" value={courier.totalCount} color="gray" />
+                  {/* Name + phone */}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-foreground text-base leading-tight">
+                      {courier.firstName} {courier.lastName}
+                    </p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <Phone className="w-3 h-3" />
+                      {courier.phone}
+                    </p>
                   </div>
-                </div>
 
-                {/* Order list */}
-                {courier.periodOrders.length === 0 ? (
-                  <div className="px-6 py-8 text-center text-sm text-muted-foreground">
-                    Bu dönemde teslimat yok
+                  {/* Period badges */}
+                  <div className="hidden sm:flex items-center gap-2 shrink-0">
+                    <StatBadge label="Bugün" value={courier.todayCount} color="orange" />
+                    <StatBadge label="Hafta" value={courier.weekCount} color="blue" />
+                    <StatBadge label="Ay" value={courier.monthCount} color="purple" />
+                    <StatBadge label="Toplam" value={courier.totalCount} color="gray" />
                   </div>
-                ) : (
-                  <div className="divide-y divide-border/40">
-                    {/* Table header */}
-                    <div className="hidden sm:grid grid-cols-[1fr_2fr_1fr_1fr] gap-4 px-6 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide bg-secondary/10">
-                      <span>Müşteri Tel</span>
-                      <span>Adres</span>
-                      <span>Ödeme</span>
-                      <span className="text-right">Tutar</span>
+
+                  {/* Mobile: show period count + chevron */}
+                  <div className="flex sm:hidden items-center gap-3 shrink-0">
+                    <div className="text-right">
+                      <p className="font-bold text-foreground">{courier.periodOrders.length}</p>
+                      <p className="text-xs text-muted-foreground">{PERIOD_LABELS[period]}</p>
                     </div>
+                    {isExpanded
+                      ? <ChevronUp className="w-5 h-5 text-muted-foreground" />
+                      : <ChevronDown className="w-5 h-5 text-muted-foreground" />
+                    }
+                  </div>
 
-                    {courier.periodOrders.map((order) => {
-                      const isExpanded = expandedAddresses.has(order.id);
-                      return (
-                        <div
-                          key={order.id}
-                          className="px-6 py-3.5 grid grid-cols-1 sm:grid-cols-[1fr_2fr_1fr_1fr] gap-1 sm:gap-4 sm:items-center"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <Phone className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                            <span className="text-sm font-medium text-foreground">{order.phoneNumber}</span>
-                            <span className="text-xs text-muted-foreground sm:hidden">
-                              · {format(new Date(order.createdAt), "d MMM HH:mm", { locale: tr })}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <button
-                              onClick={() => toggleAddress(order.id)}
-                              className="flex items-center gap-1.5 w-full text-left group"
-                            >
-                              <MapPin className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
-                              <span className={`text-sm text-muted-foreground group-hover:text-foreground transition-colors min-w-0 ${isExpanded ? "whitespace-normal break-words" : "truncate"}`}>
-                                {order.deliveryAddress}
-                              </span>
-                              {isExpanded
-                                ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0 ml-auto" />
-                                : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0 ml-auto" />
-                              }
-                            </button>
-                            <p className="hidden sm:flex text-xs text-muted-foreground mt-0.5 items-center gap-1">
-                              <Calendar className="w-3 h-3" />
-                              {format(new Date(order.createdAt), "d MMM HH:mm", { locale: tr })}
-                            </p>
-                          </div>
-                          <div>
-                            <span className={`inline-flex text-xs px-2 py-0.5 rounded-full font-medium ${
-                              order.paymentMethod === "cash"
-                                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                                : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                            }`}>
-                              {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
-                            </span>
-                          </div>
-                          <div className="text-right">
-                            <span className="font-bold text-foreground">{formatCurrency(Number(order.totalPrice))}</span>
-                          </div>
+                  <div className="hidden sm:block shrink-0">
+                    {isExpanded
+                      ? <ChevronUp className="w-5 h-5 text-muted-foreground" />
+                      : <ChevronDown className="w-5 h-5 text-muted-foreground" />
+                    }
+                  </div>
+                </button>
+
+                {/* Expanded order list */}
+                {isExpanded && (
+                  <div className="border-t border-border/60">
+                    {courier.periodOrders.length === 0 ? (
+                      <div className="px-6 py-8 text-center text-sm text-muted-foreground">
+                        Bu dönemde teslimat yok
+                      </div>
+                    ) : (
+                      <>
+                        {/* Table header */}
+                        <div className="hidden sm:grid grid-cols-[2fr_3fr_90px_100px] gap-4 px-6 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide bg-secondary/20">
+                          <span>Müşteri</span>
+                          <span>Adres</span>
+                          <span>Ödeme</span>
+                          <span className="text-right">Tutar</span>
                         </div>
-                      );
-                    })}
 
-                    {/* Subtotal */}
-                    <div className="px-6 py-3.5 flex items-center justify-between bg-primary/5 border-t-2 border-primary/20">
-                      <span className="text-sm font-semibold text-foreground">
-                        {PERIOD_LABELS[period]} Toplamı ({courier.periodOrders.length} sipariş)
-                      </span>
-                      <span className="text-lg font-bold text-primary">
-                        {formatCurrency(periodTotal)}
-                      </span>
-                    </div>
+                        <div className="divide-y divide-border/40">
+                          {courier.periodOrders
+                            .slice()
+                            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                            .map((order) => (
+                              <div
+                                key={order.id}
+                                className="px-6 py-3.5 sm:grid sm:grid-cols-[2fr_3fr_90px_100px] sm:gap-4 sm:items-center flex flex-col gap-1"
+                              >
+                                {/* Müşteri */}
+                                <div>
+                                  <p className="text-sm font-semibold text-foreground">{order.phoneNumber}</p>
+                                  <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                                    <Clock className="w-3 h-3" />
+                                    {format(new Date(order.createdAt), "d MMM, HH:mm", { locale: tr })}
+                                  </p>
+                                </div>
+
+                                {/* Adres */}
+                                <p className="text-sm text-muted-foreground flex items-start gap-1.5">
+                                  <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                  <span className="break-words min-w-0">{order.deliveryAddress}</span>
+                                </p>
+
+                                {/* Ödeme */}
+                                <div className="flex items-center gap-1.5">
+                                  {order.paymentMethod === "cash"
+                                    ? <Banknote className="w-3.5 h-3.5 text-green-600" />
+                                    : <CreditCard className="w-3.5 h-3.5 text-blue-600" />
+                                  }
+                                  <span className={`text-xs font-medium ${
+                                    order.paymentMethod === "cash"
+                                      ? "text-green-700 dark:text-green-400"
+                                      : "text-blue-700 dark:text-blue-400"
+                                  }`}>
+                                    {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
+                                  </span>
+                                </div>
+
+                                {/* Tutar */}
+                                <p className="sm:text-right font-bold text-foreground">
+                                  {formatCurrency(Number(order.totalPrice))}
+                                </p>
+                              </div>
+                            ))}
+                        </div>
+
+                        {/* Subtotal */}
+                        <div className="px-6 py-3.5 flex items-center justify-between bg-primary/5 border-t-2 border-primary/20">
+                          <span className="text-sm font-semibold text-foreground">
+                            {PERIOD_LABELS[period]} Toplamı ({courier.periodOrders.length} sipariş)
+                          </span>
+                          <span className="text-lg font-bold text-primary">
+                            {formatCurrency(periodTotal)}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -298,10 +312,8 @@ export default function CourierStats() {
   );
 }
 
-function CountBadge({
-  label,
-  value,
-  color,
+function StatBadge({
+  label, value, color,
 }: {
   label: string;
   value: number;
@@ -314,9 +326,9 @@ function CountBadge({
     gray: "bg-secondary text-foreground",
   };
   return (
-    <div className={`flex flex-col items-center px-3 py-1.5 rounded-xl text-xs font-semibold ${colors[color]}`}>
+    <div className={`flex flex-col items-center px-3 py-1.5 rounded-xl text-xs font-semibold min-w-[48px] ${colors[color]}`}>
       <span className="text-base font-bold leading-none">{value}</span>
-      <span className="font-medium opacity-80">{label}</span>
+      <span className="font-medium opacity-80 mt-0.5">{label}</span>
     </div>
   );
 }
