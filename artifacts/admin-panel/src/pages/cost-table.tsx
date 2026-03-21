@@ -3,7 +3,6 @@ import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOp
 
 const API = "/api";
 const RESTAURANT_ID = 3;
-const SESSION_KEY = "cost_table_unlocked";
 
 const CATEGORY_ORDER = ["Et", "Tavuk", "Hamburger", "Çıtır Tavuklar", "Yan Ürünler", "İçecekler"];
 
@@ -187,7 +186,6 @@ function PinScreen({ onUnlock }: { onUnlock: () => void }) {
       });
       const data = await res.json();
       if (data.success) {
-        sessionStorage.setItem(SESSION_KEY, "1");
         onUnlock();
       } else {
         setStatus("error");
@@ -572,7 +570,7 @@ function CostTableContent() {
 
 export default function CostTablePage() {
   const [pinEnabled, setPinEnabled] = useState<boolean | null>(null);
-  const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(SESSION_KEY) === "1");
+  const [unlocked, setUnlocked] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/admin/cost-pin`)
