@@ -138,7 +138,7 @@ export function StatusBadge({ status }: { status: string }) {
   const c = config[status] || { label: status, classes: "bg-gray-100 text-gray-700 border-gray-200" };
 
   return (
-    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${c.classes}`}>
+    <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold border ${c.classes}`}>
       {c.label}
     </span>
   );

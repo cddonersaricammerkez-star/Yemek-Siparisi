@@ -370,7 +370,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
           {/* Table Header */}
-          <div className="grid grid-cols-[60px_1fr_140px_120px_110px_100px] gap-3 px-4 py-3 border-b border-border bg-secondary/40 text-xs font-bold text-muted-foreground uppercase tracking-wide">
+          <div className="grid grid-cols-[60px_1fr_130px_140px_110px_100px] gap-3 px-4 py-3 border-b border-border bg-secondary/40 text-xs font-bold text-muted-foreground uppercase tracking-wide">
             <span>#</span>
             <span>Müşteri / Adres</span>
             <span>Tarih</span>
@@ -389,7 +389,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.15 }}
                   onClick={() => setSelectedOrder(isSelected ? null : order)}
-                  className={`grid grid-cols-[60px_1fr_140px_120px_110px_100px] gap-3 px-4 py-3.5 cursor-pointer transition-colors items-center text-sm ${
+                  className={`grid grid-cols-[60px_1fr_130px_140px_110px_100px] gap-3 px-4 py-3.5 cursor-pointer transition-colors items-center text-sm ${
                     idx !== filteredOrders.length - 1 ? "border-b border-border/50" : ""
                   } ${isSelected ? "bg-primary/5 border-l-2 border-l-primary" : "hover:bg-secondary/40"} ${
                     order.status === "pending" ? "bg-amber-50/30 dark:bg-amber-900/10" : ""
