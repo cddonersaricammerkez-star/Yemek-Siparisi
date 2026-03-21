@@ -68,6 +68,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [newOrderAlert, setNewOrderAlert] = useState(false);
+  const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
 
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
@@ -106,6 +107,18 @@ export default function Dashboard({ courier, onLogout }: Props) {
     const interval = setInterval(() => fetchOrders(), 15000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
+
+  useEffect(() => {
+    const fetchStatus = () => {
+      fetch(`${API}/restaurant-status`)
+        .then(r => r.json())
+        .then(d => setRestaurantOpen(d.isOpen ?? true))
+        .catch(() => setRestaurantOpen(true));
+    };
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleReject = async (orderId: number) => {
     setRejectingId(orderId);
@@ -185,6 +198,21 @@ export default function Dashboard({ courier, onLogout }: Props) {
           </div>
         </div>
       </header>
+
+      {/* Restoran kapalı uyarısı */}
+      {restaurantOpen === false && (
+        <div className="sticky top-[65px] z-50 max-w-lg mx-auto px-4 pt-2">
+          <div className="bg-red-500 text-white rounded-2xl px-4 py-3 flex items-center gap-3 shadow-lg shadow-red-500/30">
+            <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="font-bold text-sm">Restoran Şu An Kapalı</p>
+              <p className="text-xs text-red-100">Çalışma saatleri dışında — yeni sipariş alınamaz</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Yeni sipariş uyarısı */}
       {newOrderAlert && (

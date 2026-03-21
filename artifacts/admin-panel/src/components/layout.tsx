@@ -1,14 +1,16 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare, Store,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { useOrderNotification } from "@/hooks/use-order-notification";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AdminUser } from "@/App";
+
+const API = "/api";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -79,6 +81,8 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [bellFlash, setBellFlash] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const [togglingStatus, setTogglingStatus] = useState(false);
   const isMobile = useIsMobile();
 
   const { data: orders = [] } = useListAdminOrders({
@@ -89,6 +93,28 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
     setBellFlash(true);
     setTimeout(() => setBellFlash(false), 3000);
   });
+
+  useEffect(() => {
+    fetch(`${API}/restaurant-status`)
+      .then(r => r.json())
+      .then(d => setIsOpen(d.isOpen ?? true))
+      .catch(() => setIsOpen(true));
+  }, []);
+
+  const handleToggleStatus = async () => {
+    if (togglingStatus || isOpen === null) return;
+    setTogglingStatus(true);
+    try {
+      const res = await fetch(`${API}/restaurant-status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isOpen: !isOpen }),
+      });
+      const data = await res.json();
+      setIsOpen(data.isOpen);
+    } catch {}
+    setTogglingStatus(false);
+  };
 
   const pendingCount = orders.filter((o) => o.status === "pending").length;
   const currentNavLabel = NAV_ITEMS.find((i) => i.href === location)?.label || "ÇD Döner";
@@ -200,6 +226,27 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           </div>
 
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
+            {/* Restaurant Open/Close Toggle */}
+            {isOpen !== null && (
+              <button
+                onClick={handleToggleStatus}
+                disabled={togglingStatus}
+                title={isOpen ? "Paneli Kapat" : "Paneli Aç"}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 ${
+                  isOpen
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/20"
+                    : "bg-red-500/10 border-red-500/30 text-red-600 hover:bg-red-500/20"
+                }`}
+              >
+                {togglingStatus ? (
+                  <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Power className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden sm:inline">{isOpen ? "Açık" : "Kapalı"}</span>
+              </button>
+            )}
+
             {/* Bell */}
             <motion.button
               animate={bellFlash ? { rotate: [0, -15, 15, -10, 10, 0] } : {}}

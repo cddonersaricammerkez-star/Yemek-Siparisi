@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -23,6 +23,7 @@ import type { MenuItem } from "@workspace/api-client-react";
 const C = Colors.light;
 const CD_DONER_ID = 3;
 const CD_DONER_LOGO = require("@/assets/images/cd-doner-logo.jpeg");
+const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
 type FlatRow =
   | { type: "header"; title: string }
@@ -60,6 +61,14 @@ export default function MenuScreen() {
   const { data: restaurant, isLoading } = useGetRestaurant(CD_DONER_ID);
   const [activeCategory, setActiveCategory] = useState("Tümü");
   const listRef = useRef<FlatList>(null);
+  const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetch(`${BASE_URL}/api/restaurant-status`)
+      .then(r => r.json())
+      .then(d => setRestaurantOpen(d.isOpen ?? true))
+      .catch(() => setRestaurantOpen(true));
+  }, []);
 
   const allItems = restaurant?.menuItems ?? [];
 
@@ -94,11 +103,30 @@ export default function MenuScreen() {
   const getQty = (menuItemId: number) =>
     cartItems.find((i) => i.menuItemId === menuItemId)?.quantity ?? 0;
 
-  if (isLoading) {
+  if (isLoading || restaurantOpen === null) {
     return (
       <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
         <ActivityIndicator size="large" color={C.tint} />
         <Text style={styles.loadingText}>Menü yükleniyor...</Text>
+      </View>
+    );
+  }
+
+  if (restaurantOpen === false) {
+    return (
+      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0), backgroundColor: "#fff" }]}>
+        <Image source={CD_DONER_LOGO} style={{ width: 80, height: 80, borderRadius: 20, marginBottom: 20 }} resizeMode="cover" />
+        <Text style={{ fontSize: 22, fontWeight: "900", color: "#1a1a1a", textAlign: "center", marginBottom: 8 }}>
+          Şu An Kapalıyız
+        </Text>
+        <Text style={{ fontSize: 14, color: "#888", textAlign: "center", maxWidth: 280, lineHeight: 22 }}>
+          Restoran şu anda hizmet dışındadır. Çalışma saatlerimiz dışında sipariş alınamaz.
+        </Text>
+        <View style={{ marginTop: 24, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
+          <Text style={{ fontSize: 13, color: "#E65100", textAlign: "center", fontWeight: "600" }}>
+            Lütfen daha sonra tekrar deneyiniz
+          </Text>
+        </View>
       </View>
     );
   }
