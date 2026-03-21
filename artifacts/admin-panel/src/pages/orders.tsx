@@ -504,6 +504,8 @@ export default function Orders() {
   .center{text-align:center}
   .title{font-size:22px;font-weight:900;letter-spacing:2px}
   .subtitle{font-size:13px;font-weight:700;letter-spacing:1px;margin-top:2px}
+  .header-addr{font-size:11px;margin-top:2px}
+  .header-phone{font-size:12px;font-weight:700;margin-top:3px}
   .divider{border-top:1px dashed #000;margin:6px 0}
   .info{font-size:11px;margin:4px 0}
   table{width:100%;border-collapse:collapse;margin:4px 0}
@@ -514,7 +516,13 @@ export default function Orders() {
   .payment{font-size:11px;margin-top:2px}
   @media print{@page{margin:0;size:80mm auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
-<div class="center"><div class="title">ÇD DÖNER</div><div class="subtitle">SARIÇAM MERKEZ</div></div>
+<div class="center">
+  <div class="title">ÇD DÖNER</div>
+  <div class="subtitle">SARIÇAM MERKEZ</div>
+  <div class="header-addr">Gültepe Mah. Elifsu Uludağ Cad. No:128</div>
+  <div class="header-addr">Sarıçam / ADANA</div>
+  <div class="header-phone">0322 351 90 00 · 0537 458 90 00</div>
+</div>
 <div class="divider"></div>
 <div class="info">Sipariş No : #${(order as any).dailyNumber ?? order.id}</div>
 <div class="info">Tarih      : ${dateStr} ${timeStr}</div>
