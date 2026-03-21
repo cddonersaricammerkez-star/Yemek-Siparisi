@@ -65,6 +65,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [confirmRejectId, setConfirmRejectId] = useState<number | null>(null);
   const [deliveringId, setDeliveringId] = useState<number | null>(null);
   const [confirmDeliverId, setConfirmDeliverId] = useState<number | null>(null);
+  const [departingId, setDepartingId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -120,6 +121,23 @@ export default function Dashboard({ courier, onLogout }: Props) {
     const interval = setInterval(fetchStatus, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleDepart = async (orderId: number) => {
+    setDepartingId(orderId);
+    try {
+      const res = await fetch(`${API}/orders/${orderId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "on-the-way" }),
+      });
+      if (res.ok) {
+        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: "on-the-way" } : o));
+        knownOnTheWayIds.current.add(orderId);
+      }
+    } finally {
+      setDepartingId(null);
+    }
+  };
 
   const handleReject = async (orderId: number) => {
     setRejectingId(orderId);
@@ -268,12 +286,15 @@ export default function Dashboard({ courier, onLogout }: Props) {
                   onToggle={() => setExpandedId(prev => prev === order.id ? null : order.id)}
                   onRejectRequest={() => setConfirmRejectId(order.id)}
                   onDeliverRequest={() => setConfirmDeliverId(order.id)}
+                  onDepartRequest={() => handleDepart(order.id)}
                   formatTime={formatTime}
                   formatCurrency={formatCurrency}
                   statusLabel={STATUS_LABELS}
                   statusColor={STATUS_COLORS}
                   showReject={order.status === "on-the-way"}
                   showDeliver={order.status === "on-the-way"}
+                  showDepart={order.status === "preparing"}
+                  departing={departingId === order.id}
                 />
               ))}
             </div>
@@ -295,12 +316,15 @@ export default function Dashboard({ courier, onLogout }: Props) {
                   onToggle={() => setExpandedId(prev => prev === order.id ? null : order.id)}
                   onRejectRequest={() => {}}
                   onDeliverRequest={() => {}}
+                  onDepartRequest={() => {}}
                   formatTime={formatTime}
                   formatCurrency={formatCurrency}
                   statusLabel={STATUS_LABELS}
                   statusColor={STATUS_COLORS}
                   showReject={false}
                   showDeliver={false}
+                  showDepart={false}
+                  departing={false}
                 />
               ))}
             </div>
@@ -404,15 +428,18 @@ type OrderCardProps = {
   onToggle: () => void;
   onRejectRequest: () => void;
   onDeliverRequest: () => void;
+  onDepartRequest: () => void;
   formatTime: (s: string) => string;
   formatCurrency: (n: number) => string;
   statusLabel: Record<string, string>;
   statusColor: Record<string, string>;
   showReject: boolean;
   showDeliver: boolean;
+  showDepart: boolean;
+  departing: boolean;
 };
 
-function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverRequest, formatTime, formatCurrency, statusLabel, statusColor, showReject, showDeliver }: OrderCardProps) {
+function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverRequest, onDepartRequest, formatTime, formatCurrency, statusLabel, statusColor, showReject, showDeliver, showDepart, departing }: OrderCardProps) {
   const items = (order.items ?? []) as OrderItem[];
 
   return (
@@ -493,8 +520,18 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverReques
           </div>
 
           {/* Action buttons */}
-          {(showDeliver || showReject) && (
+          {(showDeliver || showReject || showDepart) && (
             <div className="flex gap-2 pt-1">
+              {showDepart && (
+                <button
+                  onClick={onDepartRequest}
+                  disabled={departing}
+                  className="flex-1 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 active:scale-95 transition-all text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-70"
+                >
+                  <Navigation className="w-4 h-4" />
+                  {departing ? "Kaydediliyor..." : "Yola Çıkıyorum"}
+                </button>
+              )}
               {showDeliver && (
                 <button
                   onClick={onDeliverRequest}
