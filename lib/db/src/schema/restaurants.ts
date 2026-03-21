@@ -1,4 +1,4 @@
-import { pgTable, serial, text, real, integer, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, real, integer, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -22,6 +22,7 @@ export const menuItemsTable = pgTable("menu_items", {
   price: real("price").notNull(),
   imageUrl: text("image_url"),
   category: text("category").notNull(),
+  available: boolean("available").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

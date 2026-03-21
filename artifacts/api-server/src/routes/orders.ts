@@ -22,6 +22,20 @@ const createOrderSchema = z.object({
   totalPrice: z.number().positive(),
 });
 
+const orderWithItemsSelect = {
+  id: ordersTable.id,
+  phoneNumber: ordersTable.phoneNumber,
+  restaurantId: ordersTable.restaurantId,
+  restaurantName: restaurantsTable.name,
+  items: ordersTable.items,
+  deliveryAddress: ordersTable.deliveryAddress,
+  note: ordersTable.note,
+  paymentMethod: ordersTable.paymentMethod,
+  totalPrice: ordersTable.totalPrice,
+  status: ordersTable.status,
+  createdAt: ordersTable.createdAt,
+};
+
 router.post("/orders", async (req, res) => {
   try {
     const parsed = createOrderSchema.safeParse(req.body);
@@ -46,7 +60,7 @@ router.post("/orders", async (req, res) => {
       .returning();
 
     res.status(201).json(order);
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
 });
@@ -54,25 +68,74 @@ router.post("/orders", async (req, res) => {
 router.get("/orders/admin", async (_req, res) => {
   try {
     const orders = await db
-      .select({
-        id: ordersTable.id,
-        phoneNumber: ordersTable.phoneNumber,
-        restaurantId: ordersTable.restaurantId,
-        restaurantName: restaurantsTable.name,
-        items: ordersTable.items,
-        deliveryAddress: ordersTable.deliveryAddress,
-        note: ordersTable.note,
-        paymentMethod: ordersTable.paymentMethod,
-        totalPrice: ordersTable.totalPrice,
-        status: ordersTable.status,
-        createdAt: ordersTable.createdAt,
-      })
+      .select(orderWithItemsSelect)
       .from(ordersTable)
       .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
       .orderBy(desc(ordersTable.createdAt));
-
     res.json(orders);
-  } catch (err) {
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/orders/history", async (req, res) => {
+  try {
+    const phone = req.query.phone as string;
+    if (!phone) {
+      res.status(400).json({ error: "Telefon numarası gerekli" });
+      return;
+    }
+    const orders = await db
+      .select(orderWithItemsSelect)
+      .from(ordersTable)
+      .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .where(eq(ordersTable.phoneNumber, phone))
+      .orderBy(desc(ordersTable.createdAt));
+    res.json(orders);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/orders/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [order] = await db
+      .select(orderWithItemsSelect)
+      .from(ordersTable)
+      .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .where(eq(ordersTable.id, id));
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/status", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      status: z.enum(["pending", "preparing", "on-the-way", "delivered", "rejected"]),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz durum" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ status: parsed.data.status })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
 });

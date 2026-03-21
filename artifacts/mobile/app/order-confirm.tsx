@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -15,12 +15,47 @@ import Colors from "@/constants/colors";
 
 const C = Colors.light;
 
+type OrderStatus = "pending" | "preparing" | "on-the-way" | "delivered" | "rejected";
+
+const STATUS_STEPS: { key: OrderStatus; label: string; icon: string; color: string }[] = [
+  { key: "pending", label: "Sipariş Alındı", icon: "check-circle", color: C.tint },
+  { key: "preparing", label: "Hazırlanıyor", icon: "clock", color: "#F59E0B" },
+  { key: "on-the-way", label: "Yolda", icon: "truck", color: "#3B82F6" },
+  { key: "delivered", label: "Teslim Edildi", icon: "home", color: C.success },
+];
+
+function getStepIndex(status: OrderStatus) {
+  if (status === "rejected") return -1;
+  return STATUS_STEPS.findIndex((s) => s.key === status);
+}
+
 export default function OrderConfirmScreen() {
   const insets = useSafeAreaInsets();
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
 
+  const [status, setStatus] = useState<OrderStatus>("pending");
+  const [rejected, setRejected] = useState(false);
+
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const fetchStatus = useCallback(async () => {
+    if (!orderId) return;
+    try {
+      const res = await fetch(
+        `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/orders/${orderId}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const s: OrderStatus = data.status;
+      setStatus(s);
+      if (s === "rejected") setRejected(true);
+      if (s === "delivered" || s === "rejected") {
+        if (pollRef.current) clearInterval(pollRef.current);
+      }
+    } catch {}
+  }, [orderId]);
 
   useEffect(() => {
     Animated.sequence([
@@ -36,7 +71,15 @@ export default function OrderConfirmScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+
+    fetchStatus();
+    pollRef.current = setInterval(fetchStatus, 5000);
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [fetchStatus]);
+
+  const stepIndex = getStepIndex(status);
 
   return (
     <View
@@ -49,14 +92,31 @@ export default function OrderConfirmScreen() {
       ]}
     >
       <View style={styles.content}>
-        <Animated.View style={[styles.iconWrap, { transform: [{ scale: scaleAnim }] }]}>
-          <Feather name="check-circle" size={72} color={C.success} />
+        {/* Animated icon */}
+        <Animated.View
+          style={[
+            styles.iconWrap,
+            {
+              transform: [{ scale: scaleAnim }],
+              backgroundColor: rejected ? `${C.error}15` : `${C.success}15`,
+            },
+          ]}
+        >
+          <Feather
+            name={rejected ? "x-circle" : "check-circle"}
+            size={72}
+            color={rejected ? C.error : C.success}
+          />
         </Animated.View>
 
-        <Animated.View style={{ opacity: opacityAnim, alignItems: "center", gap: 12 }}>
-          <Text style={styles.title}>Siparişiniz Alındı!</Text>
+        <Animated.View style={{ opacity: opacityAnim, alignItems: "center", gap: 10, width: "100%" }}>
+          <Text style={styles.title}>
+            {rejected ? "Sipariş Reddedildi" : "Siparişiniz Alındı!"}
+          </Text>
           <Text style={styles.subtitle}>
-            Siparişiniz hazırlanmaya başlandı. Kısa süre içinde kapınızda olacak.
+            {rejected
+              ? "Üzgünüz, siparişiniz kabul edilemedi. Lütfen tekrar deneyin."
+              : "Siparişinizin durumunu aşağıdan takip edebilirsiniz."}
           </Text>
 
           {orderId && (
@@ -66,29 +126,70 @@ export default function OrderConfirmScreen() {
             </View>
           )}
 
-          <View style={styles.infoRow}>
-            <View style={styles.infoItem}>
-              <Feather name="clock" size={20} color={C.tint} />
-              <Text style={styles.infoText}>Tahmini Teslimat</Text>
-              <Text style={styles.infoValue}>30-45 dk</Text>
+          {/* Status tracker */}
+          {!rejected && (
+            <View style={styles.tracker}>
+              {STATUS_STEPS.map((step, idx) => {
+                const isCompleted = idx <= stepIndex;
+                const isCurrent = idx === stepIndex;
+                return (
+                  <View key={step.key} style={styles.trackerStep}>
+                    <View style={styles.trackerLeft}>
+                      <View
+                        style={[
+                          styles.trackerDot,
+                          isCompleted && { backgroundColor: step.color, borderColor: step.color },
+                          isCurrent && styles.trackerDotCurrent,
+                        ]}
+                      >
+                        {isCompleted && (
+                          <Feather name={step.icon as any} size={14} color="#fff" />
+                        )}
+                      </View>
+                      {idx < STATUS_STEPS.length - 1 && (
+                        <View
+                          style={[
+                            styles.trackerLine,
+                            idx < stepIndex && { backgroundColor: step.color },
+                          ]}
+                        />
+                      )}
+                    </View>
+                    <View style={styles.trackerInfo}>
+                      <Text
+                        style={[
+                          styles.trackerLabel,
+                          isCompleted && { color: C.text, fontFamily: "Inter_600SemiBold" },
+                        ]}
+                      >
+                        {step.label}
+                      </Text>
+                      {isCurrent && (
+                        <Text style={styles.trackerCurrent}>Şu an bu aşamada</Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-            <View style={styles.infoDivider} />
-            <View style={styles.infoItem}>
-              <Feather name="map-pin" size={20} color={C.tint} />
-              <Text style={styles.infoText}>Takip</Text>
-              <Text style={styles.infoValue}>Hazırlanıyor</Text>
-            </View>
-          </View>
+          )}
         </Animated.View>
       </View>
 
       <View style={styles.actions}>
         <Pressable
-          style={({ pressed }) => [styles.homeBtn, { opacity: pressed ? 0.9 : 1 }]}
-          onPress={() => router.replace("/")}
+          style={({ pressed }) => [styles.historyBtn, { opacity: pressed ? 0.9 : 1 }]}
+          onPress={() => router.replace("/orders-history")}
         >
-          <Feather name="home" size={20} color="#fff" />
-          <Text style={styles.homeBtnText}>Ana Sayfaya Dön</Text>
+          <Feather name="list" size={18} color={C.tint} />
+          <Text style={styles.historyBtnText}>Siparişlerim</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.homeBtn, { opacity: pressed ? 0.9 : 1 }]}
+          onPress={() => router.replace("/menu")}
+        >
+          <Feather name="home" size={18} color="#fff" />
+          <Text style={styles.homeBtnText}>Menüye Dön</Text>
         </Pressable>
       </View>
     </View>
@@ -105,41 +206,39 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 32,
-    gap: 32,
+    paddingHorizontal: 24,
+    gap: 28,
   },
   iconWrap: {
     width: 128,
     height: 128,
     borderRadius: 64,
-    backgroundColor: `${C.success}15`,
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
-    fontSize: 26,
+    fontSize: 24,
     fontFamily: "Inter_700Bold",
     color: C.text,
     textAlign: "center",
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: C.textSecondary,
     textAlign: "center",
-    lineHeight: 22,
+    lineHeight: 21,
   },
   orderIdBadge: {
     backgroundColor: C.backgroundTertiary,
     borderRadius: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 24,
     alignItems: "center",
-    gap: 4,
-    marginTop: 8,
+    gap: 2,
   },
   orderIdLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: C.textMuted,
   },
@@ -148,46 +247,89 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     color: C.text,
   },
-  infoRow: {
-    flexDirection: "row",
+  tracker: {
+    width: "100%",
     backgroundColor: C.backgroundSecondary,
     borderRadius: 16,
-    padding: 16,
-    width: "100%",
-    marginTop: 8,
+    padding: 20,
+    gap: 0,
+    marginTop: 4,
   },
-  infoItem: {
-    flex: 1,
+  trackerStep: {
+    flexDirection: "row",
+    gap: 14,
+    alignItems: "flex-start",
+  },
+  trackerLeft: {
     alignItems: "center",
-    gap: 4,
+    width: 28,
   },
-  infoDivider: {
-    width: 1,
+  trackerDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: C.border,
+    backgroundColor: C.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trackerDotCurrent: {
+    shadowColor: C.tint,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  trackerLine: {
+    width: 2,
+    height: 32,
     backgroundColor: C.border,
-    marginHorizontal: 12,
+    marginVertical: 2,
   },
-  infoText: {
-    fontSize: 11,
+  trackerInfo: {
+    paddingTop: 4,
+    paddingBottom: 28,
+    gap: 2,
+  },
+  trackerLabel: {
+    fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: C.textMuted,
   },
-  infoValue: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-    color: C.text,
+  trackerCurrent: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: C.tint,
   },
   actions: {
     paddingHorizontal: 24,
     paddingBottom: 12,
+    gap: 10,
+  },
+  historyBtn: {
+    borderWidth: 1.5,
+    borderColor: C.tint,
+    borderRadius: 14,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  historyBtnText: {
+    color: C.tint,
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
   },
   homeBtn: {
     backgroundColor: C.tint,
     borderRadius: 14,
-    paddingVertical: 16,
+    paddingVertical: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: 8,
     shadowColor: C.tint,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -196,7 +338,7 @@ const styles = StyleSheet.create({
   },
   homeBtnText: {
     color: "#fff",
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Inter_600SemiBold",
   },
 });
