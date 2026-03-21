@@ -1,0 +1,76 @@
+import { useState } from "react";
+import type { CourierUser } from "@/App";
+
+const BASE = import.meta.env.BASE_URL;
+const API = `${BASE.replace(/\/$/, "")}/api`;
+
+type Props = { onLogin: (c: CourierUser) => void };
+
+export default function Login({ onLogin }: Props) {
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!phone.trim()) { setError("Telefon numarası girin"); return; }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/couriers/login?phone=${encodeURIComponent(phone.trim())}`);
+      if (res.status === 404) { setError("Bu numarayla kayıtlı kurye bulunamadı."); return; }
+      if (res.status === 403) { setError("Hesabınız aktif değil. Yönetici ile iletişime geçin."); return; }
+      if (!res.ok) throw new Error();
+      const courier = await res.json();
+      onLogin(courier);
+    } catch {
+      setError("Bir hata oluştu. Lütfen tekrar deneyin.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <div className="w-20 h-20 bg-primary rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-orange-200">
+            <span className="text-3xl">🛵</span>
+          </div>
+          <h1 className="text-2xl font-bold text-foreground">ÇD Döner Kurye</h1>
+          <p className="text-muted-foreground text-sm mt-1">Kurye paneline giriş yapın</p>
+        </div>
+
+        <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-sm font-semibold text-foreground">Telefon Numarası</label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="05xx xxx xx xx"
+                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all"
+                autoFocus
+              />
+            </div>
+
+            {error && (
+              <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 bg-primary text-white font-bold rounded-xl shadow-md shadow-orange-200 hover:bg-orange-600 transition-all disabled:opacity-70 active:scale-95"
+            >
+              {loading ? "Giriş yapılıyor..." : "Giriş Yap"}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

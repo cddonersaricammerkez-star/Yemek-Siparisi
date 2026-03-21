@@ -1,12 +1,22 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+
+type Courier = { id: number; firstName: string; lastName: string; phone: string; isActive: boolean };
+
+function useCouriers() {
+  const [couriers, setCouriers] = useState<Courier[]>([]);
+  useEffect(() => {
+    fetch("/api/couriers").then(r => r.json()).then(data => setCouriers(data)).catch(() => {});
+  }, []);
+  return couriers;
+}
 
 type FilterStatus = "all" | "pending" | "preparing" | "on-the-way" | "delivered" | "rejected";
 
@@ -39,9 +49,11 @@ export default function Orders() {
   const [rejectReason, setRejectReason] = useState("");
   const [isRejecting, setIsRejecting] = useState(false);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [assigningId, setAssigningId] = useState<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const couriers = useCouriers();
 
   const { data: orders = [], isLoading } = useListAdminOrders({
     query: { refetchInterval: 30000 }
@@ -64,6 +76,24 @@ export default function Orders() {
       toast({ title: "Hata", description: "Durum güncellenemedi.", variant: "destructive" });
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const assignCourier = async (orderId: number, courierId: number | null) => {
+    setAssigningId(orderId);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/assign-courier`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courierId }),
+      });
+      if (!res.ok) throw new Error();
+      queryClient.invalidateQueries({ queryKey: getListAdminOrdersQueryKey() });
+      toast({ title: courierId ? "Kurye atandı" : "Kurye ataması kaldırıldı" });
+    } catch {
+      toast({ title: "Hata", description: "Kurye atanamadı.", variant: "destructive" });
+    } finally {
+      setAssigningId(null);
     }
   };
 
@@ -318,6 +348,48 @@ export default function Orders() {
                       <span className="text-xl font-bold text-primary">{formatCurrency(order.totalPrice)}</span>
                     </div>
                   </div>
+
+                  {/* Courier Assignment */}
+                  {(order.status === "preparing" || order.status === "on-the-way") && (
+                    <div className="flex items-center gap-3 bg-secondary/40 rounded-xl px-4 py-3 border border-border/50">
+                      <Bike className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-muted-foreground uppercase mb-1">Kurye</p>
+                        {(order as any).courierFirstName ? (
+                          <p className="text-sm font-semibold text-foreground">
+                            {(order as any).courierFirstName} {(order as any).courierLastName}
+                            <span className="text-muted-foreground font-normal ml-2">· {(order as any).courierPhone}</span>
+                          </p>
+                        ) : (
+                          <p className="text-sm text-muted-foreground italic">Kurye atanmadı</p>
+                        )}
+                      </div>
+                      <div className="relative flex-shrink-0">
+                        <select
+                          value={(order as any).courierId ?? ""}
+                          onChange={e => assignCourier(order.id, e.target.value ? Number(e.target.value) : null)}
+                          disabled={assigningId === order.id}
+                          className="text-xs font-semibold border border-border rounded-lg px-3 py-1.5 bg-background appearance-none pr-7 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50"
+                        >
+                          <option value="">— Atama yok</option>
+                          {couriers.filter(c => c.isActive).map(c => (
+                            <option key={c.id} value={c.id}>{c.firstName} {c.lastName}</option>
+                          ))}
+                        </select>
+                        {assigningId === order.id && (
+                          <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 animate-spin text-muted-foreground" />
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Show assigned courier for delivered/rejected */}
+                  {(order.status === "delivered" || order.status === "rejected") && (order as any).courierFirstName && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Bike className="w-3.5 h-3.5" />
+                      <span>Kurye: <span className="font-semibold text-foreground">{(order as any).courierFirstName} {(order as any).courierLastName}</span></span>
+                    </div>
+                  )}
 
                   {/* Actions */}
                   <div className="mt-auto pt-2 flex gap-3">

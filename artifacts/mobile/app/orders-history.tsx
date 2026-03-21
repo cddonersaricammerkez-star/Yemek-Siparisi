@@ -40,6 +40,9 @@ type Order = {
   totalPrice: number;
   status: OrderStatus;
   rejectionReason: string | null;
+  courierFirstName: string | null;
+  courierLastName: string | null;
+  courierPhone: string | null;
   createdAt: string;
 };
 
@@ -181,6 +184,35 @@ export default function OrdersHistoryScreen() {
                   </View>
                 )}
 
+                {/* Courier info */}
+                {(order.status === "on-the-way" || order.status === "delivered") && order.courierFirstName && (
+                  <View style={styles.courierBox}>
+                    <View style={styles.courierAvatar}>
+                      <Text style={styles.courierInitials}>
+                        {order.courierFirstName[0]}{order.courierLastName?.[0]}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.courierName}>
+                        {order.courierFirstName[0]}. {order.courierLastName}
+                      </Text>
+                      <Text style={styles.courierLabel}>Kuryeniz</Text>
+                    </View>
+                    {order.status === "on-the-way" && order.courierPhone && (
+                      <Pressable
+                        onPress={() => {
+                          const phone = (order.courierPhone as string).replace(/\D/g, "");
+                          const { Linking } = require("react-native");
+                          Linking.openURL(`tel:${phone}`);
+                        }}
+                        style={({ pressed }) => [styles.callBtn, { opacity: pressed ? 0.8 : 1 }]}
+                      >
+                        <Feather name="phone" size={14} color="#fff" />
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+
                 <View style={styles.divider} />
 
                 {/* Footer */}
@@ -306,5 +338,50 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: C.error,
     lineHeight: 17,
+  },
+  courierBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: `${C.tint}25`,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 10,
+  },
+  courierAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: `${C.tint}20`,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  courierInitials: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    color: C.tint,
+  },
+  courierName: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+  },
+  courierLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    marginTop: 1,
+  },
+  callBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: C.tint,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
 });

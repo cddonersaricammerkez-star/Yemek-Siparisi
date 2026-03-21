@@ -16,7 +16,13 @@ import Colors from "@/constants/colors";
 const C = Colors.light;
 
 type OrderStatus = "pending" | "preparing" | "on-the-way" | "delivered" | "rejected";
-type OrderData = { status: OrderStatus; rejectionReason?: string | null };
+type OrderData = {
+  status: OrderStatus;
+  rejectionReason?: string | null;
+  courierFirstName?: string | null;
+  courierLastName?: string | null;
+  courierPhone?: string | null;
+};
 
 const STATUS_STEPS: { key: OrderStatus; label: string; icon: string; color: string }[] = [
   { key: "pending", label: "Sipariş Alındı", icon: "check-circle", color: C.tint },
@@ -37,6 +43,7 @@ export default function OrderConfirmScreen() {
   const [status, setStatus] = useState<OrderStatus>("pending");
   const [rejected, setRejected] = useState(false);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  const [courier, setCourier] = useState<{ firstName: string; lastName: string; phone: string } | null>(null);
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -55,6 +62,9 @@ export default function OrderConfirmScreen() {
       if (s === "rejected") {
         setRejected(true);
         if (data.rejectionReason) setRejectionReason(data.rejectionReason);
+      }
+      if (data.courierFirstName && data.courierLastName && data.courierPhone) {
+        setCourier({ firstName: data.courierFirstName, lastName: data.courierLastName, phone: data.courierPhone });
       }
       if (s === "delivered" || s === "rejected") {
         if (pollRef.current) clearInterval(pollRef.current);
@@ -142,6 +152,33 @@ export default function OrderConfirmScreen() {
             <View style={styles.orderIdBadge}>
               <Text style={styles.orderIdLabel}>Sipariş No</Text>
               <Text style={styles.orderIdValue}>#{orderId}</Text>
+            </View>
+          )}
+
+          {/* Courier info */}
+          {!rejected && courier && (status === "on-the-way" || status === "delivered") && (
+            <View style={styles.courierBox}>
+              <View style={styles.courierAvatar}>
+                <Text style={styles.courierInitials}>
+                  {courier.firstName[0]}{courier.lastName[0]}
+                </Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.courierName}>
+                  {courier.firstName[0]}. {courier.lastName}
+                </Text>
+                <Text style={styles.courierLabel}>Kuryeniz</Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  const phone = courier.phone.replace(/\D/g, "");
+                  const { Linking } = require("react-native");
+                  Linking.openURL(`tel:${phone}`);
+                }}
+                style={({ pressed }) => [styles.callBtn, { opacity: pressed ? 0.8 : 1 }]}
+              >
+                <Feather name="phone" size={16} color="#fff" />
+              </Pressable>
             </View>
           )}
 
@@ -350,6 +387,51 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: C.textSecondary,
     textAlign: "center",
+  },
+  courierBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: `${C.tint}30`,
+    borderRadius: 14,
+    padding: 14,
+    width: "100%",
+  },
+  courierAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: `${C.tint}20`,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  courierInitials: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+    color: C.tint,
+  },
+  courierName: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+  },
+  courierLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    marginTop: 1,
+  },
+  callBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: C.tint,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   actions: {
     paddingHorizontal: 24,

@@ -26,10 +26,20 @@ export const menuItemsTable = pgTable("menu_items", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const couriersTable = pgTable("couriers", {
+  id: serial("id").primaryKey(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  phone: text("phone").notNull().unique(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const ordersTable = pgTable("orders", {
   id: serial("id").primaryKey(),
   phoneNumber: text("phone_number").notNull(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  courierId: integer("courier_id").references(() => couriersTable.id),
   items: jsonb("items").notNull(),
   deliveryAddress: text("delivery_address").notNull().default(""),
   note: text("note"),
@@ -43,10 +53,13 @@ export const ordersTable = pgTable("orders", {
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true });
 export const insertMenuItemSchema = createInsertSchema(menuItemsTable).omit({ id: true, createdAt: true });
 export const insertOrderSchema = createInsertSchema(ordersTable).omit({ id: true, createdAt: true });
+export const insertCourierSchema = createInsertSchema(couriersTable).omit({ id: true, createdAt: true });
 
 export type Restaurant = typeof restaurantsTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;
 export type Order = typeof ordersTable.$inferSelect;
+export type Courier = typeof couriersTable.$inferSelect;
 export type InsertRestaurant = z.infer<typeof insertRestaurantSchema>;
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type InsertCourier = z.infer<typeof insertCourierSchema>;

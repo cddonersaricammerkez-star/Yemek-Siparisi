@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, ordersTable, restaurantsTable } from "@workspace/db";
+import { db, ordersTable, restaurantsTable, couriersTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
 
@@ -27,6 +27,7 @@ const orderWithItemsSelect = {
   phoneNumber: ordersTable.phoneNumber,
   restaurantId: ordersTable.restaurantId,
   restaurantName: restaurantsTable.name,
+  courierId: ordersTable.courierId,
   items: ordersTable.items,
   deliveryAddress: ordersTable.deliveryAddress,
   note: ordersTable.note,
@@ -69,9 +70,15 @@ router.post("/orders", async (req, res) => {
 router.get("/orders/admin", async (_req, res) => {
   try {
     const orders = await db
-      .select(orderWithItemsSelect)
+      .select({
+        ...orderWithItemsSelect,
+        courierFirstName: couriersTable.firstName,
+        courierLastName: couriersTable.lastName,
+        courierPhone: couriersTable.phone,
+      })
       .from(ordersTable)
       .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
       .orderBy(desc(ordersTable.createdAt));
     res.json(orders);
   } catch {
@@ -87,9 +94,15 @@ router.get("/orders/history", async (req, res) => {
       return;
     }
     const orders = await db
-      .select(orderWithItemsSelect)
+      .select({
+        ...orderWithItemsSelect,
+        courierFirstName: couriersTable.firstName,
+        courierLastName: couriersTable.lastName,
+        courierPhone: couriersTable.phone,
+      })
       .from(ordersTable)
       .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
       .where(eq(ordersTable.phoneNumber, phone))
       .orderBy(desc(ordersTable.createdAt));
     res.json(orders);
@@ -102,9 +115,15 @@ router.get("/orders/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
     const [order] = await db
-      .select(orderWithItemsSelect)
+      .select({
+        ...orderWithItemsSelect,
+        courierFirstName: couriersTable.firstName,
+        courierLastName: couriersTable.lastName,
+        courierPhone: couriersTable.phone,
+      })
       .from(ordersTable)
       .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
       .where(eq(ordersTable.id, id));
     if (!order) {
       res.status(404).json({ error: "Sipariş bulunamadı" });
@@ -139,6 +158,57 @@ router.patch("/orders/:id/status", async (req, res) => {
       res.status(404).json({ error: "Sipariş bulunamadı" });
       return;
     }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/assign-courier", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      courierId: z.number().int().nullable(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ courierId: parsed.data.courierId })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/courier-reject", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      courierId: z.number().int(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current || current.courierId !== parsed.data.courierId) {
+      res.status(403).json({ error: "Bu siparişe erişim yetkiniz yok" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ courierId: null, status: "preparing" })
+      .where(eq(ordersTable.id, id))
+      .returning();
     res.json(order);
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
