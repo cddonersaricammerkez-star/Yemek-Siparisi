@@ -1,8 +1,30 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2 } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell } from "lucide-react";
 
 const API = "/api";
+
+function playAlertSound() {
+  try {
+    const ctx = new AudioContext();
+    const times = [0, 0.25, 0.5];
+    times.forEach(t => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime + t);
+      osc.frequency.setValueAtTime(1100, ctx.currentTime + t + 0.1);
+      gain.gain.setValueAtTime(0, ctx.currentTime + t);
+      gain.gain.linearRampToValueAtTime(0.4, ctx.currentTime + t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.22);
+      osc.start(ctx.currentTime + t);
+      osc.stop(ctx.currentTime + t + 0.23);
+    });
+    setTimeout(() => ctx.close(), 2000);
+  } catch {}
+}
 
 type OrderItem = { name: string; quantity: number; price: number };
 type Order = {
@@ -43,15 +65,33 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [confirmRejectId, setConfirmRejectId] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [newOrderAlert, setNewOrderAlert] = useState(false);
+
+  const knownOnTheWayIds = useRef<Set<number>>(new Set());
+  const isFirstFetch = useRef(true);
 
   const fetchOrders = useCallback(async (showSpinner = false) => {
     if (showSpinner) setRefreshing(true);
     try {
       const res = await fetch(`${API}/couriers/${courier.id}/orders`);
       if (res.ok) {
-        const data = await res.json();
+        const data: Order[] = await res.json();
         setOrders(data);
         setLastUpdated(new Date());
+
+        const currentOnTheWay = data.filter(o => o.status === "on-the-way");
+        if (isFirstFetch.current) {
+          currentOnTheWay.forEach(o => knownOnTheWayIds.current.add(o.id));
+          isFirstFetch.current = false;
+        } else {
+          const newOnes = currentOnTheWay.filter(o => !knownOnTheWayIds.current.has(o.id));
+          if (newOnes.length > 0) {
+            newOnes.forEach(o => knownOnTheWayIds.current.add(o.id));
+            playAlertSound();
+            setNewOrderAlert(true);
+            setTimeout(() => setNewOrderAlert(false), 6000);
+          }
+        }
       }
     } finally {
       setLoading(false);
@@ -61,7 +101,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   useEffect(() => {
     fetchOrders();
-    const interval = setInterval(() => fetchOrders(), 30000);
+    const interval = setInterval(() => fetchOrders(), 15000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
 
@@ -125,6 +165,19 @@ export default function Dashboard({ courier, onLogout }: Props) {
           </div>
         </div>
       </header>
+
+      {/* Yeni sipariş uyarısı */}
+      {newOrderAlert && (
+        <div className="sticky top-[65px] z-50 max-w-lg mx-auto px-4 pt-2">
+          <div className="bg-primary text-white rounded-2xl px-4 py-3 flex items-center gap-3 shadow-lg animate-bounce">
+            <Bell className="w-5 h-5 shrink-0" />
+            <div>
+              <p className="font-bold text-sm">Yeni Sipariş Hazır!</p>
+              <p className="text-xs opacity-90">Teslimat için yola çıkın.</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
         {/* Stats strip */}
