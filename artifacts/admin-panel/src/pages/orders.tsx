@@ -109,13 +109,14 @@ export default function Orders() {
     const dateStr = date.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
     const timeStr = date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
     const fmt = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
+    const num = (n: number) => n.toFixed(2).replace(".", ",");
 
     const rows = items.map(it => {
       return `<tr>
         <td style="width:38%">${it.name}</td>
         <td style="text-align:center;width:12%">${it.quantity}</td>
-        <td style="text-align:right;width:25%">${fmt(it.price)}</td>
-        <td style="text-align:right;width:25%">${fmt(it.price * it.quantity)}</td>
+        <td style="text-align:right;width:25%">${num(it.price)}</td>
+        <td style="text-align:right;width:25%">${num(it.price * it.quantity)}</td>
       </tr>`;
     }).join("");
 
