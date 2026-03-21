@@ -1,13 +1,12 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useMemo, useRef, useState, useEffect, useCallback } from "react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import {
   ActivityIndicator,
   Animated,
   FlatList,
   Image,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -27,15 +26,6 @@ const CD_DONER_ID = 3;
 const CD_DONER_LOGO = require("@/assets/images/cd-doner-logo.jpeg");
 const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
-const SOCIAL_PLATFORMS: Record<string, { name: string; emoji: string; color: string }> = {
-  instagram: { name: "Instagram", emoji: "📷", color: "#E1306C" },
-  tiktok: { name: "TikTok", emoji: "🎵", color: "#010101" },
-  twitter: { name: "Twitter", emoji: "🐦", color: "#1DA1F2" },
-  facebook: { name: "Facebook", emoji: "👍", color: "#1877F2" },
-  youtube: { name: "YouTube", emoji: "▶", color: "#FF0000" },
-  whatsapp: { name: "WhatsApp", emoji: "💬", color: "#25D366" },
-  website: { name: "Web Sitesi", emoji: "🌐", color: "#6366F1" },
-};
 
 type FlatRow =
   | { type: "header"; title: string }
@@ -83,9 +73,7 @@ export default function MenuScreen() {
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const colonAnim = useRef(new Animated.Value(1)).current;
   const [activeCampaign, setActiveCampaign] = useState<{ title: string } | null>(null);
-  const [socialLinks, setSocialLinks] = useState<{ id: number; platform: string; url: string; label: string | null }[]>([]);
   const scrollAnim = useRef(new Animated.Value(0)).current;
-  const bannerWidth = useRef(0);
 
   useEffect(() => {
     fetch(`${BASE_URL}/api/campaigns/active`)
@@ -136,12 +124,6 @@ export default function MenuScreen() {
       })
       .catch(() => {});
 
-    fetch(`${BASE_URL}/api/social-links`)
-      .then(r => r.json())
-      .then((data: { id: number; platform: string; url: string; label: string | null; isActive: boolean }[]) => {
-        setSocialLinks(data.filter(l => l.isActive));
-      })
-      .catch(() => {});
   }, []);
 
   const allItems = restaurant?.menuItems ?? [];
@@ -375,32 +357,6 @@ export default function MenuScreen() {
         </View>
       </View>
 
-      {/* ── Social Media Bar ── */}
-      {socialLinks.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.socialBar}
-          contentContainerStyle={styles.socialBarContent}
-        >
-          {socialLinks.map(link => {
-            const cfg = SOCIAL_PLATFORMS[link.platform] ?? SOCIAL_PLATFORMS.website;
-            return (
-              <Pressable
-                key={link.id}
-                onPress={() => Linking.openURL(link.url).catch(() => {})}
-                style={[styles.socialBtn, { backgroundColor: cfg.color + "20" }]}
-              >
-                <Text style={styles.socialEmoji}>{cfg.emoji}</Text>
-                <Text style={[styles.socialLabel, { color: cfg.color }]}>
-                  {link.label || cfg.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      )}
-
       {/* ── Kampanyalar Butonu ── */}
       <Pressable
         onPress={() => router.push("/campaigns")}
@@ -618,33 +574,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: { color: "#fff", fontSize: 10, fontFamily: "Inter_700Bold" },
-
-  // Social Media Bar
-  socialBar: {
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  socialBarContent: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  socialBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-  },
-  socialEmoji: {
-    fontSize: 16,
-  },
-  socialLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-  },
 
   // Campaign Banner
   campaignBanner: {
