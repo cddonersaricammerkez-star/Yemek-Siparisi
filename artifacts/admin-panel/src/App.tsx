@@ -1,30 +1,69 @@
+import { useState } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import NotFound from "@/pages/not-found";
+import Login from "@/pages/login";
 
 import Dashboard from "@/pages/dashboard";
 import Orders from "@/pages/orders";
 import Accounting from "@/pages/accounting";
 import Menu from "@/pages/menu";
 import Couriers from "@/pages/couriers";
+import AdminUsers from "@/pages/admin-users";
 
 const queryClient = new QueryClient();
 
-function Router() {
+const STORAGE_KEY = "cd_admin_user";
+
+export type AdminUser = { id: number; username: string };
+
+function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
   return (
-    <Layout>
+    <Layout user={user} onLogout={onLogout}>
       <Switch>
         <Route path="/" component={Dashboard} />
         <Route path="/orders" component={Orders} />
         <Route path="/accounting" component={Accounting} />
         <Route path="/menu" component={Menu} />
         <Route path="/couriers" component={Couriers} />
+        <Route path="/admin-users">
+          {() => <AdminUsers currentUserId={user.id} />}
+        </Route>
         <Route component={NotFound} />
       </Switch>
     </Layout>
+  );
+}
+
+function AppContent() {
+  const [user, setUser] = useState<AdminUser | null>(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const handleLogin = (u: AdminUser) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(u));
+    setUser(u);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setUser(null);
+  };
+
+  if (!user) return <Login onLogin={handleLogin} />;
+
+  return (
+    <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+      <Router user={user} onLogout={handleLogout} />
+    </WouterRouter>
   );
 }
 
@@ -32,9 +71,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
+        <AppContent />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

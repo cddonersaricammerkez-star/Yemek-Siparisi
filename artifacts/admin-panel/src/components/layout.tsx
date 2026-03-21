@@ -1,9 +1,10 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, ShoppingBag, PieChart, MenuSquare, Store, BellRing, Bike } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, PieChart, MenuSquare, Store, BellRing, Bike, Users, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { useOrderNotification } from "@/hooks/use-order-notification";
 import { useState } from "react";
+import type { AdminUser } from "@/App";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -11,16 +12,16 @@ const NAV_ITEMS = [
   { href: "/accounting", label: "Muhasebe", icon: PieChart },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
   { href: "/couriers", label: "Kuryeler", icon: Bike },
+  { href: "/admin-users", label: "Kullanıcılar", icon: Users },
 ];
 
-export function Layout({ children }: { children: React.ReactNode }) {
+export function Layout({ children, user, onLogout }: { children: React.ReactNode; user: AdminUser; onLogout: () => void }) {
   const [location] = useLocation();
   const [bellFlash, setBellFlash] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
 
   const { data: orders = [] } = useListAdminOrders({
-    query: {
-      refetchInterval: 15000,
-    },
+    query: { refetchInterval: 15000 },
   });
 
   useOrderNotification(orders, () => {
@@ -29,6 +30,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   });
 
   const pendingCount = orders.filter((o) => o.status === "pending").length;
+  const currentNavLabel = NAV_ITEMS.find(i => i.href === location)?.label || "ÇD Döner";
+  const initials = user.username.slice(0, 2).toUpperCase();
 
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row w-full overflow-hidden selection:bg-primary/20">
@@ -83,14 +86,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="p-6 mt-auto">
-          <div className="bg-sidebar-accent/50 p-4 rounded-2xl border border-sidebar-border">
-            <div className="flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-sm font-medium text-sidebar-foreground">Sistem Aktif</span>
-            </div>
-            <p className="text-xs text-sidebar-foreground/50 mt-2">v1.0.0 (Live)</p>
-          </div>
+        <div className="p-4 mt-auto border-t border-sidebar-border/50">
+          <button
+            onClick={onLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors text-sm font-medium"
+          >
+            <LogOut className="w-4 h-4" />
+            Çıkış Yap
+          </button>
         </div>
       </aside>
 
@@ -98,18 +101,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden bg-background">
         {/* Topbar */}
         <header className="h-16 md:h-20 border-b border-border/50 bg-background/80 backdrop-blur-xl flex flex-shrink-0 items-center justify-between px-6 lg:px-10 z-10 sticky top-0">
-          <h2 className="text-lg md:text-xl font-bold text-foreground">
-            {NAV_ITEMS.find(i => i.href === location)?.label || "ÇD Döner"}
-          </h2>
+          <h2 className="text-lg md:text-xl font-bold text-foreground">{currentNavLabel}</h2>
           <div className="flex items-center gap-4">
-            {/* Bell with badge */}
+            {/* Bell */}
             <motion.button
               animate={bellFlash ? { rotate: [0, -15, 15, -10, 10, 0] } : {}}
               transition={{ duration: 0.5 }}
               className={`relative p-2.5 rounded-full transition-colors ${
-                bellFlash
-                  ? "bg-primary/15 text-primary"
-                  : "hover:bg-secondary text-muted-foreground hover:text-foreground"
+                bellFlash ? "bg-primary/15 text-primary" : "hover:bg-secondary text-muted-foreground hover:text-foreground"
               }`}
             >
               <BellRing className={`w-5 h-5 ${bellFlash ? "text-primary" : ""}`} />
@@ -125,8 +124,38 @@ export function Layout({ children }: { children: React.ReactNode }) {
               )}
             </motion.button>
 
-            <div className="w-9 h-9 rounded-full bg-secondary border border-border flex items-center justify-center font-bold text-sm text-foreground">
-              AD
+            {/* User avatar + dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setShowUserMenu(p => !p)}
+                className="w-9 h-9 rounded-full bg-primary/10 border-2 border-primary/30 flex items-center justify-center font-bold text-sm text-primary hover:bg-primary/20 transition-colors"
+              >
+                {initials}
+              </button>
+              {showUserMenu && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} />
+                  <div className="absolute right-0 top-11 z-50 bg-card border border-border rounded-2xl shadow-xl w-52 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-border/50 bg-secondary/30">
+                      <p className="text-xs text-muted-foreground">Giriş yapıldı</p>
+                      <p className="font-bold text-sm text-foreground">{user.username}</p>
+                    </div>
+                    <Link href="/admin-users" onClick={() => setShowUserMenu(false)}>
+                      <div className="flex items-center gap-2 px-4 py-3 text-sm text-foreground hover:bg-secondary/50 cursor-pointer transition-colors">
+                        <Users className="w-4 h-4 text-muted-foreground" />
+                        Kullanıcıları Yönet
+                      </div>
+                    </Link>
+                    <button
+                      onClick={() => { setShowUserMenu(false); onLogout(); }}
+                      className="w-full flex items-center gap-2 px-4 py-3 text-sm text-destructive hover:bg-destructive/10 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      Çıkış Yap
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>
@@ -141,10 +170,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               transition={{ type: "spring", stiffness: 300, damping: 25 }}
               className="flex-shrink-0 bg-primary text-white px-6 lg:px-10 py-3 flex items-center gap-3 shadow-lg shadow-primary/20"
             >
-              <motion.div
-                animate={{ rotate: [0, -15, 15, -10, 10, 0] }}
-                transition={{ duration: 0.5, repeat: 2 }}
-              >
+              <motion.div animate={{ rotate: [0, -15, 15, -10, 10, 0] }} transition={{ duration: 0.5, repeat: 2 }}>
                 <BellRing className="w-5 h-5" />
               </motion.div>
               <span className="font-semibold text-sm">Yeni sipariş geldi! Siparişler sayfasını kontrol edin.</span>
