@@ -16,6 +16,7 @@ import Couriers from "@/pages/couriers";
 import AdminUsers from "@/pages/admin-users";
 import WorkingHours from "@/pages/working-hours";
 import SocialMedia from "@/pages/social-media";
+import CostTable from "@/pages/cost-table";
 
 const queryClient = new QueryClient();
 
@@ -36,6 +37,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/admin-users">
           {() => <AdminUsers currentUserId={user.id} />}
         </Route>
+        <Route path="/cost-table" component={CostTable} />
         <Route path="/working-hours" component={WorkingHours} />
         <Route path="/social-media" component={SocialMedia} />
         <Route component={NotFound} />

@@ -1,0 +1,312 @@
+import { useState, useEffect, useCallback } from "react";
+import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen } from "lucide-react";
+
+const API = "/api";
+const RESTAURANT_ID = 3;
+
+const CATEGORY_ORDER = ["Et", "Tavuk", "Hamburger", "Çıtır Tavuklar", "Yan Ürünler", "İçecekler"];
+
+interface MenuItem {
+  id: number;
+  name: string;
+  price: number;
+  category: string;
+  available: boolean;
+  cost: number | null;
+}
+
+function formatCurrency(v: number) {
+  return v.toLocaleString("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 2 });
+}
+
+function MarginBadge({ margin }: { margin: number | null }) {
+  if (margin === null) return <span className="text-xs text-muted-foreground">—</span>;
+  const color =
+    margin >= 60 ? "text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-900/30"
+    : margin >= 35 ? "text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30"
+    : "text-red-600 dark:text-red-400 bg-red-100 dark:bg-red-900/30";
+  const Icon = margin >= 60 ? TrendingUp : margin >= 35 ? Minus : TrendingDown;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${color}`}>
+      <Icon className="w-3 h-3" />
+      %{margin.toFixed(1)}
+    </span>
+  );
+}
+
+function CategoryTable({
+  category,
+  items,
+  costs,
+  onCostChange,
+  onSave,
+  saving,
+}: {
+  category: string;
+  items: MenuItem[];
+  costs: Record<number, string>;
+  onCostChange: (id: number, val: string) => void;
+  onSave: (id: number) => void;
+  saving: Record<number, boolean>;
+}) {
+  const rows = items.map((item) => {
+    const costStr = costs[item.id] ?? (item.cost != null ? String(item.cost) : "");
+    const costNum = parseFloat(costStr.replace(",", "."));
+    const validCost = !isNaN(costNum) && costNum >= 0;
+    const profit = validCost ? item.price - costNum : null;
+    const margin = validCost && item.price > 0 ? ((item.price - costNum) / item.price) * 100 : null;
+    return { item, costStr, costNum, validCost, profit, margin };
+  });
+
+  const itemsWithCost = rows.filter((r) => r.validCost && r.profit !== null);
+  const totalRevenue = itemsWithCost.reduce((s, r) => s + r.item.price, 0);
+  const totalCost = itemsWithCost.reduce((s, r) => s + r.costNum, 0);
+  const totalProfit = totalRevenue - totalCost;
+  const avgMargin =
+    itemsWithCost.length > 0
+      ? itemsWithCost.reduce((s, r) => s + (r.margin ?? 0), 0) / itemsWithCost.length
+      : null;
+
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-secondary/30">
+        <h3 className="font-bold text-foreground text-base flex items-center gap-2">
+          <PackageOpen className="w-4 h-4 text-orange-500" />
+          {category}
+          <span className="text-xs font-normal text-muted-foreground ml-1">({items.length} ürün)</span>
+        </h3>
+        {avgMargin !== null && (
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span>Ort. Marj: <MarginBadge margin={avgMargin} /></span>
+            <span className="hidden sm:inline">Toplam Kâr: <span className="font-semibold text-green-600">{formatCurrency(totalProfit)}</span></span>
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-secondary/20">
+              <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">Ürün Adı</th>
+              <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-32">Satış Fiyatı</th>
+              <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-40">Maliyet (₺)</th>
+              <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-28">Kâr</th>
+              <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-28">Kâr Marjı</th>
+              <th className="text-center text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-20">Kaydet</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map(({ item, costStr, profit, margin }) => (
+              <tr key={item.id} className="hover:bg-secondary/30 transition-colors">
+                <td className="px-5 py-3.5 align-middle">
+                  <span className={`font-medium ${!item.available ? "text-muted-foreground line-through" : "text-foreground"}`}>
+                    {item.name}
+                  </span>
+                  {!item.available && (
+                    <span className="ml-2 text-xs text-red-500">(Pasif)</span>
+                  )}
+                </td>
+                <td className="px-4 py-3.5 text-right align-middle font-semibold text-foreground">
+                  {formatCurrency(item.price)}
+                </td>
+                <td className="px-4 py-3.5 text-right align-middle">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={costStr}
+                    onChange={(e) => onCostChange(item.id, e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && onSave(item.id)}
+                    placeholder="0.00"
+                    className="w-28 text-right border border-border rounded-lg px-3 py-1.5 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400 transition"
+                  />
+                </td>
+                <td className="px-4 py-3.5 text-right align-middle">
+                  {profit !== null ? (
+                    <span className={`font-semibold ${profit >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500"}`}>
+                      {formatCurrency(profit)}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3.5 text-right align-middle">
+                  <MarginBadge margin={margin} />
+                </td>
+                <td className="px-4 py-3.5 text-center align-middle">
+                  <button
+                    onClick={() => onSave(item.id)}
+                    disabled={saving[item.id]}
+                    title="Kaydet"
+                    className="w-8 h-8 flex items-center justify-center mx-auto rounded-lg bg-orange-500 hover:bg-orange-600 text-white transition disabled:opacity-50"
+                  >
+                    {saving[item.id] ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          {itemsWithCost.length > 0 && (
+            <tfoot>
+              <tr className="border-t-2 border-border bg-secondary/40">
+                <td className="px-5 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wide" colSpan={1}>
+                  Kategori Toplamı ({itemsWithCost.length} ürün)
+                </td>
+                <td className="px-4 py-3 text-right font-bold text-foreground">{formatCurrency(totalRevenue)}</td>
+                <td className="px-4 py-3 text-right font-bold text-red-600 dark:text-red-400">{formatCurrency(totalCost)}</td>
+                <td className="px-4 py-3 text-right font-bold text-green-600 dark:text-green-400">{formatCurrency(totalProfit)}</td>
+                <td className="px-4 py-3 text-right">
+                  <MarginBadge margin={avgMargin} />
+                </td>
+                <td />
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export default function CostTablePage() {
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [costs, setCosts] = useState<Record<number, string>>({});
+  const [saving, setSaving] = useState<Record<number, boolean>>({});
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
+
+  const showToast = (msg: string, ok = true) => {
+    setToast({ msg, ok });
+    setTimeout(() => setToast(null), 2500);
+  };
+
+  const fetchItems = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/menu-items?restaurantId=${RESTAURANT_ID}`);
+      const data: MenuItem[] = await res.json();
+      setItems(data);
+      const initial: Record<number, string> = {};
+      data.forEach((it) => {
+        if (it.cost != null) initial[it.id] = String(it.cost);
+      });
+      setCosts((prev) => ({ ...initial, ...prev }));
+    } catch {
+      showToast("Menü yüklenemedi", false);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchItems(); }, [fetchItems]);
+
+  const handleCostChange = (id: number, val: string) => {
+    setCosts((prev) => ({ ...prev, [id]: val }));
+  };
+
+  const handleSave = async (id: number) => {
+    const costStr = costs[id] ?? "";
+    const costNum = parseFloat(costStr.replace(",", "."));
+    const cost = costStr === "" ? null : isNaN(costNum) ? null : costNum;
+    setSaving((prev) => ({ ...prev, [id]: true }));
+    try {
+      const res = await fetch(`${API}/menu-items/${id}/cost`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cost }),
+      });
+      if (!res.ok) throw new Error();
+      const updated: MenuItem = await res.json();
+      setItems((prev) => prev.map((it) => (it.id === updated.id ? { ...it, cost: updated.cost } : it)));
+      showToast("Maliyet kaydedildi");
+    } catch {
+      showToast("Kayıt başarısız", false);
+    } finally {
+      setSaving((prev) => ({ ...prev, [id]: false }));
+    }
+  };
+
+  const grouped = CATEGORY_ORDER.map((cat) => ({
+    category: cat,
+    items: items.filter((it) => it.category === cat),
+  })).filter((g) => g.items.length > 0);
+
+  const otherItems = items.filter((it) => !CATEGORY_ORDER.includes(it.category));
+  if (otherItems.length > 0) {
+    grouped.push({ category: "Diğer", items: otherItems });
+  }
+
+  const allWithCost = items.filter((it) => {
+    const costStr = costs[it.id] ?? (it.cost != null ? String(it.cost) : "");
+    const v = parseFloat(costStr.replace(",", "."));
+    return !isNaN(v) && v >= 0;
+  });
+  const grandRevenue = allWithCost.reduce((s, it) => s + it.price, 0);
+  const grandCost = allWithCost.reduce((s, it) => {
+    const v = parseFloat((costs[it.id] ?? String(it.cost ?? 0)).replace(",", "."));
+    return s + (isNaN(v) ? 0 : v);
+  }, 0);
+  const grandProfit = grandRevenue - grandCost;
+  const grandMargin = grandRevenue > 0 ? (grandProfit / grandRevenue) * 100 : null;
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+      {toast && (
+        <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl shadow-lg text-white text-sm font-semibold transition-all ${toast.ok ? "bg-green-600" : "bg-red-500"}`}>
+          {toast.msg}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold text-foreground">Maliyet Tablosu</h1>
+          <p className="text-sm text-muted-foreground mt-1">Her ürün için maliyet girerek kâr marjınızı takip edin</p>
+        </div>
+        <button onClick={fetchItems} className="flex items-center gap-2 text-sm border border-border rounded-xl px-4 py-2 hover:bg-secondary transition">
+          <RefreshCw className="w-4 h-4" /> Yenile
+        </button>
+      </div>
+
+      {allWithCost.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {[
+            { label: "Toplam Satış Fiyatı", value: formatCurrency(grandRevenue), color: "text-foreground", icon: DollarSign },
+            { label: "Toplam Maliyet", value: formatCurrency(grandCost), color: "text-red-600 dark:text-red-400", icon: TrendingDown },
+            { label: "Toplam Kâr", value: formatCurrency(grandProfit), color: grandProfit >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500", icon: TrendingUp },
+            { label: "Ortalama Marj", value: grandMargin !== null ? `%${grandMargin.toFixed(1)}` : "—", color: grandMargin !== null && grandMargin >= 50 ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400", icon: Minus },
+          ].map(({ label, value, color, icon: Icon }) => (
+            <div key={label} className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5">
+                <Icon className="w-3.5 h-3.5" />{label}
+              </div>
+              <p className={`text-lg font-extrabold ${color}`}>{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
+          <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Yükleniyor…
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {grouped.map(({ category, items: catItems }) => (
+            <CategoryTable
+              key={category}
+              category={category}
+              items={catItems}
+              costs={costs}
+              onCostChange={handleCostChange}
+              onSave={handleSave}
+              saving={saving}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

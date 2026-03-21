@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { href: "/accounting", label: "Raporlar", icon: PieChart },
   { href: "/couriers", label: "Kuryeler", icon: Bike },
   { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
+  { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
   { href: "/working-hours", label: "Çalışma Saatleri", icon: Clock },
   { href: "/social-media", label: "Sosyal Medya", icon: Share2 },
   { href: "/admin-users", label: "Kullanıcılar", icon: Users },

@@ -165,6 +165,30 @@ router.delete("/menu-items/:id", async (req, res) => {
   }
 });
 
+router.patch("/menu-items/:id/cost", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const schema = z.object({ cost: z.number().nonnegative().nullable() });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [item] = await db
+      .update(menuItemsTable)
+      .set({ cost: parsed.data.cost })
+      .where(eq(menuItemsTable.id, id))
+      .returning();
+    if (!item) {
+      res.status(404).json({ error: "Ürün bulunamadı" });
+      return;
+    }
+    res.json(item);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.post("/push-tokens", async (req, res) => {
   try {
     const schema = z.object({ token: z.string().min(1) });

@@ -28,6 +28,7 @@ export const menuItemsTable = pgTable("menu_items", {
   imageUrl: text("image_url"),
   category: text("category").notNull(),
   available: boolean("available").notNull().default(true),
+  cost: real("cost"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
