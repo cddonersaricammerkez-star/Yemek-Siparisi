@@ -190,6 +190,7 @@ export default function Accounting() {
           th.num { text-align: right; }
           td { padding: 3px 5px; font-size: 11px; border-bottom: 1px dotted #ccc; }
           td.num { text-align: right; }
+          td.name-col { word-break: break-word; max-width: 180px; }
           .total-row td { font-weight: bold; font-size: 12px; border-top: 1.5px solid #000; border-bottom: none; padding-top: 5px; padding-bottom: 2px; }
           .total-label { color: #000; }
         </style>
@@ -419,7 +420,7 @@ export default function Accounting() {
                 {dailyProductReport.map((p, idx) => (
                   <tr key={p.name} className="hover:bg-secondary/20 transition-colors">
                     <td className="px-5 py-3.5 text-muted-foreground font-medium">{idx + 1}</td>
-                    <td className="px-4 py-3.5 font-semibold text-foreground">{p.name}</td>
+                    <td className="px-4 py-3.5 font-semibold text-foreground lowercase">{p.name}</td>
                     <td className="px-4 py-3.5 text-right text-muted-foreground">{formatCurrencyInt(p.unitPrice)}</td>
                     <td className="px-4 py-3.5 text-right font-bold text-foreground">{p.qty}</td>
                     <td className="px-5 py-3.5 text-right font-bold text-foreground">{formatCurrencyInt(p.total)}</td>
@@ -586,7 +587,7 @@ export default function Accounting() {
               {dailyProductReport.map((p, idx) => (
                 <tr key={p.name}>
                   <td>{idx + 1}</td>
-                  <td>{p.name}</td>
+                  <td className="name-col">{p.name.toLowerCase()}</td>
                   <td className="num">{formatCurrencyInt(p.unitPrice)}</td>
                   <td className="num">{p.qty}</td>
                   <td className="num">{formatCurrencyInt(p.total)}</td>
@@ -653,7 +654,7 @@ export default function Accounting() {
                       {dailyProductReport.map((p, idx) => (
                         <tr key={p.name} className="border-b border-gray-100">
                           <td className="py-2 px-2 text-gray-400">{idx + 1}</td>
-                          <td className="py-2 px-2 font-semibold text-gray-800">{p.name}</td>
+                          <td className="py-2 px-2 font-semibold text-gray-800 lowercase break-words">{p.name}</td>
                           <td className="py-2 px-2 text-right text-gray-500">{formatCurrencyInt(p.unitPrice)}</td>
                           <td className="py-2 px-2 text-right font-bold text-gray-800">{p.qty}</td>
                           <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrencyInt(p.total)}</td>
