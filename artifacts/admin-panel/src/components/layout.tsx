@@ -38,7 +38,7 @@ function NavList({
   onNavigate?: () => void;
 }) {
   return (
-    <nav className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto">
+    <nav className="flex-1 px-3 py-2 flex flex-col gap-0.5 overflow-y-auto">
       {NAV_ITEMS.map((item) => {
         const isActive = location === item.href;
         const isPending = item.href === "/orders" && pendingCount > 0;
@@ -54,13 +54,13 @@ function NavList({
                 />
               )}
               <div
-                className={`relative px-4 py-3.5 flex items-center gap-3 rounded-xl transition-colors z-10 ${
+                className={`relative px-3 py-2 flex items-center gap-2.5 rounded-xl transition-colors z-10 ${
                   isActive
                     ? "text-sidebar-accent-foreground font-semibold"
                     : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
                 }`}
               >
-                <item.icon className={`w-5 h-5 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
+                <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
                 <span className="flex-1 text-sm">{item.label}</span>
                 {isPending && (
                   <motion.span
