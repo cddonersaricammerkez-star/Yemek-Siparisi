@@ -177,7 +177,8 @@ export default function Dashboard({ courier, onLogout }: Props) {
   };
 
   const activeOrders = orders.filter(o => o.status === "on-the-way" || o.status === "preparing");
-  const pastOrders = orders.filter(o => o.status === "delivered" || o.status === "rejected");
+  const deliveredOrders = orders.filter(o => o.status === "delivered");
+  const cancelledOrders = orders.filter(o => o.status === "rejected");
 
   const formatTime = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -250,14 +251,18 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
         {/* Stats strip */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-card rounded-2xl border border-border p-4 text-center">
+        <div className="grid grid-cols-3 gap-2">
+          <div className="bg-card rounded-2xl border border-border p-3 text-center">
             <p className="text-2xl font-black text-primary">{activeOrders.length}</p>
-            <p className="text-xs text-muted-foreground font-medium mt-0.5">Aktif Sipariş</p>
+            <p className="text-xs text-muted-foreground font-medium mt-0.5">Aktif</p>
           </div>
-          <div className="bg-card rounded-2xl border border-border p-4 text-center">
-            <p className="text-2xl font-black text-foreground">{pastOrders.filter(o => o.status === "delivered").length}</p>
-            <p className="text-xs text-muted-foreground font-medium mt-0.5">Teslim Edildi</p>
+          <div className="bg-card rounded-2xl border border-border p-3 text-center">
+            <p className="text-2xl font-black text-green-600">{deliveredOrders.length}</p>
+            <p className="text-xs text-muted-foreground font-medium mt-0.5">Teslim</p>
+          </div>
+          <div className="bg-card rounded-2xl border border-border p-3 text-center">
+            <p className="text-2xl font-black text-destructive">{cancelledOrders.length}</p>
+            <p className="text-xs text-muted-foreground font-medium mt-0.5">İptal/Red</p>
           </div>
         </div>
 
@@ -302,31 +307,33 @@ export default function Dashboard({ courier, onLogout }: Props) {
           )}
         </section>
 
-        {/* Past Orders */}
-        {pastOrders.length > 0 && (
+        {/* Teslim Edildi */}
+        {deliveredOrders.length > 0 && (
           <section>
             <h2 className="text-base font-bold text-foreground mb-3 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-muted-foreground" /> Geçmiş
+              <CheckCircle2 className="w-4 h-4 text-green-600" />
+              Teslim Edildi
+              <span className="ml-auto text-xs font-semibold text-green-600 bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-full">{deliveredOrders.length}</span>
             </h2>
-            <div className="space-y-2">
-              {pastOrders.slice(0, 10).map(order => (
-                <OrderCard
-                  key={order.id}
-                  order={order}
-                  expanded={expandedId === order.id}
-                  onToggle={() => setExpandedId(prev => prev === order.id ? null : order.id)}
-                  onRejectRequest={() => {}}
-                  onDeliverRequest={() => {}}
-                  onDepartRequest={() => {}}
-                  formatTime={formatTime}
-                  formatCurrency={formatCurrency}
-                  statusLabel={STATUS_LABELS}
-                  statusColor={STATUS_COLORS}
-                  showReject={false}
-                  showDeliver={false}
-                  showDepart={false}
-                  departing={false}
-                />
+            <div className="grid grid-cols-2 gap-2">
+              {deliveredOrders.slice(0, 10).map(order => (
+                <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="delivered" />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* İptal / Reddedildi */}
+        {cancelledOrders.length > 0 && (
+          <section>
+            <h2 className="text-base font-bold text-foreground mb-3 flex items-center gap-2">
+              <XCircle className="w-4 h-4 text-destructive" />
+              İptal / Reddedildi
+              <span className="ml-auto text-xs font-semibold text-destructive bg-red-100 dark:bg-red-900/30 px-2 py-0.5 rounded-full">{cancelledOrders.length}</span>
+            </h2>
+            <div className="grid grid-cols-2 gap-2">
+              {cancelledOrders.slice(0, 10).map(order => (
+                <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="cancelled" />
               ))}
             </div>
           </section>
@@ -419,6 +426,35 @@ export default function Dashboard({ courier, onLogout }: Props) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function PastOrderCard({
+  order,
+  formatTime,
+  formatCurrency,
+  variant,
+}: {
+  order: Order;
+  formatTime: (s: string) => string;
+  formatCurrency: (n: number) => string;
+  variant: "delivered" | "cancelled";
+}) {
+  const isDelivered = variant === "delivered";
+  return (
+    <div className={`bg-card rounded-xl border p-3 flex flex-col gap-1.5 ${isDelivered ? "border-green-200 dark:border-green-900/40" : "border-red-200 dark:border-red-900/40"}`}>
+      <div className="flex items-center justify-between">
+        <span className="font-bold text-sm text-foreground">#{order.id}</span>
+        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${isDelivered ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-red-100 text-destructive dark:bg-red-900/30"}`}>
+          {isDelivered ? "✓ Teslim" : "✕ İptal"}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">{order.deliveryAddress}</p>
+      <div className="flex items-center justify-between mt-0.5">
+        <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+        <span className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</span>
+      </div>
     </div>
   );
 }
