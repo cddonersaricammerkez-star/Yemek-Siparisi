@@ -481,7 +481,12 @@ function PastOrderCard({
       <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">{order.deliveryAddress}</p>
       <div className="flex items-center justify-between mt-0.5">
         <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
-        <span className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</span>
+        <div className="flex items-center gap-1.5">
+          <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"}`}>
+            {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
+          </span>
+          <span className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</span>
+        </div>
       </div>
     </div>
   );
