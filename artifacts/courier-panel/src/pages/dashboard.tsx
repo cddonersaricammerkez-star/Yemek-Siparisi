@@ -187,6 +187,10 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   const formatCurrency = (n: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n);
 
+  const cashTotal = deliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
+  const cardTotal = deliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
+  const grandTotal = cashTotal + cardTotal;
+
   return (
     <div className="min-h-screen bg-secondary/50">
       {/* Header */}
@@ -250,6 +254,30 @@ export default function Dashboard({ courier, onLogout }: Props) {
       )}
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+        {/* Kazanç Özeti */}
+        {deliveredOrders.length > 0 && (
+          <div className="bg-card rounded-2xl border border-border shadow-sm p-4">
+            <p className="text-xs font-bold text-muted-foreground uppercase mb-3 tracking-wide">Bugünkü Tahsilat</p>
+            <div className="flex items-end justify-between mb-3">
+              <div>
+                <p className="text-xs text-muted-foreground mb-0.5">Toplam</p>
+                <p className="text-3xl font-black text-foreground">{formatCurrency(grandTotal)}</p>
+              </div>
+              <p className="text-xs text-muted-foreground pb-1">{deliveredOrders.length} teslimat</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="bg-green-50 dark:bg-green-950/30 rounded-xl px-3 py-2.5 border border-green-200 dark:border-green-800">
+                <p className="text-xs font-semibold text-green-700 dark:text-green-400 mb-1">💵 Nakit</p>
+                <p className="text-base font-black text-green-800 dark:text-green-300">{formatCurrency(cashTotal)}</p>
+              </div>
+              <div className="bg-blue-50 dark:bg-blue-950/30 rounded-xl px-3 py-2.5 border border-blue-200 dark:border-blue-800">
+                <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 mb-1">💳 Kart</p>
+                <p className="text-base font-black text-blue-800 dark:text-blue-300">{formatCurrency(cardTotal)}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Stats strip */}
         <div className="grid grid-cols-3 gap-2">
           <div className="bg-card rounded-2xl border border-border p-3 text-center">
