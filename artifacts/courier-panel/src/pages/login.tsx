@@ -2,11 +2,14 @@ import { useState } from "react";
 import type { CourierUser } from "@/App";
 
 const API = "/api";
+const SAVED_PHONE_KEY = "cd_courier_last_phone";
 
 type Props = { onLogin: (c: CourierUser) => void };
 
 export default function Login({ onLogin }: Props) {
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(() => {
+    try { return localStorage.getItem(SAVED_PHONE_KEY) ?? ""; } catch { return ""; }
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -21,6 +24,7 @@ export default function Login({ onLogin }: Props) {
       if (res.status === 403) { setError("Hesabınız aktif değil. Yönetici ile iletişime geçin."); return; }
       if (!res.ok) throw new Error();
       const courier = await res.json();
+      try { localStorage.setItem(SAVED_PHONE_KEY, phone.trim()); } catch {}
       onLogin(courier);
     } catch {
       setError("Bir hata oluştu. Lütfen tekrar deneyin.");
