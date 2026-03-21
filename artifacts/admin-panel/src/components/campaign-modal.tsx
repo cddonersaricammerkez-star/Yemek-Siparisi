@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Tag, Search, CheckSquare, Square, Loader2, Trash2, Plus, PlusCircle, ImagePlus, Image } from "lucide-react";
+import { X, Tag, Search, CheckSquare, Square, Loader2, Trash2, Plus, PlusCircle, ImagePlus, Image, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/format";
 
@@ -73,6 +73,8 @@ export function CampaignModal({ onClose }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [loadingEdit, setLoadingEdit] = useState(false);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const { toast } = useToast();
 
@@ -88,6 +90,42 @@ export function CampaignModal({ onClose }: Props) {
       }
     }).catch(() => {}).finally(() => setLoading(false));
   }, []);
+
+  const handleEdit = async () => {
+    setLoadingEdit(true);
+    try {
+      const raw = await fetch(`${API}/campaigns/active/raw`).then(r => r.json());
+      if (!raw) return;
+      setTitle(raw.title);
+      const newSelected = new Map<number, SelectedMenuEntry>();
+      const newCustom: CustomItem[] = [];
+      for (const item of (raw.items as any[])) {
+        if (item.type === "menu") {
+          newSelected.set(item.id, {
+            id: item.id,
+            campaignPrice: item.campaignPrice != null ? String(item.campaignPrice) : "",
+          });
+        } else {
+          newCustom.push({
+            _key: crypto.randomUUID(),
+            name: item.name || "",
+            price: item.price != null ? String(item.price) : "",
+            category: item.category || "Özel",
+            imageUrl: item.imageUrl || null,
+            imagePreview: item.imageUrl ? imageServingUrl(item.imageUrl) : null,
+            uploading: false,
+          });
+        }
+      }
+      setSelected(newSelected);
+      setCustomItems(newCustom);
+      setEditing(true);
+    } catch {
+      toast({ title: "Düzenleme verileri yüklenemedi", variant: "destructive" });
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
 
   const toggleMenu = (item: MenuItem) => {
     setSelected(prev => {
@@ -237,19 +275,43 @@ export function CampaignModal({ onClose }: Props) {
             {/* Top controls */}
             <div className="p-5 border-b border-border space-y-3 flex-shrink-0">
               {campaign && (
-                <div className="flex items-center justify-between p-3 bg-primary/8 border border-primary/20 rounded-xl">
-                  <div>
-                    <span className="text-xs font-bold text-primary uppercase tracking-wide">Aktif Kampanya</span>
-                    <p className="font-bold text-sm text-foreground mt-0.5">{campaign.title}</p>
+                <div className="p-3 bg-primary/8 border border-primary/20 rounded-xl space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-primary uppercase tracking-wide">Aktif Kampanya</span>
+                      <p className="font-bold text-sm text-foreground mt-0.5">{campaign.title}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleEdit}
+                        disabled={loadingEdit || editing}
+                        className={`flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
+                          editing
+                            ? "bg-amber-500/20 text-amber-600 cursor-default"
+                            : "bg-amber-500/10 hover:bg-amber-500/20 text-amber-600"
+                        }`}
+                      >
+                        {loadingEdit
+                          ? <Loader2 className="w-3 h-3 animate-spin" />
+                          : <Pencil className="w-3 h-3" />
+                        }
+                        {editing ? "Düzenleniyor" : "Düzenle"}
+                      </button>
+                      <button
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        className="flex items-center gap-1 px-3 py-1.5 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs font-bold rounded-lg transition-colors"
+                      >
+                        {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                        Sonlandır
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    onClick={handleDelete}
-                    disabled={deleting}
-                    className="flex items-center gap-1 px-3 py-1.5 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs font-bold rounded-lg transition-colors"
-                  >
-                    {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                    Sonlandır
-                  </button>
+                  {editing && (
+                    <p className="text-xs text-amber-600 font-medium">
+                      Aşağıda değişiklik yapıp "Güncelle" butonuna basın. Mevcut kampanya yeni içerikle güncellenecek.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -467,8 +529,14 @@ export function CampaignModal({ onClose }: Props) {
                   disabled={saving || totalSelected === 0 || !title.trim()}
                   className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-md shadow-primary/20 transition-all disabled:opacity-60 text-sm"
                 >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Tag className="w-4 h-4" />}
-                  Kampanyayı Başlat
+                  {saving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : editing ? (
+                    <Pencil className="w-4 h-4" />
+                  ) : (
+                    <Tag className="w-4 h-4" />
+                  )}
+                  {editing ? "Güncelle" : "Kampanyayı Başlat"}
                 </button>
               </div>
             </div>

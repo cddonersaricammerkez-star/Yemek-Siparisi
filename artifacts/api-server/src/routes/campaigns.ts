@@ -9,6 +9,27 @@ const router: IRouter = Router();
 //   { type:"menu",   id:5, campaignPrice:90 }
 //   { type:"custom", name:"...", price:200, category:"Özel" }
 
+router.get("/campaigns/active/raw", async (_req, res) => {
+  try {
+    const rows = await db
+      .select()
+      .from(campaignsTable)
+      .where(eq(campaignsTable.isActive, true))
+      .orderBy(campaignsTable.createdAt)
+      .limit(1);
+    if (rows.length === 0) return res.json(null);
+    const campaign = rows[0];
+    res.json({
+      id: campaign.id,
+      title: campaign.title,
+      items: campaign.itemIds,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
 router.get("/campaigns/active", async (_req, res) => {
   try {
     const rows = await db
