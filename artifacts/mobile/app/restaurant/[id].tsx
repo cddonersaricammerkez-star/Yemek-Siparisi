@@ -178,8 +178,18 @@ export default function RestaurantScreen() {
           }
           const mi = row.item;
           const qty = getQty(mi.id);
+          const imageUri = mi.imageUrl
+            ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/storage${mi.imageUrl}`
+            : null;
           return (
             <View style={styles.menuCard}>
+              {imageUri && (
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.menuImage}
+                  resizeMode="cover"
+                />
+              )}
               <View style={styles.menuInfo}>
                 <Text style={styles.menuName}>{mi.name}</Text>
                 <Text style={styles.menuDesc} numberOfLines={2}>{mi.description}</Text>
@@ -336,6 +346,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1,
   },
+  menuImage: { width: 72, height: 72, borderRadius: 10, marginRight: 12 },
   menuInfo: { flex: 1, marginRight: 12 },
   menuName: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text, marginBottom: 3 },
   menuDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginBottom: 6 },

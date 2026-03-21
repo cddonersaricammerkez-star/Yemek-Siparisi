@@ -5,6 +5,7 @@ import ordersRouter from "./orders";
 import menuRouter from "./menu";
 import couriersRouter from "./couriers";
 import adminAuthRouter from "./admin-auth";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(ordersRouter);
 router.use(menuRouter);
 router.use(couriersRouter);
 router.use(adminAuthRouter);
+router.use(storageRouter);
 
 export default router;

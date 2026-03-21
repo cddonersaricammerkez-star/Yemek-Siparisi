@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { 
   useListMenuItems, 
   useCreateMenuItem, 
@@ -8,12 +8,14 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
-import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag } from "lucide-react";
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { motion, AnimatePresence } from "framer-motion";
+
+const API = "/api";
 
 const menuItemSchema = z.object({
   name: z.string().min(2, "Ürün adı en az 2 karakter olmalıdır"),
@@ -52,10 +54,37 @@ function getCategoryColor(cat: string, index: number) {
   return CATEGORY_COLORS[cat];
 }
 
+function imageServingUrl(objectPath: string | null | undefined): string | null {
+  if (!objectPath) return null;
+  if (objectPath.startsWith("http")) return objectPath;
+  return `${API}/storage${objectPath}`;
+}
+
+async function uploadImage(file: File): Promise<string> {
+  const metaRes = await fetch(`${API}/storage/uploads/request-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || "image/jpeg" }),
+  });
+  if (!metaRes.ok) throw new Error("URL alınamadı");
+  const { uploadURL, objectPath } = await metaRes.json();
+  const putRes = await fetch(uploadURL, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": file.type || "image/jpeg" },
+  });
+  if (!putRes.ok) throw new Error("Yükleme başarısız");
+  return objectPath as string;
+}
+
 export default function Menu() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsedCats, setCollapsedCats] = useState<Set<string>>(new Set());
+  const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -83,11 +112,15 @@ export default function Menu() {
   const closeAndReset = () => {
     setIsModalOpen(false);
     setEditingId(null);
+    setCurrentImageUrl(null);
+    setPreviewSrc(null);
     form.reset({ name: "", description: "", price: 0, category: "", available: true });
   };
 
   const handleEdit = (item: any) => {
     setEditingId(item.id);
+    setCurrentImageUrl(item.imageUrl ?? null);
+    setPreviewSrc(imageServingUrl(item.imageUrl));
     form.reset({
       name: item.name,
       description: item.description || "",
@@ -120,8 +153,26 @@ export default function Menu() {
     });
   };
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const localUrl = URL.createObjectURL(file);
+    setPreviewSrc(localUrl);
+    setIsUploading(true);
+    try {
+      const objectPath = await uploadImage(file);
+      setCurrentImageUrl(objectPath);
+      toast({ title: "Fotoğraf yüklendi" });
+    } catch {
+      setPreviewSrc(null);
+      toast({ title: "Fotoğraf yüklenemedi", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const onSubmit = (data: FormValues) => {
-    const payload = { ...data, restaurantId: 3 };
+    const payload = { ...data, restaurantId: 3, imageUrl: currentImageUrl ?? undefined };
     if (editingId) {
       updateItem({ id: editingId, data: payload });
     } else {
@@ -224,7 +275,8 @@ export default function Menu() {
                         <table className="w-full">
                           <thead>
                             <tr className="bg-secondary/30">
-                              <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-2.5">Ürün Adı</th>
+                              <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-2.5 w-12">Foto</th>
+                              <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-2.5">Ürün Adı</th>
                               <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-2.5 hidden md:table-cell">Açıklama</th>
                               <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-2.5">Fiyat</th>
                               <th className="text-center text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-2.5">Durum</th>
@@ -232,57 +284,73 @@ export default function Menu() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border/40">
-                            {items.map(item => (
-                              <tr
-                                key={item.id}
-                                className={`group transition-colors hover:bg-secondary/20 ${!item.available ? "opacity-60" : ""}`}
-                              >
-                                <td className="px-5 py-3.5">
-                                  <span className="font-semibold text-sm text-foreground">{item.name}</span>
-                                </td>
-                                <td className="px-4 py-3.5 hidden md:table-cell">
-                                  <span className="text-xs text-muted-foreground line-clamp-1 max-w-xs">
-                                    {item.description || <span className="italic opacity-50">Açıklama yok</span>}
-                                  </span>
-                                </td>
-                                <td className="px-4 py-3.5 text-right">
-                                  <span className="font-black text-sm text-primary tabular-nums">{formatCurrency(item.price)}</span>
-                                </td>
-                                <td className="px-4 py-3.5 text-center">
-                                  <button
-                                    onClick={() => handleToggleAvailable(item)}
-                                    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all ${
-                                      item.available
-                                        ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
-                                        : "bg-secondary text-muted-foreground hover:bg-secondary/80"
-                                    }`}
-                                  >
-                                    {item.available
-                                      ? <><Eye className="w-3 h-3" /> Aktif</>
-                                      : <><EyeOff className="w-3 h-3" /> Pasif</>
-                                    }
-                                  </button>
-                                </td>
-                                <td className="px-5 py-3.5 text-right">
-                                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            {items.map(item => {
+                              const imgUrl = imageServingUrl(item.imageUrl);
+                              return (
+                                <tr
+                                  key={item.id}
+                                  className={`group transition-colors hover:bg-secondary/20 ${!item.available ? "opacity-60" : ""}`}
+                                >
+                                  <td className="px-5 py-2.5">
+                                    {imgUrl ? (
+                                      <img
+                                        src={imgUrl}
+                                        alt={item.name}
+                                        className="w-10 h-10 rounded-xl object-cover border border-border/50"
+                                      />
+                                    ) : (
+                                      <div className="w-10 h-10 rounded-xl bg-secondary/70 flex items-center justify-center border border-dashed border-border">
+                                        <ImagePlus className="w-4 h-4 text-muted-foreground/40" />
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2.5">
+                                    <span className="font-semibold text-sm text-foreground">{item.name}</span>
+                                  </td>
+                                  <td className="px-4 py-2.5 hidden md:table-cell">
+                                    <span className="text-xs text-muted-foreground line-clamp-1 max-w-xs">
+                                      {item.description || <span className="italic opacity-50">Açıklama yok</span>}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-2.5 text-right">
+                                    <span className="font-black text-sm text-primary tabular-nums">{formatCurrency(item.price)}</span>
+                                  </td>
+                                  <td className="px-4 py-2.5 text-center">
                                     <button
-                                      onClick={() => handleEdit(item)}
-                                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-                                      title="Düzenle"
+                                      onClick={() => handleToggleAvailable(item)}
+                                      className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all ${
+                                        item.available
+                                          ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
+                                          : "bg-secondary text-muted-foreground hover:bg-secondary/80"
+                                      }`}
                                     >
-                                      <Edit2 className="w-3.5 h-3.5" />
+                                      {item.available
+                                        ? <><Eye className="w-3 h-3" /> Aktif</>
+                                        : <><EyeOff className="w-3 h-3" /> Pasif</>
+                                      }
                                     </button>
-                                    <button
-                                      onClick={() => handleDelete(item.id)}
-                                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                      title="Sil"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
+                                  </td>
+                                  <td className="px-5 py-2.5 text-right">
+                                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <button
+                                        onClick={() => handleEdit(item)}
+                                        className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                                        title="Düzenle"
+                                      >
+                                        <Edit2 className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDelete(item.id)}
+                                        className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                        title="Sil"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -310,6 +378,62 @@ export default function Menu() {
             
             <div className="p-6 overflow-y-auto">
               <form id="menu-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                {/* Image Upload */}
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-foreground">Ürün Fotoğrafı</label>
+                  <div className="flex items-center gap-4">
+                    {previewSrc ? (
+                      <div className="relative">
+                        <img
+                          src={previewSrc}
+                          alt="Önizleme"
+                          className="w-20 h-20 rounded-2xl object-cover border border-border shadow-sm"
+                        />
+                        {isUploading && (
+                          <div className="absolute inset-0 bg-black/40 rounded-2xl flex items-center justify-center">
+                            <Loader2 className="w-5 h-5 text-white animate-spin" />
+                          </div>
+                        )}
+                        {!isUploading && (
+                          <button
+                            type="button"
+                            onClick={() => { setPreviewSrc(null); setCurrentImageUrl(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+                            className="absolute -top-2 -right-2 w-5 h-5 bg-destructive text-white rounded-full flex items-center justify-center shadow-md"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-20 h-20 rounded-2xl border-2 border-dashed border-border bg-secondary/40 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all"
+                      >
+                        <ImagePlus className="w-6 h-6 text-muted-foreground/50" />
+                        <span className="text-xs text-muted-foreground/50 mt-1">Ekle</span>
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isUploading}
+                        className="px-4 py-2.5 border border-border rounded-xl text-sm font-semibold text-muted-foreground hover:text-foreground hover:border-primary/50 transition-all disabled:opacity-50 flex items-center gap-2"
+                      >
+                        {isUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Yükleniyor...</> : <><ImagePlus className="w-4 h-4" /> Fotoğraf Seç</>}
+                      </button>
+                      <p className="text-xs text-muted-foreground mt-1.5">JPG, PNG veya WEBP · Maks. 5MB</p>
+                    </div>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                </div>
+
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-foreground">Kategori <span className="text-destructive">*</span></label>
                   <div className="grid grid-cols-3 gap-2">
@@ -390,7 +514,7 @@ export default function Menu() {
               <button 
                 type="submit" 
                 form="menu-form"
-                disabled={isCreating || isUpdating}
+                disabled={isCreating || isUpdating || isUploading}
                 className="px-8 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-md shadow-primary/20 transition-all disabled:opacity-70 flex items-center gap-2"
               >
                 {(isCreating || isUpdating) ? "Kaydediliyor..." : "Kaydet"}
