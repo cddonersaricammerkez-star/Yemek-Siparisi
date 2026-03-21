@@ -1,8 +1,16 @@
-import { useEffect, useState } from "react";
-import { Star, Users, Store, TrendingUp, RefreshCw } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
+import {
+  Star, Users, Store, TrendingUp, RefreshCw,
+  Megaphone, Save, CheckCircle, Smartphone,
+  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike,
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 const API = "/api";
 
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
 type RatingStats = {
   average: number;
   count: number;
@@ -19,6 +27,9 @@ type CourierStat = {
   distribution: Record<number, number>;
 };
 
+type AdminUser = { id: number; username: string; createdAt: string };
+
+// ─── Shared helpers ───────────────────────────────────────────────────────────
 function StarDisplay({ value, size = 16 }: { value: number; size?: number }) {
   return (
     <div className="flex items-center gap-0.5">
@@ -44,10 +55,7 @@ function DistributionBar({ distribution, count }: { distribution: Record<number,
             <span className="w-3 text-right text-muted-foreground font-medium">{star}</span>
             <Star size={11} className="fill-amber-400 text-amber-400 flex-shrink-0" />
             <div className="flex-1 bg-muted rounded-full h-2 overflow-hidden">
-              <div
-                className="h-full bg-amber-400 rounded-full transition-all duration-500"
-                style={{ width: `${pct}%` }}
-              />
+              <div className="h-full bg-amber-400 rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
             </div>
             <span className="w-8 text-right text-muted-foreground">{n}</span>
           </div>
@@ -57,12 +65,7 @@ function DistributionBar({ distribution, count }: { distribution: Record<number,
   );
 }
 
-function RatingCard({
-  title,
-  icon: Icon,
-  stats,
-  color,
-}: {
+function RatingCard({ title, icon: Icon, stats, color }: {
   title: string;
   icon: React.ElementType;
   stats: RatingStats | null;
@@ -70,7 +73,6 @@ function RatingCard({
 }) {
   const avg = stats?.average ?? 0;
   const count = stats?.count ?? 0;
-
   return (
     <div className="bg-card border border-border rounded-2xl p-6 flex flex-col gap-5">
       <div className="flex items-center gap-3">
@@ -82,7 +84,6 @@ function RatingCard({
           <p className="text-xs text-muted-foreground">{count} değerlendirme</p>
         </div>
       </div>
-
       {count === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-4">Henüz değerlendirme yok</p>
       ) : (
@@ -101,7 +102,8 @@ function RatingCard({
   );
 }
 
-export default function Settings() {
+// ─── Tab: Puanlama ────────────────────────────────────────────────────────────
+function PuanlamaTab() {
   const [restaurantStats, setRestaurantStats] = useState<RatingStats | null>(null);
   const [courierStats, setCourierStats] = useState<CourierStat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -115,17 +117,14 @@ export default function Settings() {
         fetch(`${API}/couriers`),
       ]);
       if (rsRes.ok) setRestaurantStats(await rsRes.json());
-
       if (couriersRes.ok) {
         const couriers: { id: number; firstName: string; lastName: string; phone: string }[] = await couriersRes.json();
-        const courierStatsList = await Promise.all(
-          couriers.map(async (c) => {
-            const res = await fetch(`${API}/courier-ratings/stats?courierId=${c.id}`);
-            const stats: RatingStats = res.ok ? await res.json() : { average: 0, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
-            return { ...c, ...stats };
-          })
-        );
-        setCourierStats(courierStatsList);
+        const list = await Promise.all(couriers.map(async (c) => {
+          const res = await fetch(`${API}/courier-ratings/stats?courierId=${c.id}`);
+          const stats: RatingStats = res.ok ? await res.json() : { average: 0, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+          return { ...c, ...stats };
+        }));
+        setCourierStats(list);
       }
     } catch {}
     setLoading(false);
@@ -134,13 +133,17 @@ export default function Settings() {
 
   useEffect(() => { fetchAll(); }, []);
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-black text-foreground">Ayarlar & Puanlamalar</h1>
-          <p className="text-sm text-muted-foreground mt-1">Müşteri değerlendirmeleri ve genel istatistikler</p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <div className="flex justify-end">
         <button
           onClick={() => fetchAll(true)}
           disabled={refreshing}
@@ -151,75 +154,532 @@ export default function Settings() {
         </button>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <div>
+        <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-3">Restoran Puanı</h2>
+        <RatingCard title="Restoran Genel Puanı" icon={Store} stats={restaurantStats} color="bg-amber-500/10 text-amber-600" />
+      </div>
+
+      <div>
+        <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-3">Kurye Puanları</h2>
+        {courierStats.length === 0 ? (
+          <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground text-sm">
+            Henüz kurye kaydı bulunmuyor
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {courierStats.map((c) => (
+              <RatingCard
+                key={c.id}
+                title={`${c.firstName} ${c.lastName}`}
+                icon={Bike}
+                stats={{ average: c.average, count: c.count, distribution: c.distribution }}
+                color="bg-blue-500/10 text-blue-600"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {(restaurantStats?.count ?? 0) > 0 && (
+        <div className="bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <TrendingUp className="w-4 h-4 text-primary" />
+            <span className="text-sm font-bold text-primary">Genel Özet</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div className="text-center">
+              <p className="text-2xl font-black text-foreground">{restaurantStats?.average.toFixed(1)}</p>
+              <p className="text-xs text-muted-foreground">Restoran Puanı</p>
+            </div>
+            <div className="text-center">
+              <p className="text-2xl font-black text-foreground">{restaurantStats?.count}</p>
+              <p className="text-xs text-muted-foreground">Toplam Değerlendirme</p>
+            </div>
+            <div className="text-center">
+              <p className="text-2xl font-black text-foreground">
+                {courierStats.length > 0
+                  ? (courierStats.filter(c => c.count > 0).reduce((a, c) => a + c.average, 0) /
+                      Math.max(1, courierStats.filter(c => c.count > 0).length)).toFixed(1)
+                  : "—"}
+              </p>
+              <p className="text-xs text-muted-foreground">Ortalama Kurye Puanı</p>
+            </div>
+          </div>
         </div>
-      ) : (
-        <div className="flex flex-col gap-6">
-          {/* Restoran Puanı */}
-          <div>
-            <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-3">Restoran Puanı</h2>
-            <RatingCard
-              title="Restoran Genel Puanı"
-              icon={Store}
-              stats={restaurantStats}
-              color="bg-amber-500/10 text-amber-600"
-            />
-          </div>
+      )}
+    </div>
+  );
+}
 
-          {/* Kurye Puanları */}
-          <div>
-            <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-3">Kurye Puanları</h2>
-            {courierStats.length === 0 ? (
-              <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground text-sm">
-                Henüz kurye kaydı bulunmuyor
-              </div>
+// ─── Tab: Kayan Yazı ──────────────────────────────────────────────────────────
+const SUGGESTIONS = [
+  "📱 WhatsApp üzerinden bize sipariş verin!",
+  "🍖 Türkiye'nin en lezzetli döneri burada!",
+  "🔥 Bugün özel indirimler var — kaçırmayın!",
+  "⚡ Hızlı teslimat, sıcak lezzet!",
+  "🎉 Yeni ürünlerimizi denediniz mi?",
+  "✅ Taze malzeme, günlük hazırlık!",
+];
+
+function KayanYaziTab() {
+  const [marqueeText, setMarqueeText] = useState("");
+  const [input, setInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    fetch(`${API}/marquee-text`)
+      .then(r => r.json())
+      .then(d => { setMarqueeText(d.marqueeText ?? ""); setInput(d.marqueeText ?? ""); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const save = async () => {
+    if (!input.trim() || input.trim() === marqueeText) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`${API}/marquee-text`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ marqueeText: input.trim() }),
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setMarqueeText(data.marqueeText);
+      setInput(data.marqueeText);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+      toast({ title: "Kayan yazı güncellendi" });
+    } catch {
+      toast({ title: "Kayıt başarısız", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isDirty = input.trim() !== marqueeText;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-40">
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+          <Smartphone className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm font-semibold text-muted-foreground">Müşteri Uygulaması Önizlemesi</span>
+        </div>
+        <div className="p-5">
+          <div className="rounded-xl bg-[#25D366] px-5 py-3 overflow-hidden">
+            <p className="text-white font-bold text-base truncate">{input.trim() || marqueeText || "—"}</p>
+          </div>
+          <p className="text-xs text-muted-foreground mt-2 ml-1">Gerçek uygulamada bu yazı soldan sağa doğru sürekli kayar.</p>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+        <h2 className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Yazıyı Düzenle</h2>
+        <div className="space-y-2">
+          <label className="text-sm font-semibold text-foreground">Kayan Yazı Metni</label>
+          <textarea
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            rows={3}
+            placeholder="Kayan yazı metnini buraya girin…"
+            className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary resize-none leading-relaxed"
+          />
+        </div>
+        <div className="flex gap-2 justify-end">
+          {isDirty && (
+            <button
+              onClick={() => setInput(marqueeText)}
+              className="flex items-center gap-1.5 px-4 py-2.5 bg-secondary hover:bg-secondary/80 border border-border text-sm font-semibold rounded-xl transition-all text-muted-foreground"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Geri Al
+            </button>
+          )}
+          <button
+            onClick={save}
+            disabled={saving || !isDirty || !input.trim()}
+            className="flex items-center gap-2 px-5 py-2.5 bg-green-500 hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl transition-all"
+          >
+            {saving ? (
+              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            ) : saved ? (
+              <CheckCircle className="w-4 h-4" />
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {courierStats.map((c) => (
-                  <RatingCard
-                    key={c.id}
-                    title={`${c.firstName} ${c.lastName}`}
-                    icon={Users}
-                    stats={{ average: c.average, count: c.count, distribution: c.distribution }}
-                    color="bg-blue-500/10 text-blue-600"
-                  />
-                ))}
-              </div>
+              <Save className="w-4 h-4" />
             )}
-          </div>
+            {saved ? "Kaydedildi!" : "Kaydet"}
+          </button>
+        </div>
+      </div>
 
-          {/* Genel Özet */}
-          {(restaurantStats?.count ?? 0) > 0 && (
-            <div className="bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <TrendingUp className="w-4 h-4 text-primary" />
-                <span className="text-sm font-bold text-primary">Genel Özet</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                <div className="text-center">
-                  <p className="text-2xl font-black text-foreground">{restaurantStats?.average.toFixed(1)}</p>
-                  <p className="text-xs text-muted-foreground">Restoran Puanı</p>
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        <h2 className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Hızlı Öneriler</h2>
+        <div className="space-y-2">
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s}
+              onClick={() => setInput(s)}
+              className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition-all hover:border-green-400 hover:bg-green-50 dark:hover:bg-green-950/20 ${
+                input === s
+                  ? "border-green-500 bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-400"
+                  : "border-border bg-secondary/30 text-foreground"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab: Kullanıcılar ────────────────────────────────────────────────────────
+function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  const [pinEnabled, setPinEnabled] = useState(false);
+  const [pinLoading, setPinLoading] = useState(true);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinError, setPinError] = useState("");
+
+  const { toast } = useToast();
+
+  const fetchUsers = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/users");
+      if (res.ok) setUsers(await res.json());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const fetchPinStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/cost-pin");
+      if (res.ok) { const data = await res.json(); setPinEnabled(data.enabled); }
+    } finally {
+      setPinLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchUsers(); fetchPinStatus(); }, [fetchUsers, fetchPinStatus]);
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError("");
+    if (username.trim().length < 3) { setFormError("Kullanıcı adı en az 3 karakter olmalıdır."); return; }
+    if (password.length < 4) { setFormError("Şifre en az 4 karakter olmalıdır."); return; }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setFormError(data.error || "Bir hata oluştu."); return; }
+      toast({ title: "Kullanıcı eklendi" });
+      setIsModalOpen(false);
+      setUsername(""); setPassword("");
+      fetchUsers();
+    } catch {
+      setFormError("Bir hata oluştu.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (user: AdminUser) => {
+    if (user.id === currentUserId) { toast({ title: "Hata", description: "Kendi hesabınızı silemezsiniz.", variant: "destructive" }); return; }
+    if (!confirm(`"${user.username}" kullanıcısını silmek istediğinize emin misiniz?`)) return;
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}`, { method: "DELETE" });
+      if (!res.ok) { const d = await res.json(); toast({ title: "Hata", description: d.error, variant: "destructive" }); return; }
+      toast({ title: "Kullanıcı silindi" });
+      fetchUsers();
+    } catch {
+      toast({ title: "Hata", description: "Bir hata oluştu.", variant: "destructive" });
+    }
+  };
+
+  const handleSetPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError("");
+    if (!/^\d{5}$/.test(pinInput)) { setPinError("PIN tam olarak 5 rakamdan oluşmalıdır."); return; }
+    setPinSaving(true);
+    try {
+      const res = await fetch("/api/admin/cost-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pinInput }),
+      });
+      if (!res.ok) { const d = await res.json(); setPinError(d.error || "Hata oluştu."); return; }
+      toast({ title: "PIN kaydedildi", description: "Maliyet tablosu PIN'i güncellendi." });
+      setPinEnabled(true);
+      setPinModalOpen(false);
+      setPinInput("");
+      sessionStorage.removeItem("cost_table_unlocked");
+    } catch {
+      setPinError("Bir hata oluştu.");
+    } finally {
+      setPinSaving(false);
+    }
+  };
+
+  const handleRemovePin = async () => {
+    if (!confirm("Maliyet tablosu PIN korumasını kaldırmak istediğinize emin misiniz?")) return;
+    try {
+      await fetch("/api/admin/cost-pin", { method: "DELETE" });
+      toast({ title: "PIN kaldırıldı", description: "Maliyet tablosuna şifresiz erişilebilir." });
+      setPinEnabled(false);
+      sessionStorage.removeItem("cost_table_unlocked");
+    } catch {
+      toast({ title: "Hata", variant: "destructive" });
+    }
+  };
+
+  const formatDate = (s: string) => new Date(s).toLocaleDateString("tr-TR", { day: "2-digit", month: "long", year: "numeric" });
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <p className="text-sm text-muted-foreground">{loading ? "Yükleniyor…" : `${users.length} kullanıcı`}</p>
+        <button
+          onClick={() => { setFormError(""); setUsername(""); setPassword(""); setIsModalOpen(true); }}
+          className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-bold shadow-lg shadow-primary/25 transition-all flex items-center gap-2 active:scale-95 text-sm"
+        >
+          <Plus className="w-4 h-4" />
+          Yeni Kullanıcı Ekle
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">{[1, 2].map(i => <div key={i} className="h-16 bg-secondary/50 animate-pulse rounded-2xl" />)}</div>
+      ) : (
+        <div className="bg-card border border-border/60 rounded-2xl overflow-hidden shadow-subtle">
+          <table className="w-full">
+            <thead>
+              <tr className="bg-secondary/30">
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">Kullanıcı Adı</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 hidden md:table-cell">Eklenme Tarihi</th>
+                <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {users.map(user => (
+                <tr key={user.id} className="group hover:bg-secondary/20 transition-colors">
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                        <User className="w-4 h-4 text-primary" />
+                      </div>
+                      <div>
+                        <span className="font-semibold text-sm text-foreground">{user.username}</span>
+                        {user.id === currentUserId && (
+                          <span className="ml-2 text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold">Siz</span>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-4 hidden md:table-cell">
+                    <span className="text-sm text-muted-foreground">{formatDate(user.createdAt)}</span>
+                  </td>
+                  <td className="px-5 py-4 text-right">
+                    <button
+                      onClick={() => handleDelete(user)}
+                      disabled={user.id === currentUserId}
+                      className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                      title={user.id === currentUserId ? "Kendi hesabınızı silemezsiniz" : "Sil"}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="bg-secondary/40 rounded-2xl border border-border/50 p-5 flex items-start gap-3">
+        <ShieldCheck className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-semibold text-foreground">Güvenlik Notu</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Şifreler güvenli şekilde şifrelenerek saklanır. Mevcut şifreler görüntülenemez.</p>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border/60 rounded-2xl overflow-hidden shadow-subtle">
+        <div className="px-5 py-4 border-b border-border bg-secondary/30 flex items-center gap-2">
+          <Lock className="w-4 h-4 text-orange-500" />
+          <h2 className="font-bold text-foreground">Maliyet Tablosu PIN Koruması</h2>
+        </div>
+        <div className="p-5">
+          {pinLoading ? (
+            <div className="h-10 bg-secondary/50 animate-pulse rounded-xl" />
+          ) : (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${pinEnabled ? "bg-green-100 dark:bg-green-900/30" : "bg-secondary"}`}>
+                  {pinEnabled ? <Lock className="w-4 h-4 text-green-600 dark:text-green-400" /> : <Unlock className="w-4 h-4 text-muted-foreground" />}
                 </div>
-                <div className="text-center">
-                  <p className="text-2xl font-black text-foreground">{restaurantStats?.count}</p>
-                  <p className="text-xs text-muted-foreground">Toplam Değerlendirme</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-black text-foreground">
-                    {courierStats.length > 0
-                      ? (courierStats.filter(c => c.count > 0).reduce((a, c) => a + c.average, 0) /
-                          Math.max(1, courierStats.filter(c => c.count > 0).length)).toFixed(1)
-                      : "—"}
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{pinEnabled ? "PIN Koruması Aktif" : "PIN Koruması Kapalı"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {pinEnabled ? "Maliyet tablosuna erişmek için 5 haneli PIN gereklidir." : "Maliyet tablosuna şifresiz erişilebilir."}
                   </p>
-                  <p className="text-xs text-muted-foreground">Ortalama Kurye Puanı</p>
                 </div>
+              </div>
+              <div className="flex gap-2 flex-shrink-0">
+                <button
+                  onClick={() => { setPinInput(""); setPinError(""); setPinModalOpen(true); }}
+                  className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-bold transition-all active:scale-95"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  {pinEnabled ? "PIN'i Değiştir" : "PIN Oluştur"}
+                </button>
+                {pinEnabled && (
+                  <button
+                    onClick={handleRemovePin}
+                    className="flex items-center gap-2 px-4 py-2 border border-border hover:bg-destructive/10 hover:border-destructive/40 hover:text-destructive text-muted-foreground rounded-xl text-sm font-bold transition-all"
+                  >
+                    <Unlock className="w-4 h-4" />
+                    Kaldır
+                  </button>
+                )}
               </div>
             </div>
           )}
         </div>
+      </div>
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setIsModalOpen(false)} />
+          <div className="bg-card w-full max-w-md rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden">
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-secondary/30">
+              <h2 className="text-xl font-bold">Yeni Kullanıcı Ekle</h2>
+              <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-black/5 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleAdd} className="p-6 space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-foreground">Kullanıcı Adı <span className="text-destructive">*</span></label>
+                <input type="text" value={username} onChange={e => setUsername(e.target.value)} placeholder="örn: operator1" autoFocus
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-foreground">Şifre <span className="text-destructive">*</span></label>
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="En az 4 karakter"
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all" />
+              </div>
+              {formError && <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">{formError}</div>}
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors">İptal</button>
+                <button type="submit" disabled={saving} className="px-7 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-md shadow-primary/20 transition-all disabled:opacity-70">
+                  {saving ? "Kaydediliyor..." : "Kaydet"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
+
+      {pinModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setPinModalOpen(false)} />
+          <div className="bg-card w-full max-w-sm rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden">
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-secondary/30">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-orange-500" />
+                <h2 className="text-lg font-bold">{pinEnabled ? "PIN'i Değiştir" : "PIN Oluştur"}</h2>
+              </div>
+              <button onClick={() => setPinModalOpen(false)} className="p-2 hover:bg-black/5 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleSetPin} className="p-6 space-y-4">
+              <p className="text-sm text-muted-foreground">Maliyet tablosuna girerken sorulacak 5 haneli PIN'i belirleyin.</p>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-foreground">5 Haneli PIN <span className="text-destructive">*</span></label>
+                <input type="text" inputMode="numeric" maxLength={5} value={pinInput}
+                  onChange={e => setPinInput(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                  placeholder="00000" autoFocus
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400 text-2xl font-bold tracking-[0.5em] text-center transition-all" />
+              </div>
+              {pinError && <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">{pinError}</div>}
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setPinModalOpen(false)} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors">İptal</button>
+                <button type="submit" disabled={pinSaving || pinInput.length !== 5}
+                  className="px-7 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold shadow-md transition-all disabled:opacity-70">
+                  {pinSaving ? "Kaydediliyor..." : "Kaydet"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Settings Page ───────────────────────────────────────────────────────
+const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
+  { id: "puanlama", label: "Puanlama", icon: Star },
+  { id: "kayan-yazi", label: "Kayan Yazı", icon: Megaphone },
+  { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
+];
+
+export default function Settings({ currentUserId }: { currentUserId: number }) {
+  const [activeTab, setActiveTab] = useState<Tab>("puanlama");
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto">
+      <div className="mb-6">
+        <h1 className="text-2xl font-black text-foreground">Ayarlar</h1>
+        <p className="text-sm text-muted-foreground mt-1">Puanlama istatistikleri, kayan yazı ve kullanıcı yönetimi</p>
+      </div>
+
+      {/* Tab bar */}
+      <div className="flex gap-1 bg-secondary/50 p-1 rounded-2xl mb-6 w-fit">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => setActiveTab(id)}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+              activeTab === id
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {activeTab === "puanlama" && <PuanlamaTab />}
+      {activeTab === "kayan-yazi" && <KayanYaziTab />}
+      {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} />}
     </div>
   );
 }
