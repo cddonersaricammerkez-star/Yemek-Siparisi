@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation } from "lucide-react";
 
 const API = "/api";
 
@@ -347,6 +347,15 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, formatTime, for
               <MapPin className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
               <p className="text-sm text-foreground">{order.deliveryAddress}</p>
             </div>
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(order.deliveryAddress)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full py-2.5 bg-primary text-white font-bold rounded-xl text-sm hover:bg-primary/90 active:scale-95 transition-all"
+            >
+              <Navigation className="w-4 h-4" />
+              Haritada Gör
+            </a>
             <div className="flex items-center gap-2">
               <Phone className="w-4 h-4 text-primary flex-shrink-0" />
               <a href={`tel:${order.phoneNumber}`} className="text-sm text-primary font-semibold">
