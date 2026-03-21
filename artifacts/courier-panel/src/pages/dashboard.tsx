@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check } from "lucide-react";
 
 const API = "/api";
 
@@ -38,6 +38,7 @@ type Order = {
   paymentMethod: string;
   createdAt: string;
   pendingCourierRejection: boolean;
+  priceEdited: boolean;
 };
 
 type Props = { courier: CourierUser; onLogout: () => void };
@@ -81,6 +82,11 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [newOrderAlert, setNewOrderAlert] = useState(false);
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
 
+  // Geçmiş panel
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyOrders, setHistoryOrders] = useState<Order[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
 
@@ -110,6 +116,16 @@ export default function Dashboard({ courier, onLogout }: Props) {
     } finally {
       setLoading(false);
       setRefreshing(false);
+    }
+  }, [courier.id]);
+
+  const fetchHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`${API}/couriers/${courier.id}/orders?history=true`);
+      if (res.ok) setHistoryOrders(await res.json());
+    } finally {
+      setHistoryLoading(false);
     }
   }, [courier.id]);
 
@@ -201,25 +217,28 @@ export default function Dashboard({ courier, onLogout }: Props) {
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, paymentMethod: method } : o));
   };
 
-  const todayStr = new Date().toLocaleDateString("fr-CA");
-  const isToday = (dateStr: string) => new Date(dateStr).toLocaleDateString("fr-CA") === todayStr;
+  const handlePriceEdit = (orderId: number, newPrice: number) => {
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, totalPrice: newPrice, priceEdited: true } : o));
+  };
 
   const activeOrders = orders.filter(o => o.status === "on-the-way" || o.status === "preparing");
   const deliveredOrders = orders.filter(o => o.status === "delivered");
   const cancelledOrders = orders.filter(o => o.status === "rejected");
-
-  // Bugünkü tahsilat kartı için sadece bugün teslim edilenler
-  const todayDeliveredOrders = deliveredOrders.filter(o => isToday(o.createdAt));
 
   const formatTime = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   };
 
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  };
+
   const formatCurrency = (n: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n);
 
-  const cashTotal = todayDeliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
-  const cardTotal = todayDeliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
+  const cashTotal = deliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
+  const cardTotal = deliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
   const grandTotal = cashTotal + cardTotal;
 
   return (
@@ -238,7 +257,14 @@ export default function Dashboard({ courier, onLogout }: Props) {
               <p className="text-xs text-muted-foreground">{courier.phone}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => { setShowHistory(true); fetchHistory(); }}
+              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              title="Geçmiş Siparişler"
+            >
+              <History className="w-4 h-4" />
+            </button>
             <button
               onClick={() => fetchOrders(true)}
               className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
@@ -285,8 +311,8 @@ export default function Dashboard({ courier, onLogout }: Props) {
       )}
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
-        {/* Kazanç Özeti */}
-        {todayDeliveredOrders.length > 0 && (
+        {/* Bugünkü Tahsilat */}
+        {deliveredOrders.length > 0 && (
           <div className="bg-card rounded-2xl border border-border shadow-sm p-4">
             <p className="text-xs font-bold text-muted-foreground uppercase mb-3 tracking-wide">Bugünkü Tahsilat</p>
             <div className="flex items-end justify-between mb-3">
@@ -294,7 +320,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
                 <p className="text-xs text-muted-foreground mb-0.5">Toplam</p>
                 <p className="text-3xl font-black text-foreground">{formatCurrency(grandTotal)}</p>
               </div>
-              <p className="text-xs text-muted-foreground pb-1">{todayDeliveredOrders.length} teslimat</p>
+              <p className="text-xs text-muted-foreground pb-1">{deliveredOrders.length} teslimat</p>
             </div>
             <div className="grid grid-cols-2 gap-2 mb-2">
               <div className="bg-green-50 dark:bg-green-950/30 rounded-xl px-3 py-2.5 border border-green-200 dark:border-green-800">
@@ -346,25 +372,6 @@ export default function Dashboard({ courier, onLogout }: Props) {
                 </>
               );
             })()}
-
-            {/* Bilgi: Tüm zamanlar toplam tahsilat */}
-            {cashSummary && (cashSummary.totalCashCollected > 0 || cashSummary.totalCardCollected > 0) && (
-              <div className="mt-3 pt-3 border-t border-border/50">
-                <p className="text-xs text-muted-foreground font-semibold mb-2 uppercase tracking-wide">Geçmiş Tahsilatlar (Bilgi)</p>
-                <div className="flex gap-3 text-xs">
-                  {cashSummary.totalCashCollected > 0 && (
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      💵 <span className="font-semibold">{formatCurrency(cashSummary.totalCashCollected)}</span> nakit
-                    </span>
-                  )}
-                  {cashSummary.totalCardCollected > 0 && (
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      💳 <span className="font-semibold">{formatCurrency(cashSummary.totalCardCollected)}</span> kart
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -434,8 +441,16 @@ export default function Dashboard({ courier, onLogout }: Props) {
               <span className="ml-auto text-xs font-semibold text-green-600 bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-full">{deliveredOrders.length}</span>
             </h2>
             <div className="space-y-2">
-              {deliveredOrders.slice(0, 10).map(order => (
-                <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="delivered" onPaymentMethodChange={handlePaymentMethodChange} />
+              {deliveredOrders.map(order => (
+                <PastOrderCard
+                  key={order.id}
+                  order={order}
+                  formatTime={formatTime}
+                  formatCurrency={formatCurrency}
+                  variant="delivered"
+                  onPaymentMethodChange={handlePaymentMethodChange}
+                  onPriceEdit={handlePriceEdit}
+                />
               ))}
             </div>
           </section>
@@ -450,7 +465,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
               <span className="ml-auto text-xs font-semibold text-destructive bg-red-100 dark:bg-red-900/30 px-2 py-0.5 rounded-full">{cancelledOrders.length}</span>
             </h2>
             <div className="space-y-2">
-              {cancelledOrders.slice(0, 10).map(order => (
+              {cancelledOrders.map(order => (
                 <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="cancelled" />
               ))}
             </div>
@@ -461,6 +476,52 @@ export default function Dashboard({ courier, onLogout }: Props) {
           Son güncelleme: {lastUpdated.toLocaleTimeString("tr-TR")}
         </p>
       </div>
+
+      {/* Geçmiş Panel (Bottom Sheet) */}
+      {showHistory && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setShowHistory(false)}
+          />
+          <div className="relative bg-card rounded-t-3xl border-t border-border shadow-2xl flex flex-col max-h-[85vh]">
+            <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border/50 flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <History className="w-5 h-5 text-primary" />
+                <h2 className="font-bold text-base">Geçmiş Siparişler</h2>
+              </div>
+              <button
+                onClick={() => setShowHistory(false)}
+                className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto flex-1 px-4 py-4 space-y-2">
+              {historyLoading ? (
+                <div className="space-y-2">
+                  {[1,2,3].map(i => <div key={i} className="h-16 bg-secondary rounded-xl animate-pulse" />)}
+                </div>
+              ) : historyOrders.length === 0 ? (
+                <div className="py-12 text-center">
+                  <Package className="w-10 h-10 text-muted-foreground opacity-30 mx-auto mb-2" />
+                  <p className="text-muted-foreground text-sm">Geçmiş sipariş yok</p>
+                </div>
+              ) : (
+                historyOrders.map(order => (
+                  <HistoryOrderCard
+                    key={order.id}
+                    order={order}
+                    formatTime={formatTime}
+                    formatDate={formatDate}
+                    formatCurrency={formatCurrency}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Deliver Confirmation Modal */}
       {confirmDeliverId !== null && (
@@ -511,21 +572,13 @@ export default function Dashboard({ courier, onLogout }: Props) {
                 <p className="text-sm text-muted-foreground">#{confirmRejectId} numaralı sipariş</p>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground mb-3">
-              Bu siparişi reddederseniz sipariş tekrar atanmayı bekleyecek. Emin misiniz?
-            </p>
-            <div className="mb-5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">
-                Red Nedeni <span className="font-normal">(isteğe bağlı)</span>
-              </label>
-              <textarea
-                value={rejectReason}
-                onChange={e => setRejectReason(e.target.value)}
-                placeholder="Örn: Araç arızalandı, bölge dışında..."
-                rows={3}
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-destructive/30 focus:border-destructive/50"
-              />
-            </div>
+            <textarea
+              value={rejectReason}
+              onChange={e => setRejectReason(e.target.value)}
+              placeholder="Red sebebi (isteğe bağlı)"
+              className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background text-foreground resize-none mb-4 outline-none focus:ring-2 focus:ring-primary/30"
+              rows={2}
+            />
             <div className="flex gap-3">
               <button
                 onClick={() => { setConfirmRejectId(null); setRejectReason(""); }}
@@ -554,15 +607,20 @@ function PastOrderCard({
   formatCurrency,
   variant,
   onPaymentMethodChange,
+  onPriceEdit,
 }: {
   order: Order;
   formatTime: (s: string) => string;
   formatCurrency: (n: number) => string;
   variant: "delivered" | "cancelled";
   onPaymentMethodChange?: (id: number, method: string) => void;
+  onPriceEdit?: (id: number, newPrice: number) => void;
 }) {
   const isDelivered = variant === "delivered";
   const [toggling, setToggling] = useState(false);
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [priceInput, setPriceInput] = useState(String(order.totalPrice));
+  const [savingPrice, setSavingPrice] = useState(false);
 
   const handleTogglePayment = async () => {
     if (toggling) return;
@@ -581,6 +639,24 @@ function PastOrderCard({
     finally { setToggling(false); }
   };
 
+  const handleSavePrice = async () => {
+    const parsed = parseFloat(priceInput.replace(",", "."));
+    if (isNaN(parsed) || parsed <= 0) return;
+    setSavingPrice(true);
+    try {
+      const res = await fetch(`${API}/orders/${order.id}/total-price`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totalPrice: parsed }),
+      });
+      if (res.ok) {
+        onPriceEdit?.(order.id, parsed);
+        setEditingPrice(false);
+      }
+    } catch {}
+    finally { setSavingPrice(false); }
+  };
+
   return (
     <div className={`bg-card rounded-xl border p-3 flex flex-col gap-1.5 ${isDelivered ? "border-green-200 dark:border-green-900/40" : "border-red-200 dark:border-red-900/40"}`}>
       <div className="flex items-center justify-between">
@@ -590,9 +666,52 @@ function PastOrderCard({
         </span>
       </div>
       <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">{order.deliveryAddress}</p>
+
+      {/* Fiyat satırı */}
       <div className="flex items-center justify-between mt-0.5">
-        <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
-        <div className="flex items-center gap-1.5">
+        {editingPrice ? (
+          <div className="flex items-center gap-1.5 flex-1 mr-2">
+            <input
+              type="number"
+              value={priceInput}
+              onChange={e => setPriceInput(e.target.value)}
+              className="w-24 border border-primary/50 rounded-lg px-2 py-1 text-sm font-bold bg-background text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+              autoFocus
+            />
+            <span className="text-xs text-muted-foreground">₺</span>
+            <button
+              onClick={handleSavePrice}
+              disabled={savingPrice}
+              className="p-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors disabled:opacity-60"
+            >
+              <Check className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => { setEditingPrice(false); setPriceInput(String(order.totalPrice)); }}
+              className="p-1.5 rounded-lg bg-secondary text-muted-foreground hover:bg-secondary/80 transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+            {isDelivered && !order.priceEdited && onPriceEdit && (
+              <button
+                onClick={() => { setEditingPrice(true); setPriceInput(String(order.totalPrice)); }}
+                title="Fiyatı bir kez düzenle"
+                className="p-1 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+              >
+                <Pencil className="w-3 h-3" />
+              </button>
+            )}
+            {isDelivered && order.priceEdited && (
+              <span className="text-[10px] text-muted-foreground bg-secondary px-1.5 py-0.5 rounded-md">düzenlendi</span>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5 flex-shrink-0">
           <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"}`}>
             {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
           </span>
@@ -609,6 +728,46 @@ function PastOrderCard({
           )}
           <span className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function HistoryOrderCard({
+  order,
+  formatTime,
+  formatDate,
+  formatCurrency,
+}: {
+  order: Order;
+  formatTime: (s: string) => string;
+  formatDate: (s: string) => string;
+  formatCurrency: (n: number) => string;
+}) {
+  const isDelivered = order.status === "delivered";
+  const isRejected = order.status === "rejected";
+
+  return (
+    <div className={`bg-secondary/50 rounded-xl border p-3 flex flex-col gap-1 ${isDelivered ? "border-green-200/50 dark:border-green-900/30" : isRejected ? "border-red-200/50 dark:border-red-900/30" : "border-border/50"}`}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-sm text-foreground">#{order.id}</span>
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+            isDelivered ? "bg-green-100 text-green-700" :
+            isRejected ? "bg-red-100 text-destructive" :
+            "bg-secondary text-muted-foreground"
+          }`}>
+            {isDelivered ? "Teslim" : isRejected ? "İptal" : order.status}
+          </span>
+        </div>
+        <span className="text-xs text-muted-foreground">{formatDate(order.createdAt)} {formatTime(order.createdAt)}</span>
+      </div>
+      <p className="text-xs text-muted-foreground line-clamp-1">{order.deliveryAddress}</p>
+      <div className="flex items-center justify-between mt-0.5">
+        <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+        <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
+          {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
+        </span>
       </div>
     </div>
   );

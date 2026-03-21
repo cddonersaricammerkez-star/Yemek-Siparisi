@@ -418,4 +418,37 @@ router.patch("/orders/:id/deny-courier-rejection", async (req, res) => {
   }
 });
 
+// Kurye: Teslim edilmiş siparişin fiyatını bir kez değiştir
+router.patch("/orders/:id/total-price", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({ totalPrice: z.number().positive() }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz fiyat" });
+      return;
+    }
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    if (current.status !== "delivered") {
+      res.status(400).json({ error: "Sadece teslim edilmiş siparişlerin fiyatı değiştirilebilir" });
+      return;
+    }
+    if (current.priceEdited) {
+      res.status(400).json({ error: "Bu siparişin fiyatı zaten bir kez değiştirildi" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ totalPrice: parsed.data.totalPrice, priceEdited: true })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 export default router;

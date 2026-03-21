@@ -1,7 +1,21 @@
 import { Router, type IRouter } from "express";
 import { db, couriersTable, ordersTable, cashCollectionsTable } from "@workspace/db";
-import { eq, desc, sum } from "drizzle-orm";
+import { eq, desc, gte, lt, and } from "drizzle-orm";
 import { z } from "zod";
+
+const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+function todayIstanbul(): string {
+  const now = new Date(Date.now() + ISTANBUL_OFFSET_MS);
+  return now.toISOString().slice(0, 10);
+}
+
+function dayRange(dateStr: string): { start: Date; end: Date } {
+  const start = new Date(`${dateStr}T00:00:00.000Z`);
+  start.setTime(start.getTime() - ISTANBUL_OFFSET_MS);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { start, end };
+}
 
 const router: IRouter = Router();
 
@@ -99,10 +113,17 @@ router.get("/couriers/login", async (req, res) => {
 router.get("/couriers/:id/orders", async (req, res) => {
   try {
     const courierId = Number(req.params.id);
+    const isHistory = req.query.history === "true";
+    const { start, end } = dayRange(todayIstanbul());
+
+    const whereClause = isHistory
+      ? and(eq(ordersTable.courierId, courierId), lt(ordersTable.createdAt, start))
+      : and(eq(ordersTable.courierId, courierId), gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end));
+
     const orders = await db
       .select()
       .from(ordersTable)
-      .where(eq(ordersTable.courierId, courierId))
+      .where(whereClause)
       .orderBy(desc(ordersTable.createdAt));
     res.json(orders);
   } catch {
