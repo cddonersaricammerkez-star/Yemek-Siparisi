@@ -17,7 +17,6 @@ import { setBaseUrl } from "@workspace/api-client-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CartProvider } from "@/context/CartContext";
 import { AuthProvider } from "@/context/AuthContext";
-import { AddressProvider } from "@/context/AddressContext";
 
 // Set the base URL for API calls
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
@@ -59,15 +58,13 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <AddressProvider>
-              <CartProvider>
-                <GestureHandlerRootView>
-                  <KeyboardProvider>
-                    <RootLayoutNav />
-                  </KeyboardProvider>
-                </GestureHandlerRootView>
-              </CartProvider>
-            </AddressProvider>
+            <CartProvider>
+              <GestureHandlerRootView>
+                <KeyboardProvider>
+                  <RootLayoutNav />
+                </KeyboardProvider>
+              </GestureHandlerRootView>
+            </CartProvider>
           </AuthProvider>
         </QueryClientProvider>
       </ErrorBoundary>

@@ -11,73 +11,26 @@ import {
   TextInput,
   View,
   Alert,
-  Modal,
-  TouchableWithoutFeedback,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
-import { useAddresses, AddressKey } from "@/context/AddressContext";
 
 const C = Colors.light;
 
 type PaymentMethod = "cash" | "card";
-type AddressMode = "home" | "work" | "custom" | null;
 
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { items, restaurantName, totalPrice, updateQuantity, clearCart, restaurantId } = useCart();
   const { phoneNumber } = useAuth();
-  const { addresses, setAddress } = useAddresses();
 
+  const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [placing, setPlacing] = useState(false);
-
-  const [selectedMode, setSelectedMode] = useState<AddressMode>(null);
-  const [customAddress, setCustomAddress] = useState("");
-
-  const [editingKey, setEditingKey] = useState<AddressKey | null>(null);
-  const [editingValue, setEditingValue] = useState("");
-
-  const activeAddress =
-    selectedMode === "home"
-      ? addresses.home
-      : selectedMode === "work"
-      ? addresses.work
-      : selectedMode === "custom"
-      ? customAddress
-      : "";
-
-  const openEdit = (key: AddressKey) => {
-    setEditingKey(key);
-    setEditingValue(addresses[key]);
-  };
-
-  const saveEdit = async () => {
-    if (!editingKey) return;
-    await setAddress(editingKey, editingValue);
-    if (selectedMode === (editingKey === "home" ? "home" : "work")) {
-    }
-    setEditingKey(null);
-    setEditingValue("");
-  };
-
-  const handleSelectAddress = (mode: AddressMode) => {
-    if (mode === "home" && !addresses.home) {
-      openEdit("home");
-      return;
-    }
-    if (mode === "work" && !addresses.work) {
-      openEdit("work");
-      return;
-    }
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedMode(mode);
-    if (mode !== "custom") setCustomAddress("");
-  };
 
   const handleOrder = async () => {
     if (items.length === 0) {
@@ -88,8 +41,8 @@ export default function CartScreen() {
       Alert.alert("Hata", "Giriş yapmanız gerekiyor.");
       return;
     }
-    if (!activeAddress || activeAddress.trim().length < 5) {
-      Alert.alert("Adres Seçin", "Lütfen teslimat adresinizi seçin veya girin.");
+    if (address.trim().length < 5) {
+      Alert.alert("Adres Gerekli", "Lütfen teslimat adresinizi girin.");
       return;
     }
 
@@ -107,7 +60,7 @@ export default function CartScreen() {
             name: i.name,
             price: i.price,
           })),
-          deliveryAddress: activeAddress.trim(),
+          deliveryAddress: address.trim(),
           note: note.trim() || null,
           paymentMethod,
           totalPrice,
@@ -166,113 +119,25 @@ export default function CartScreen() {
             <Text style={styles.restaurantTagText}>{restaurantName}</Text>
           </View>
 
-          {/* === ADDRESS SELECTION === */}
+          {/* Delivery Address */}
           <View style={styles.addressBlock}>
-            <View style={styles.addressBlockHeader}>
+            <View style={styles.addressHeader}>
               <Feather name="map-pin" size={15} color={C.tint} />
-              <Text style={styles.addressBlockTitle}>Teslimat Adresi</Text>
+              <Text style={styles.sectionLabel}>Teslimat Adresi</Text>
               <View style={styles.requiredBadge}>
                 <Text style={styles.requiredBadgeText}>Zorunlu</Text>
               </View>
             </View>
-
-            {/* Ev & İş cards */}
-            <View style={styles.addressCards}>
-              {/* EV */}
-              <Pressable
-                style={[
-                  styles.addressCard,
-                  selectedMode === "home" && styles.addressCardActive,
-                ]}
-                onPress={() => handleSelectAddress("home")}
-              >
-                <View style={styles.addressCardTop}>
-                  <View style={[styles.addressIconWrap, selectedMode === "home" && styles.addressIconWrapActive]}>
-                    <Feather name="home" size={16} color={selectedMode === "home" ? "#fff" : C.tint} />
-                  </View>
-                  <Text style={[styles.addressCardLabel, selectedMode === "home" && styles.addressCardLabelActive]}>
-                    Ev
-                  </Text>
-                  {addresses.home ? (
-                    <Pressable
-                      style={styles.editAddrBtn}
-                      onPress={() => openEdit("home")}
-                      hitSlop={8}
-                    >
-                      <Feather name="edit-2" size={12} color={selectedMode === "home" ? "#fff" : C.textMuted} />
-                    </Pressable>
-                  ) : null}
-                </View>
-                {addresses.home ? (
-                  <Text style={[styles.addressCardValue, selectedMode === "home" && styles.addressCardValueActive]} numberOfLines={2}>
-                    {addresses.home}
-                  </Text>
-                ) : (
-                  <Text style={styles.addressCardEmpty}>Eklemek için dokun</Text>
-                )}
-              </Pressable>
-
-              {/* İŞ */}
-              <Pressable
-                style={[
-                  styles.addressCard,
-                  selectedMode === "work" && styles.addressCardActive,
-                ]}
-                onPress={() => handleSelectAddress("work")}
-              >
-                <View style={styles.addressCardTop}>
-                  <View style={[styles.addressIconWrap, selectedMode === "work" && styles.addressIconWrapActive]}>
-                    <Feather name="briefcase" size={16} color={selectedMode === "work" ? "#fff" : C.tint} />
-                  </View>
-                  <Text style={[styles.addressCardLabel, selectedMode === "work" && styles.addressCardLabelActive]}>
-                    İş
-                  </Text>
-                  {addresses.work ? (
-                    <Pressable
-                      style={styles.editAddrBtn}
-                      onPress={() => openEdit("work")}
-                      hitSlop={8}
-                    >
-                      <Feather name="edit-2" size={12} color={selectedMode === "work" ? "#fff" : C.textMuted} />
-                    </Pressable>
-                  ) : null}
-                </View>
-                {addresses.work ? (
-                  <Text style={[styles.addressCardValue, selectedMode === "work" && styles.addressCardValueActive]} numberOfLines={2}>
-                    {addresses.work}
-                  </Text>
-                ) : (
-                  <Text style={styles.addressCardEmpty}>Eklemek için dokun</Text>
-                )}
-              </Pressable>
-            </View>
-
-            {/* Custom address toggle */}
-            <Pressable
-              style={[styles.customAddrToggle, selectedMode === "custom" && styles.customAddrToggleActive]}
-              onPress={() => handleSelectAddress("custom")}
-            >
-              <Feather name="plus-circle" size={14} color={selectedMode === "custom" ? C.tint : C.textSecondary} />
-              <Text style={[styles.customAddrToggleText, selectedMode === "custom" && styles.customAddrToggleTextActive]}>
-                Farklı bir adres gir
-              </Text>
-            </Pressable>
-
-            {selectedMode === "custom" && (
-              <View style={[styles.noteWrap, styles.noteWrapFilled]}>
-                <TextInput
-                  style={[styles.noteInput, { height: 72 }]}
-                  placeholder="Mahalle, sokak, bina no, kat, daire..."
-                  placeholderTextColor={C.textMuted}
-                  multiline
-                  numberOfLines={3}
-                  value={customAddress}
-                  onChangeText={setCustomAddress}
-                  textAlignVertical="top"
-                  autoFocus
-                />
-              </View>
-            )}
+            <TextInput
+              style={[styles.addressInput, address.trim().length > 0 && styles.addressInputFilled]}
+              placeholder="Mahalle, sokak, bina no, kat, daire..."
+              placeholderTextColor={C.textMuted}
+              multiline
+              numberOfLines={3}
+              value={address}
+              onChangeText={setAddress}
+              textAlignVertical="top"
+            />
           </View>
 
           {/* Cart Items */}
@@ -314,18 +179,16 @@ export default function CartScreen() {
           {/* Note */}
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Sipariş Notu (İsteğe Bağlı)</Text>
-            <View style={styles.noteWrap}>
-              <TextInput
-                style={[styles.noteInput, { height: 64 }]}
-                placeholder="Özel isteklerinizi yazın..."
-                placeholderTextColor={C.textMuted}
-                multiline
-                numberOfLines={3}
-                value={note}
-                onChangeText={setNote}
-                textAlignVertical="top"
-              />
-            </View>
+            <TextInput
+              style={styles.noteInput}
+              placeholder="Özel isteklerinizi yazın..."
+              placeholderTextColor={C.textMuted}
+              multiline
+              numberOfLines={3}
+              value={note}
+              onChangeText={setNote}
+              textAlignVertical="top"
+            />
           </View>
 
           {/* Payment Method */}
@@ -385,58 +248,6 @@ export default function CartScreen() {
           </Pressable>
         </View>
       )}
-
-      {/* Address Edit Modal */}
-      <Modal
-        visible={editingKey !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setEditingKey(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <TouchableWithoutFeedback onPress={() => setEditingKey(null)}>
-            <View style={StyleSheet.absoluteFillObject} />
-          </TouchableWithoutFeedback>
-          <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>
-              {editingKey === "home" ? "🏠 Ev Adresi" : "💼 İş Adresi"}
-            </Text>
-            <Text style={styles.modalSubtitle}>
-              Bu adres kaydedilecek ve bir sonraki siparişte tekrar kullanılabilecek.
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Mahalle, sokak, bina no, kat, daire..."
-              placeholderTextColor={C.textMuted}
-              multiline
-              numberOfLines={4}
-              value={editingValue}
-              onChangeText={setEditingValue}
-              textAlignVertical="top"
-              autoFocus
-            />
-            <View style={styles.modalActions}>
-              <Pressable style={styles.modalCancelBtn} onPress={() => setEditingKey(null)}>
-                <Text style={styles.modalCancelText}>İptal</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.modalSaveBtn, !editingValue.trim() && styles.modalSaveBtnDisabled]}
-                onPress={async () => {
-                  if (!editingValue.trim()) return;
-                  const key = editingKey;
-                  await saveEdit();
-                  if (key === "home") setSelectedMode("home");
-                  else setSelectedMode("work");
-                }}
-                disabled={!editingValue.trim()}
-              >
-                <Text style={styles.modalSaveText}>Kaydet</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -480,7 +291,7 @@ const styles = StyleSheet.create({
   },
   browseBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
   restaurantTag: {
     flexDirection: "row",
     alignItems: "center",
@@ -490,30 +301,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     alignSelf: "flex-start",
-    marginBottom: 4,
+    marginBottom: 2,
   },
   restaurantTagText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: C.tint },
-
-  // --- Address block ---
   addressBlock: {
     backgroundColor: C.card,
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 14,
-    gap: 12,
+    gap: 10,
     borderWidth: 1.5,
-    borderColor: `${C.tint}30`,
-    shadowColor: C.tint,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: `${C.tint}35`,
   },
-  addressBlockHeader: {
+  addressHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-  addressBlockTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text },
   requiredBadge: {
     backgroundColor: `${C.tint}15`,
     borderRadius: 20,
@@ -522,68 +325,25 @@ const styles = StyleSheet.create({
     marginLeft: "auto",
   },
   requiredBadgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: C.tint },
-  addressCards: { flexDirection: "row", gap: 10 },
-  addressCard: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: C.border,
+  addressInput: {
     backgroundColor: C.backgroundSecondary,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
     padding: 12,
-    gap: 6,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: C.text,
+    minHeight: 80,
   },
-  addressCardActive: {
+  addressInputFilled: {
     borderColor: C.tint,
-    backgroundColor: `${C.tint}08`,
+    borderWidth: 1.5,
   },
-  addressCardTop: { flexDirection: "row", alignItems: "center", gap: 6 },
-  addressIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: `${C.tint}15`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addressIconWrapActive: { backgroundColor: C.tint },
-  addressCardLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text, flex: 1 },
-  addressCardLabelActive: { color: C.tint },
-  editAddrBtn: { padding: 2 },
-  addressCardValue: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    color: C.textSecondary,
-    lineHeight: 17,
-  },
-  addressCardValueActive: { color: C.text },
-  addressCardEmpty: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    color: C.textMuted,
-    fontStyle: "italic",
-  },
-  customAddrToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-  customAddrToggleActive: {},
-  customAddrToggleText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    color: C.textSecondary,
-  },
-  customAddrToggleTextActive: { color: C.tint },
-
-  // --- Cart items ---
   itemsLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_600SemiBold",
     color: C.textSecondary,
-    marginTop: 4,
-    marginBottom: 2,
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
@@ -620,22 +380,18 @@ const styles = StyleSheet.create({
     minWidth: 20,
     textAlign: "center",
   },
-
-  // --- Note & payment ---
-  section: { gap: 8, marginTop: 4 },
+  section: { gap: 8 },
   sectionLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text },
-  noteWrap: {
+  noteInput: {
     backgroundColor: C.card,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: C.border,
     padding: 12,
-  },
-  noteWrapFilled: { borderColor: C.tint, borderWidth: 1.5 },
-  noteInput: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: C.text,
+    minHeight: 70,
   },
   paymentRow: { flexDirection: "row", gap: 10 },
   paymentBtn: {
@@ -653,10 +409,8 @@ const styles = StyleSheet.create({
   paymentBtnActive: { backgroundColor: C.tint, borderColor: C.tint },
   paymentBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: C.textSecondary },
   paymentBtnTextActive: { color: "#fff" },
-  phoneSummary: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  phoneSummary: { flexDirection: "row", alignItems: "center", gap: 6 },
   phoneSummaryText: { fontSize: 13, fontFamily: "Inter_400Regular", color: C.textMuted },
-
-  // --- Footer ---
   footer: {
     position: "absolute",
     bottom: 0,
@@ -687,64 +441,4 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   orderBtnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
-
-  // --- Address Edit Modal ---
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "flex-end",
-  },
-  modalSheet: {
-    backgroundColor: C.background,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    gap: 12,
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: C.border,
-    borderRadius: 2,
-    alignSelf: "center",
-    marginBottom: 8,
-  },
-  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text },
-  modalSubtitle: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: C.textSecondary,
-    lineHeight: 19,
-  },
-  modalInput: {
-    backgroundColor: C.backgroundSecondary,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: C.tint,
-    padding: 14,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: C.text,
-    minHeight: 100,
-  },
-  modalActions: { flexDirection: "row", gap: 10 },
-  modalCancelBtn: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: C.border,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  modalCancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: C.textSecondary },
-  modalSaveBtn: {
-    flex: 2,
-    borderRadius: 14,
-    backgroundColor: C.tint,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  modalSaveBtnDisabled: { opacity: 0.4 },
-  modalSaveText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#fff" },
 });
