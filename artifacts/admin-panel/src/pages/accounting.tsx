@@ -6,7 +6,7 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from "recharts";
-import { subDays, format, isToday, isThisWeek, isThisMonth } from "date-fns";
+import { subDays, format, isToday, isThisWeek, isThisMonth, isThisYear } from "date-fns";
 import { tr } from "date-fns/locale";
 import { ShoppingBag } from "lucide-react";
 
@@ -51,27 +51,37 @@ export default function Accounting() {
   }, [filteredOrders]);
 
   const productSales = useMemo(() => {
-    const map = new Map<string, { name: string; unitPrice: number; quantity: number; total: number }>();
-    filteredOrders.forEach(order => {
+    type ProductRow = {
+      name: string;
+      unitPrice: number;
+      today: number;
+      week: number;
+      month: number;
+      year: number;
+      total: number;
+    };
+    const map = new Map<string, ProductRow>();
+
+    const validOrders = orders.filter(o => o.status !== "rejected");
+    validOrders.forEach(order => {
+      const d = new Date(order.createdAt);
       const items = (order.items ?? []) as Array<{ name: string; price: number; quantity: number }>;
       items.forEach(item => {
         const key = item.name;
-        const existing = map.get(key);
-        if (existing) {
-          existing.quantity += item.quantity;
-          existing.total += item.price * item.quantity;
-        } else {
-          map.set(key, {
-            name: item.name,
-            unitPrice: item.price,
-            quantity: item.quantity,
-            total: item.price * item.quantity,
-          });
+        if (!map.has(key)) {
+          map.set(key, { name: item.name, unitPrice: item.price, today: 0, week: 0, month: 0, year: 0, total: 0 });
         }
+        const row = map.get(key)!;
+        const qty = item.quantity;
+        if (isToday(d)) row.today += qty;
+        if (isThisWeek(d, { weekStartsOn: 1 })) row.week += qty;
+        if (isThisMonth(d)) row.month += qty;
+        if (isThisYear(d)) row.year += qty;
+        row.total += qty;
       });
     });
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
-  }, [filteredOrders]);
+  }, [orders]);
 
   const chartData = useMemo(() => {
     // Generate last 7 days
@@ -217,30 +227,32 @@ export default function Accounting() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-lg font-bold text-foreground">Ürün Satış Dökümü</h3>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {period === "today" ? "Bugün" : period === "week" ? "Bu hafta" : period === "month" ? "Bu ay" : "Tüm zamanlar"} satılan ürünler
-            </p>
+            <p className="text-sm text-muted-foreground mt-0.5">Tüm zamanlar — gün / hafta / ay / yıl bazında satış adetleri</p>
           </div>
           <div className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-1.5 rounded-full">
             <ShoppingBag className="w-4 h-4" />
-            <span className="text-sm font-bold">{productSales.reduce((a, p) => a + p.quantity, 0)} adet</span>
+            <span className="text-sm font-bold">{productSales.reduce((a, p) => a + p.total, 0)} toplam adet</span>
           </div>
         </div>
 
         {productSales.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground">
             <ShoppingBag className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p className="font-medium">Bu dönemde satış verisi bulunamadı.</p>
+            <p className="font-medium">Henüz satış verisi bulunamadı.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[600px]">
               <thead>
                 <tr className="border-b border-border/60">
                   <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 pr-4">Ürün Adı</th>
-                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-4">Birim Fiyat</th>
-                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-4">Adet</th>
-                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 pl-4">Toplam</th>
+                  <th className="text-center text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-3">
+                    <span className="inline-flex items-center gap-1">Bugün</span>
+                  </th>
+                  <th className="text-center text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-3">Bu Hafta</th>
+                  <th className="text-center text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-3">Bu Ay</th>
+                  <th className="text-center text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-3">Bu Yıl</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 pl-3">Toplam</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -251,34 +263,38 @@ export default function Accounting() {
                         <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center flex-shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="font-semibold text-foreground text-sm">{product.name}</span>
+                        <div>
+                          <span className="font-semibold text-foreground text-sm">{product.name}</span>
+                          <span className="text-xs text-muted-foreground ml-2">{formatCurrency(product.unitPrice)}</span>
+                        </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-right text-sm text-muted-foreground whitespace-nowrap">
-                      {formatCurrency(product.unitPrice)}
+                    <td className="py-3.5 px-3 text-center">
+                      <PeriodBadge value={product.today} color="orange" />
                     </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <span className="inline-flex items-center justify-center min-w-[36px] h-7 px-2 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-sm font-bold">
-                        {product.quantity}
-                      </span>
+                    <td className="py-3.5 px-3 text-center">
+                      <PeriodBadge value={product.week} color="blue" />
                     </td>
-                    <td className="py-3.5 pl-4 text-right font-bold text-foreground text-sm whitespace-nowrap">
-                      {formatCurrency(product.total)}
+                    <td className="py-3.5 px-3 text-center">
+                      <PeriodBadge value={product.month} color="purple" />
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <PeriodBadge value={product.year} color="green" />
+                    </td>
+                    <td className="py-3.5 pl-3 text-right">
+                      <span className="font-bold text-foreground text-sm">{product.total} adet</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t-2 border-border">
-                  <td className="pt-4 font-bold text-foreground text-sm" colSpan={2}>Genel Toplam</td>
-                  <td className="pt-4 text-right">
-                    <span className="inline-flex items-center justify-center min-w-[36px] h-7 px-2 rounded-full bg-primary/10 text-primary text-sm font-bold">
-                      {productSales.reduce((a, p) => a + p.quantity, 0)}
-                    </span>
-                  </td>
-                  <td className="pt-4 text-right font-bold text-primary text-base whitespace-nowrap">
-                    {formatCurrency(productSales.reduce((a, p) => a + p.total, 0))}
-                  </td>
+                <tr className="border-t-2 border-border bg-secondary/10">
+                  <td className="pt-4 pb-2 font-bold text-foreground text-sm pr-4">Toplam</td>
+                  <td className="pt-4 pb-2 text-center px-3 font-bold text-foreground text-sm">{productSales.reduce((a, p) => a + p.today, 0)}</td>
+                  <td className="pt-4 pb-2 text-center px-3 font-bold text-foreground text-sm">{productSales.reduce((a, p) => a + p.week, 0)}</td>
+                  <td className="pt-4 pb-2 text-center px-3 font-bold text-foreground text-sm">{productSales.reduce((a, p) => a + p.month, 0)}</td>
+                  <td className="pt-4 pb-2 text-center px-3 font-bold text-foreground text-sm">{productSales.reduce((a, p) => a + p.year, 0)}</td>
+                  <td className="pt-4 pb-2 text-right pl-3 font-bold text-primary text-base">{productSales.reduce((a, p) => a + p.total, 0)} adet</td>
                 </tr>
               </tfoot>
             </table>
@@ -296,5 +312,22 @@ function StatCard({ title, value, subtitle }: { title: string, value: string, su
       <h3 className="text-3xl font-display font-bold text-foreground">{value}</h3>
       <p className="text-xs text-muted-foreground mt-2 font-medium">{subtitle}</p>
     </div>
+  );
+}
+
+function PeriodBadge({ value, color }: { value: number; color: "orange" | "blue" | "purple" | "green" }) {
+  if (value === 0) {
+    return <span className="text-sm text-muted-foreground/40 font-medium">—</span>;
+  }
+  const colors = {
+    orange: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300",
+    blue: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+    purple: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300",
+    green: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
+  };
+  return (
+    <span className={`inline-flex items-center justify-center min-w-[36px] h-7 px-2 rounded-full text-sm font-bold ${colors[color]}`}>
+      {value}
+    </span>
   );
 }
