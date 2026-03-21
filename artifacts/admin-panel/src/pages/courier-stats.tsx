@@ -2,26 +2,27 @@ import { useState, useMemo } from "react";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { formatCurrency } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isToday, isThisWeek, isThisMonth, format } from "date-fns";
+import { isToday, isThisWeek, isThisMonth, isThisYear, format } from "date-fns";
 import { tr } from "date-fns/locale";
 import {
   Package, TrendingUp, Bike, ChevronDown, ChevronUp,
   MapPin, Clock, CreditCard, Banknote, Phone,
 } from "lucide-react";
 
-type Period = "today" | "week" | "month" | "all";
+type Period = "today" | "week" | "month" | "year";
 
 const PERIOD_LABELS: Record<Period, string> = {
-  today: "Bugün",
-  week: "Bu Hafta",
-  month: "Bu Ay",
-  all: "Tümü",
+  today: "Günlük",
+  week: "Haftalık",
+  month: "Aylık",
+  year: "Yıllık",
 };
 
 function filterByPeriod(date: Date, period: Period): boolean {
   if (period === "today") return isToday(date);
   if (period === "week") return isThisWeek(date, { weekStartsOn: 1 });
   if (period === "month") return isThisMonth(date);
+  if (period === "year") return isThisYear(date);
   return true;
 }
 
@@ -45,7 +46,7 @@ export default function CourierStats() {
       todayCount: number;
       weekCount: number;
       monthCount: number;
-      totalCount: number;
+      yearCount: number;
     }>();
 
     for (const o of ordersWithCourier) {
@@ -60,12 +61,12 @@ export default function CourierStats() {
           todayCount: 0,
           weekCount: 0,
           monthCount: 0,
-          totalCount: 0,
+          yearCount: 0,
         });
       }
       const entry = map.get(cid)!;
       const d = new Date(o.createdAt);
-      entry.totalCount++;
+      if (isThisYear(d)) entry.yearCount++;
       if (isToday(d)) entry.todayCount++;
       if (isThisWeek(d, { weekStartsOn: 1 })) entry.weekCount++;
       if (isThisMonth(d)) entry.monthCount++;
@@ -160,7 +161,7 @@ export default function CourierStats() {
             {period === "today" ? "Bugün henüz teslimat yok" :
              period === "week" ? "Bu hafta henüz teslimat yok" :
              period === "month" ? "Bu ay henüz teslimat yok" :
-             "Henüz teslimat yok"}
+             "Bu yıl henüz teslimat yok"}
           </p>
         </div>
       ) : (
@@ -203,7 +204,7 @@ export default function CourierStats() {
                     <StatBadge label="Bugün" value={courier.todayCount} color="orange" />
                     <StatBadge label="Hafta" value={courier.weekCount} color="blue" />
                     <StatBadge label="Ay" value={courier.monthCount} color="purple" />
-                    <StatBadge label="Toplam" value={courier.totalCount} color="gray" />
+                    <StatBadge label="Yıl" value={courier.yearCount} color="gray" />
                   </div>
 
                   {/* Mobile: show period count + chevron */}
