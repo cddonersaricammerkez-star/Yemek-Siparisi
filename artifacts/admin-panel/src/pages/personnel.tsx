@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { UserPlus, Trash2, RefreshCw, Save, Users } from "lucide-react";
+import { PinProtected } from "@/components/pin-screen";
 
 const API = "/api";
 const RESTAURANT_ID = 3;
@@ -62,7 +63,7 @@ function offDaysIncludes(offDays: number[], day: number): boolean {
   return Array.isArray(offDays) && offDays.includes(day);
 }
 
-export default function PersonnelPage() {
+function PersonnelContent() {
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<Record<number, boolean>>({});
@@ -465,5 +466,13 @@ function AddPersonnelModal({
         </form>
       </div>
     </div>
+  );
+}
+
+export default function PersonnelPage() {
+  return (
+    <PinProtected title="Muhasebe — Personel">
+      <PersonnelContent />
+    </PinProtected>
   );
 }
