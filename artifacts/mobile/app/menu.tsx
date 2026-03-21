@@ -76,7 +76,12 @@ export default function MenuScreen() {
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
   const [closedUntil, setClosedUntil] = useState<Date | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(0);
+  const [nextOpenDate, setNextOpenDate] = useState<Date | null>(null);
+  const [nextOpenLabel, setNextOpenLabel] = useState<string>("");
   const [todayHours, setTodayHours] = useState<{ openTime: string; closeTime: string; isOpen: boolean } | null>(null);
+  const [allWorkingHours, setAllWorkingHours] = useState<{ dayOfWeek: number; isOpen: boolean; openTime: string; closeTime: string }[]>([]);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const colonAnim = useRef(new Animated.Value(1)).current;
   const [activeCampaign, setActiveCampaign] = useState<{ title: string } | null>(null);
   const [socialLinks, setSocialLinks] = useState<{ id: number; platform: string; url: string; label: string | null }[]>([]);
   const scrollAnim = useRef(new Animated.Value(0)).current;
@@ -98,14 +103,36 @@ export default function MenuScreen() {
       })
       .catch(() => setRestaurantOpen(true));
 
-    // Bugünün çalışma saatlerini çek (0=Paz, 1=Sal... JS; bizim: 0=Pazartesi=(jsDay+6)%7)
+    // Çalışma saatlerini çek
     fetch(`${BASE_URL}/api/working-hours`)
       .then(r => r.json())
       .then((rows: { dayOfWeek: number; isOpen: boolean; openTime: string; closeTime: string }[]) => {
-        const jsDay = new Date().getDay(); // 0=Sun,1=Mon,...
-        const ourDay = (jsDay + 6) % 7;   // 0=Pazartesi,...,6=Pazar
+        setAllWorkingHours(rows);
+        const jsDay = new Date().getDay();
+        const ourDay = (jsDay + 6) % 7;
         const today = rows.find(r => r.dayOfWeek === ourDay);
         if (today) setTodayHours({ openTime: today.openTime, closeTime: today.closeTime, isOpen: today.isOpen });
+
+        // Sonraki açılış zamanını hesapla
+        const DAY_NAMES = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+        for (let offset = 0; offset < 8; offset++) {
+          const d = new Date();
+          d.setDate(d.getDate() + offset);
+          const jsDayOff = d.getDay();
+          const ourDayOff = (jsDayOff + 6) % 7;
+          const dayHours = rows.find(h => h.dayOfWeek === ourDayOff);
+          if (!dayHours || !dayHours.isOpen) continue;
+          const [hh, mm] = dayHours.openTime.split(":").map(Number);
+          const openDate = new Date(d);
+          openDate.setHours(hh, mm, 0, 0);
+          if (openDate > new Date()) {
+            setNextOpenDate(openDate);
+            if (offset === 0) setNextOpenLabel(`Bugün ${dayHours.openTime}`);
+            else if (offset === 1) setNextOpenLabel(`Yarın ${dayHours.openTime}`);
+            else setNextOpenLabel(`${DAY_NAMES[ourDayOff]} ${dayHours.openTime}`);
+            break;
+          }
+        }
       })
       .catch(() => {});
 
@@ -132,17 +159,42 @@ export default function MenuScreen() {
     return () => clearTimeout(t);
   }, []);
 
+  // Geri sayım timer — closedUntil varsa ona, yoksa sonraki açılış saatine
   useEffect(() => {
-    if (!closedUntil || restaurantOpen !== false) return;
+    if (restaurantOpen !== false) return;
+    const target = closedUntil ?? nextOpenDate;
+    if (!target) return;
     const tick = () => {
-      const secs = Math.max(0, Math.round((closedUntil.getTime() - Date.now()) / 1000));
+      const secs = Math.max(0, Math.round((target.getTime() - Date.now()) / 1000));
       setRemainingSec(secs);
-      if (secs === 0) setRestaurantOpen(true);
+      if (secs === 0 && closedUntil) setRestaurantOpen(true);
     };
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [closedUntil, restaurantOpen]);
+  }, [closedUntil, nextOpenDate, restaurantOpen]);
+
+  // Pulse animasyonu — her saniye sayı değiştiğinde hafifçe büyür
+  useEffect(() => {
+    if (restaurantOpen !== false) return;
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.06, duration: 500, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+      ])
+    ).start();
+    // İki nokta yanıp sönme
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(colonAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
+        Animated.timing(colonAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+      ])
+    ).start();
+    return () => {
+      pulseAnim.stopAnimation();
+      colonAnim.stopAnimation();
+    };
+  }, [restaurantOpen]);
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(allItems.map((i) => i.category)));
@@ -185,80 +237,99 @@ export default function MenuScreen() {
   }
 
   if (restaurantOpen === false) {
+    const showCountdown = remainingSec > 0;
+    const hrs = Math.floor(remainingSec / 3600);
+    const mins = Math.floor((remainingSec % 3600) / 60);
+    const secs = remainingSec % 60;
+    const isTemp = !!closedUntil;
+
     return (
-      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0), backgroundColor: "#fff" }]}>
-        <Image source={CD_DONER_LOGO} style={{ width: 80, height: 80, borderRadius: 20, marginBottom: 20 }} resizeMode="cover" />
-        <Text style={{ fontSize: 22, fontWeight: "900", color: "#1a1a1a", textAlign: "center", marginBottom: 8 }}>
+      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0), backgroundColor: "#fff", paddingHorizontal: 24 }]}>
+        <Image source={CD_DONER_LOGO} style={{ width: 80, height: 80, borderRadius: 20, marginBottom: 16 }} resizeMode="cover" />
+        <Text style={{ fontSize: 24, fontWeight: "900", color: "#1a1a1a", textAlign: "center", marginBottom: 6 }}>
           Şu An Kapalıyız
         </Text>
-        <Text style={{ fontSize: 14, color: "#888", textAlign: "center", maxWidth: 280, lineHeight: 22 }}>
-          Restoran şu anda hizmet dışındadır. Çalışma saatlerimiz dışında sipariş alınamaz.
+        <Text style={{ fontSize: 13, color: "#999", textAlign: "center", maxWidth: 260, lineHeight: 20, marginBottom: 24 }}>
+          {isTemp ? "Restoran geçici olarak kapatılmıştır." : "Çalışma saatlerimiz dışında sipariş alınamaz."}
         </Text>
 
-        {todayHours && todayHours.isOpen && (
-          <View style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 16, backgroundColor: "#F5F5F5", borderRadius: 18, maxWidth: 280, width: "100%" }}>
-            <Text style={{ fontSize: 11, color: "#999", textAlign: "center", fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>
-              Bugünün Saatleri
+        {/* Animasyonlu Geri Sayım */}
+        {showCountdown && (
+          <View style={{ width: "100%", maxWidth: 300, backgroundColor: "#FFF3E0", borderRadius: 24, paddingVertical: 24, paddingHorizontal: 16, alignItems: "center", marginBottom: 16 }}>
+            <Text style={{ fontSize: 10, color: "#E65100", fontWeight: "700", letterSpacing: 2, textTransform: "uppercase", marginBottom: 16 }}>
+              {isTemp ? "Geçici Kapatma — Açılışa Kalan" : `Açılışa Kalan · ${nextOpenLabel}`}
             </Text>
-            <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 12 }}>
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ fontSize: 11, color: "#888", fontWeight: "600", marginBottom: 2 }}>Açılış</Text>
-                <Text style={{ fontSize: 24, fontWeight: "900", color: "#FF5722" }}>{todayHours.openTime}</Text>
+            <Animated.View style={{ flexDirection: "row", alignItems: "flex-start", transform: [{ scale: pulseAnim }] }}>
+              {/* SAAT — sadece 1 saatten fazlaysa göster */}
+              {hrs > 0 && (
+                <>
+                  <View style={{ alignItems: "center", minWidth: 64 }}>
+                    <View style={{ backgroundColor: "#FF5722", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, minWidth: 64, alignItems: "center" }}>
+                      <Text style={{ fontSize: 38, fontWeight: "900", color: "#fff", fontVariant: ["tabular-nums"], letterSpacing: -1 }}>
+                        {String(hrs).padStart(2, "0")}
+                      </Text>
+                    </View>
+                    <Text style={{ fontSize: 9, color: "#E65100", fontWeight: "700", marginTop: 4, letterSpacing: 1 }}>SAAT</Text>
+                  </View>
+                  <Animated.Text style={{ fontSize: 38, fontWeight: "900", color: "#FF5722", opacity: colonAnim, marginHorizontal: 4, marginTop: 6 }}>:</Animated.Text>
+                </>
+              )}
+              {/* DAKİKA */}
+              <View style={{ alignItems: "center", minWidth: 64 }}>
+                <View style={{ backgroundColor: "#FF5722", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, minWidth: 64, alignItems: "center" }}>
+                  <Text style={{ fontSize: 38, fontWeight: "900", color: "#fff", fontVariant: ["tabular-nums"], letterSpacing: -1 }}>
+                    {String(mins).padStart(2, "0")}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 9, color: "#E65100", fontWeight: "700", marginTop: 4, letterSpacing: 1 }}>DAKİKA</Text>
               </View>
-              <Text style={{ fontSize: 20, color: "#ccc", fontWeight: "300" }}>—</Text>
+              <Animated.Text style={{ fontSize: 38, fontWeight: "900", color: "#FF5722", opacity: colonAnim, marginHorizontal: 4, marginTop: 6 }}>:</Animated.Text>
+              {/* SANİYE */}
+              <View style={{ alignItems: "center", minWidth: 64 }}>
+                <View style={{ backgroundColor: "#FF5722", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, minWidth: 64, alignItems: "center" }}>
+                  <Text style={{ fontSize: 38, fontWeight: "900", color: "#fff", fontVariant: ["tabular-nums"], letterSpacing: -1 }}>
+                    {String(secs).padStart(2, "0")}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 9, color: "#E65100", fontWeight: "700", marginTop: 4, letterSpacing: 1 }}>SANİYE</Text>
+              </View>
+            </Animated.View>
+            {isTemp && (
+              <Text style={{ fontSize: 11, color: "#aaa", marginTop: 14, textAlign: "center" }}>
+                Süre dolunca otomatik açılır
+              </Text>
+            )}
+          </View>
+        )}
+
+        {/* Bugünün saatleri */}
+        {todayHours && todayHours.isOpen && (
+          <View style={{ width: "100%", maxWidth: 300, backgroundColor: "#F5F5F5", borderRadius: 18, paddingVertical: 14, paddingHorizontal: 20, alignItems: "center", marginBottom: 10 }}>
+            <Text style={{ fontSize: 10, color: "#bbb", fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase", marginBottom: 10 }}>Bugünün Saatleri</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
               <View style={{ alignItems: "center" }}>
-                <Text style={{ fontSize: 11, color: "#888", fontWeight: "600", marginBottom: 2 }}>Kapanış</Text>
-                <Text style={{ fontSize: 24, fontWeight: "900", color: "#1a1a1a" }}>{todayHours.closeTime}</Text>
+                <Text style={{ fontSize: 10, color: "#aaa", fontWeight: "600", marginBottom: 2 }}>Açılış</Text>
+                <Text style={{ fontSize: 22, fontWeight: "900", color: "#FF5722" }}>{todayHours.openTime}</Text>
+              </View>
+              <Text style={{ fontSize: 18, color: "#ddd" }}>—</Text>
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ fontSize: 10, color: "#aaa", fontWeight: "600", marginBottom: 2 }}>Kapanış</Text>
+                <Text style={{ fontSize: 22, fontWeight: "900", color: "#1a1a1a" }}>{todayHours.closeTime}</Text>
               </View>
             </View>
           </View>
         )}
 
         {todayHours && !todayHours.isOpen && (
-          <View style={{ marginTop: 20, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
+          <View style={{ paddingHorizontal: 20, paddingVertical: 10, backgroundColor: "#FFF3E0", borderRadius: 14, maxWidth: 280 }}>
             <Text style={{ fontSize: 13, color: "#E65100", textAlign: "center", fontWeight: "600" }}>
               Bugün hizmet verilmemektedir
             </Text>
           </View>
         )}
 
-        {closedUntil && remainingSec > 0 ? (
-          <View style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 20, backgroundColor: "#FFF3E0", borderRadius: 20, maxWidth: 280, width: "100%", alignItems: "center" }}>
-            <Text style={{ fontSize: 11, color: "#E65100", fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>
-              Tahmini Açılış
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              {remainingSec >= 3600 && (
-                <>
-                  <View style={{ alignItems: "center" }}>
-                    <Text style={{ fontSize: 36, fontWeight: "900", color: "#FF5722", fontVariant: ["tabular-nums"] }}>
-                      {String(Math.floor(remainingSec / 3600)).padStart(2, "0")}
-                    </Text>
-                    <Text style={{ fontSize: 10, color: "#E65100", fontWeight: "600" }}>SAAT</Text>
-                  </View>
-                  <Text style={{ fontSize: 30, color: "#FF5722", fontWeight: "900", marginBottom: 12 }}>:</Text>
-                </>
-              )}
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ fontSize: 36, fontWeight: "900", color: "#FF5722", fontVariant: ["tabular-nums"] }}>
-                  {String(Math.floor((remainingSec % 3600) / 60)).padStart(2, "0")}
-                </Text>
-                <Text style={{ fontSize: 10, color: "#E65100", fontWeight: "600" }}>DAKİKA</Text>
-              </View>
-              <Text style={{ fontSize: 30, color: "#FF5722", fontWeight: "900", marginBottom: 12 }}>:</Text>
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ fontSize: 36, fontWeight: "900", color: "#FF5722", fontVariant: ["tabular-nums"] }}>
-                  {String(remainingSec % 60).padStart(2, "0")}
-                </Text>
-                <Text style={{ fontSize: 10, color: "#E65100", fontWeight: "600" }}>SANİYE</Text>
-              </View>
-            </View>
-            <Text style={{ fontSize: 12, color: "#999", marginTop: 10, textAlign: "center" }}>
-              kaldığında otomatik açılacak
-            </Text>
-          </View>
-        ) : (
-          <View style={{ marginTop: 16, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
+        {!showCountdown && !nextOpenLabel && (
+          <View style={{ paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 14, maxWidth: 280 }}>
             <Text style={{ fontSize: 13, color: "#E65100", textAlign: "center", fontWeight: "600" }}>
               Lütfen daha sonra tekrar deneyiniz
             </Text>
