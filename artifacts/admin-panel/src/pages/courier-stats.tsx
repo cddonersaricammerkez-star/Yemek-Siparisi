@@ -4,7 +4,7 @@ import { formatCurrency } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isToday, isThisWeek, isThisMonth, format } from "date-fns";
 import { tr } from "date-fns/locale";
-import { Package, Phone, TrendingUp, Calendar, Bike } from "lucide-react";
+import { Package, Phone, TrendingUp, Calendar, Bike, MapPin, ChevronDown, ChevronUp } from "lucide-react";
 
 type Period = "today" | "week" | "month" | "all";
 
@@ -24,6 +24,16 @@ function filterByPeriod(date: Date, period: Period): boolean {
 
 export default function CourierStats() {
   const [period, setPeriod] = useState<Period>("today");
+  const [expandedAddresses, setExpandedAddresses] = useState<Set<number>>(new Set());
+
+  const toggleAddress = (orderId: number) => {
+    setExpandedAddresses((prev) => {
+      const next = new Set(prev);
+      if (next.has(orderId)) next.delete(orderId);
+      else next.add(orderId);
+      return next;
+    });
+  };
 
   const { data: allOrders = [], isLoading } = useListAdminOrders();
 
@@ -214,16 +224,13 @@ export default function CourierStats() {
                     {/* Table header */}
                     <div className="hidden sm:grid grid-cols-[1fr_2fr_1fr_1fr] gap-4 px-6 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide bg-secondary/10">
                       <span>Müşteri Tel</span>
-                      <span>Ürünler</span>
+                      <span>Adres</span>
                       <span>Ödeme</span>
                       <span className="text-right">Tutar</span>
                     </div>
 
                     {courier.periodOrders.map((order) => {
-                      const items = Array.isArray(order.items) ? order.items as Array<{name: string; quantity: number; price: number}> : [];
-                      const itemsSummary = items
-                        .map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ""}`)
-                        .join(", ");
+                      const isExpanded = expandedAddresses.has(order.id);
                       return (
                         <div
                           key={order.id}
@@ -232,10 +239,25 @@ export default function CourierStats() {
                           <div className="flex items-center gap-1.5">
                             <Phone className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                             <span className="text-sm font-medium text-foreground">{order.phoneNumber}</span>
+                            <span className="text-xs text-muted-foreground sm:hidden">
+                              · {format(new Date(order.createdAt), "d MMM HH:mm", { locale: tr })}
+                            </span>
                           </div>
-                          <div>
-                            <p className="text-sm text-foreground line-clamp-2">{itemsSummary}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                          <div className="min-w-0">
+                            <button
+                              onClick={() => toggleAddress(order.id)}
+                              className="flex items-center gap-1.5 w-full text-left group"
+                            >
+                              <MapPin className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
+                              <span className={`text-sm text-muted-foreground group-hover:text-foreground transition-colors min-w-0 ${isExpanded ? "whitespace-normal break-words" : "truncate"}`}>
+                                {order.deliveryAddress}
+                              </span>
+                              {isExpanded
+                                ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0 ml-auto" />
+                                : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0 ml-auto" />
+                              }
+                            </button>
+                            <p className="hidden sm:flex text-xs text-muted-foreground mt-0.5 items-center gap-1">
                               <Calendar className="w-3 h-3" />
                               {format(new Date(order.createdAt), "d MMM HH:mm", { locale: tr })}
                             </p>
