@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import {
-  LayoutDashboard, ShoppingBag, PieChart, MenuSquare, Store,
+  LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
   BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -175,8 +175,8 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
       {/* ─── DESKTOP SIDEBAR ─── */}
       <aside className="hidden md:flex w-72 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex-col z-20 shadow-xl">
         <div className="p-8 flex items-center gap-3 border-b border-sidebar-border/50">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-orange-400 flex items-center justify-center shadow-lg shadow-primary/30">
-            <Store className="w-6 h-6 text-white" />
+          <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg shadow-primary/30 flex-shrink-0">
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-full h-full object-cover" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-sidebar-foreground tracking-tight leading-none">ÇD Döner GO</h1>
@@ -220,8 +220,8 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             >
               <div className="p-6 flex items-center justify-between border-b border-sidebar-border/50">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-orange-400 flex items-center justify-center shadow-lg shadow-primary/30">
-                    <Store className="w-5 h-5 text-white" />
+                  <div className="w-9 h-9 rounded-xl overflow-hidden shadow-lg shadow-primary/30 flex-shrink-0">
+                    <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-full h-full object-cover" />
                   </div>
                   <div>
                     <h1 className="text-lg font-bold text-sidebar-foreground leading-none">ÇD Döner GO</h1>
