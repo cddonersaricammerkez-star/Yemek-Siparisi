@@ -187,6 +187,29 @@ export default function PersonnelPage() {
         </div>
       </div>
 
+      {!loading && people.length > 0 && (
+        <div className="overflow-x-auto -mx-4 px-4">
+          <div className="flex gap-3 pb-1 min-w-max">
+            {people.map((p) => {
+              const edited = getEdited(p);
+              const monthly = calcMonthly(edited);
+              return (
+                <div key={p.id} className="bg-card border border-border rounded-2xl px-5 py-3 shadow-sm flex flex-col items-center gap-1 min-w-[130px]">
+                  <p className="font-bold text-sm text-foreground whitespace-nowrap">{edited.name} {edited.surname}</p>
+                  <p className="text-xs text-muted-foreground">Aylık Alacak</p>
+                  <p className="text-base font-extrabold text-orange-600">{formatCurrency(monthly)}</p>
+                </div>
+              );
+            })}
+            <div className="bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800 rounded-2xl px-5 py-3 shadow-sm flex flex-col items-center gap-1 min-w-[130px]">
+              <p className="font-bold text-sm text-orange-700 dark:text-orange-400 whitespace-nowrap">Toplam</p>
+              <p className="text-xs text-muted-foreground">Aylık Alacak</p>
+              <p className="text-base font-extrabold text-orange-600">{formatCurrency(totalMonthly)}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">
           <RefreshCw className="w-5 h-5 animate-spin mr-2" /> Yükleniyor…
