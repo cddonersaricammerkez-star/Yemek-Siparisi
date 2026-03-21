@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight } from "lucide-react";
 
 const API = "/api";
 
@@ -195,6 +195,10 @@ export default function Dashboard({ courier, onLogout }: Props) {
     } finally {
       setDeliveringId(null);
     }
+  };
+
+  const handlePaymentMethodChange = (orderId: number, method: string) => {
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, paymentMethod: method } : o));
   };
 
   const todayStr = new Date().toLocaleDateString("fr-CA");
@@ -431,7 +435,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
             </h2>
             <div className="space-y-2">
               {deliveredOrders.slice(0, 10).map(order => (
-                <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="delivered" />
+                <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="delivered" onPaymentMethodChange={handlePaymentMethodChange} />
               ))}
             </div>
           </section>
@@ -549,13 +553,34 @@ function PastOrderCard({
   formatTime,
   formatCurrency,
   variant,
+  onPaymentMethodChange,
 }: {
   order: Order;
   formatTime: (s: string) => string;
   formatCurrency: (n: number) => string;
   variant: "delivered" | "cancelled";
+  onPaymentMethodChange?: (id: number, method: string) => void;
 }) {
   const isDelivered = variant === "delivered";
+  const [toggling, setToggling] = useState(false);
+
+  const handleTogglePayment = async () => {
+    if (toggling) return;
+    const newMethod = order.paymentMethod === "cash" ? "card" : "cash";
+    setToggling(true);
+    try {
+      const res = await fetch(`${API}/orders/${order.id}/payment-method`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentMethod: newMethod }),
+      });
+      if (res.ok) {
+        onPaymentMethodChange?.(order.id, newMethod);
+      }
+    } catch {}
+    finally { setToggling(false); }
+  };
+
   return (
     <div className={`bg-card rounded-xl border p-3 flex flex-col gap-1.5 ${isDelivered ? "border-green-200 dark:border-green-900/40" : "border-red-200 dark:border-red-900/40"}`}>
       <div className="flex items-center justify-between">
@@ -571,6 +596,17 @@ function PastOrderCard({
           <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"}`}>
             {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
           </span>
+          {isDelivered && onPaymentMethodChange && (
+            <button
+              onClick={handleTogglePayment}
+              disabled={toggling}
+              title={order.paymentMethod === "cash" ? "Kart ile ödendi olarak değiştir" : "Nakit ile ödendi olarak değiştir"}
+              className="flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-secondary hover:bg-orange-100 hover:text-orange-700 dark:hover:bg-orange-900/30 dark:hover:text-orange-400 text-muted-foreground transition-colors disabled:opacity-50"
+            >
+              {toggling ? <RefreshCw className="w-3 h-3 animate-spin" /> : <ArrowLeftRight className="w-3 h-3" />}
+              {order.paymentMethod === "cash" ? "→ Kart" : "→ Nakit"}
+            </button>
+          )}
           <span className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</span>
         </div>
       </div>

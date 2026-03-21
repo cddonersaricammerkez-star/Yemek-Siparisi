@@ -189,6 +189,29 @@ router.get("/orders/:id", async (req, res) => {
   }
 });
 
+router.patch("/orders/:id/payment-method", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({ paymentMethod: z.enum(["cash", "card"]) }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz ödeme yöntemi" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ paymentMethod: parsed.data.paymentMethod })
+      .where(and(eq(ordersTable.id, id), eq(ordersTable.status, "delivered")))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı veya teslim edilmemiş" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.patch("/orders/:id/edit", async (req, res) => {
   try {
     const id = Number(req.params.id);
