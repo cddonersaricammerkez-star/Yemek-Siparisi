@@ -129,7 +129,10 @@ export default function Couriers() {
   const [pinSetOpen, setPinSetOpen] = useState(false);
   const [pinSetDigits, setPinSetDigits] = useState(["", "", "", ""]);
   const [pinSetConfirm, setPinSetConfirm] = useState(["", "", "", ""]);
-  const [pinSetStep, setPinSetStep] = useState<"enter" | "confirm">("enter");
+  const [pinCurrentDigits, setPinCurrentDigits] = useState(["", "", "", ""]);
+  const [pinCurrentError, setPinCurrentError] = useState(false);
+  const [pinCurrentVerifying, setPinCurrentVerifying] = useState(false);
+  const [pinSetStep, setPinSetStep] = useState<"verify-current" | "enter" | "confirm">("enter");
   const [pinSetError, setPinSetError] = useState("");
   const [pinSetSaving, setPinSetSaving] = useState(false);
 
@@ -284,9 +287,37 @@ export default function Couriers() {
   const openPinSet = () => {
     setPinSetDigits(["", "", "", ""]);
     setPinSetConfirm(["", "", "", ""]);
-    setPinSetStep("enter");
+    setPinCurrentDigits(["", "", "", ""]);
+    setPinCurrentError(false);
     setPinSetError("");
+    setPinSetStep(hasPin ? "verify-current" : "enter");
     setPinSetOpen(true);
+  };
+
+  const handlePinSetVerifyCurrent = async () => {
+    const pin = pinCurrentDigits.join("");
+    if (pin.length !== 4) return;
+    setPinCurrentVerifying(true);
+    setPinCurrentError(false);
+    try {
+      const res = await fetch("/api/collection-pin/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      });
+      const data = await res.json();
+      if (data.valid) {
+        setPinSetDigits(["", "", "", ""]);
+        setPinSetStep("enter");
+      } else {
+        setPinCurrentError(true);
+        setPinCurrentDigits(["", "", "", ""]);
+      }
+    } catch {
+      toast({ title: "Hata", variant: "destructive" });
+    } finally {
+      setPinCurrentVerifying(false);
+    }
   };
 
   const handlePinSetNext = () => {
@@ -342,6 +373,12 @@ export default function Couriers() {
       handlePinVerify();
     }
   }, [pinVerifyDigits]);
+
+  useEffect(() => {
+    if (pinSetOpen && pinSetStep === "verify-current" && pinCurrentDigits.join("").length === 4 && !pinCurrentVerifying) {
+      handlePinSetVerifyCurrent();
+    }
+  }, [pinCurrentDigits]);
 
   const activeCouriers = couriers.filter(c => c.isActive);
   const inactiveCouriers = couriers.filter(c => !c.isActive);
@@ -492,7 +529,20 @@ export default function Couriers() {
               <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
                 <KeyRound className="w-5 h-5 text-primary" />
               </div>
-              {pinSetStep === "enter" ? (
+              {pinSetStep === "verify-current" ? (
+                <>
+                  <p className="text-sm text-muted-foreground mb-5">Değişiklik için <span className="font-semibold text-foreground">mevcut şifrenizi</span> girin</p>
+                  <PinInput
+                    digits={pinCurrentDigits}
+                    onChange={d => { setPinCurrentError(false); setPinCurrentDigits(d); }}
+                    disabled={pinCurrentVerifying}
+                    error={pinCurrentError}
+                  />
+                  {pinCurrentError && (
+                    <p className="text-xs text-destructive font-semibold mt-3">Yanlış şifre. Tekrar deneyin.</p>
+                  )}
+                </>
+              ) : pinSetStep === "enter" ? (
                 <>
                   <p className="text-sm text-muted-foreground mb-5">4 haneli yeni şifrenizi girin</p>
                   <PinInput digits={pinSetDigits} onChange={setPinSetDigits} />
@@ -507,12 +557,24 @@ export default function Couriers() {
             </div>
             <div className="p-6 flex gap-3">
               <button
-                onClick={() => { if (pinSetStep === "confirm") { setPinSetStep("enter"); setPinSetConfirm(["","","",""]); } else { setPinSetOpen(false); } }}
+                onClick={() => {
+                  if (pinSetStep === "confirm") { setPinSetStep("enter"); setPinSetConfirm(["","","",""]); }
+                  else if (pinSetStep === "enter" && hasPin) { setPinSetStep("verify-current"); setPinSetDigits(["","","",""]); }
+                  else { setPinSetOpen(false); }
+                }}
                 className="flex-1 py-3 font-semibold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
               >
-                {pinSetStep === "confirm" ? "Geri" : "İptal"}
+                {pinSetStep !== "verify-current" ? "Geri" : "İptal"}
               </button>
-              {pinSetStep === "enter" ? (
+              {pinSetStep === "verify-current" ? (
+                <button
+                  onClick={handlePinSetVerifyCurrent}
+                  disabled={pinCurrentDigits.join("").length !== 4 || pinCurrentVerifying}
+                  className="flex-1 py-3 font-bold rounded-xl bg-primary hover:bg-primary/90 text-white transition-colors disabled:opacity-50"
+                >
+                  {pinCurrentVerifying ? "..." : "Doğrula"}
+                </button>
+              ) : pinSetStep === "enter" ? (
                 <button
                   onClick={handlePinSetNext}
                   disabled={pinSetDigits.join("").length !== 4}
