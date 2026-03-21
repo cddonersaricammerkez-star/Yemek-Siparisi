@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef } from "react";
 import { useListAdminOrders } from "@workspace/api-client-react";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -419,9 +419,9 @@ export default function Accounting() {
                   <tr key={p.name} className="hover:bg-secondary/20 transition-colors">
                     <td className="px-5 py-3.5 text-muted-foreground font-medium">{idx + 1}</td>
                     <td className="px-4 py-3.5 font-semibold text-foreground">{p.name}</td>
-                    <td className="px-4 py-3.5 text-right text-muted-foreground">{formatCurrency(p.unitPrice)}</td>
+                    <td className="px-4 py-3.5 text-right text-muted-foreground">{formatCurrencyInt(p.unitPrice)}</td>
                     <td className="px-4 py-3.5 text-right font-bold text-foreground">{p.qty}</td>
-                    <td className="px-5 py-3.5 text-right font-bold text-foreground">{formatCurrency(p.total)}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-foreground">{formatCurrencyInt(p.total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -432,7 +432,7 @@ export default function Accounting() {
                     {dailyProductReport.reduce((a, p) => a + p.qty, 0)}
                   </td>
                   <td className="px-5 py-4 text-right font-black text-primary text-base">
-                    {formatCurrency(dailyGrandTotal)}
+                    {formatCurrencyInt(dailyGrandTotal)}
                   </td>
                 </tr>
               </tfoot>
@@ -588,9 +588,9 @@ export default function Accounting() {
                 <tr key={p.name}>
                   <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee" }}>{idx + 1}</td>
                   <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", fontWeight: 600 }}>{p.name}</td>
-                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", color: "#666" }}>{formatCurrency(p.unitPrice)}</td>
+                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", color: "#666" }}>{formatCurrencyInt(p.unitPrice)}</td>
                   <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", fontWeight: "bold" }}>{p.qty}</td>
-                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", fontWeight: "bold" }}>{formatCurrency(p.total)}</td>
+                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", fontWeight: "bold" }}>{formatCurrencyInt(p.total)}</td>
                 </tr>
               ))}
             </tbody>
@@ -601,7 +601,7 @@ export default function Accounting() {
                   {dailyProductReport.reduce((a, p) => a + p.qty, 0)}
                 </td>
                 <td style={{ padding: "10px 10px", fontWeight: "bold", fontSize: "14px", color: "#FF5722", textAlign: "right", borderTop: "2px solid #FF5722", background: "#fff8f0" }}>
-                  {formatCurrency(dailyGrandTotal)}
+                  {formatCurrencyInt(dailyGrandTotal)}
                 </td>
               </tr>
             </tfoot>
@@ -659,9 +659,9 @@ export default function Accounting() {
                         <tr key={p.name} className="border-b border-gray-100">
                           <td className="py-2 px-2 text-gray-400">{idx + 1}</td>
                           <td className="py-2 px-2 font-semibold text-gray-800">{p.name}</td>
-                          <td className="py-2 px-2 text-right text-gray-500">{formatCurrency(p.unitPrice)}</td>
+                          <td className="py-2 px-2 text-right text-gray-500">{formatCurrencyInt(p.unitPrice)}</td>
                           <td className="py-2 px-2 text-right font-bold text-gray-800">{p.qty}</td>
-                          <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrency(p.total)}</td>
+                          <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrencyInt(p.total)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -672,7 +672,7 @@ export default function Accounting() {
                           {dailyProductReport.reduce((a, p) => a + p.qty, 0)}
                         </td>
                         <td className="py-3 px-2 text-right font-black text-orange-600 text-base">
-                          {formatCurrency(dailyGrandTotal)}
+                          {formatCurrencyInt(dailyGrandTotal)}
                         </td>
                       </tr>
                     </tfoot>
