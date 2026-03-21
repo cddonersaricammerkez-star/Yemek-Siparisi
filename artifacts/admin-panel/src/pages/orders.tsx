@@ -500,7 +500,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
               <tr className="border-b border-border bg-secondary/40">
                 <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-16">#</th>
                 <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3">Müşteri / Adres</th>
-                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-32">Tarih</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-44">Kurye / Tarih</th>
                 <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-36">Durum</th>
                 <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-28">Toplam</th>
                 <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-16">İşlem</th>
@@ -533,7 +533,13 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         <p className="font-semibold text-foreground truncate">{order.phoneNumber}</p>
                         <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
                       </td>
-                      <td className="px-3 py-3.5 align-middle w-32">
+                      <td className="px-3 py-3.5 align-middle w-44">
+                        {(order as any).courierFirstName && (
+                          <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mb-0.5">
+                            <span>🛵</span>
+                            <span className="truncate max-w-[120px]">{(order as any).courierFirstName} {(order as any).courierLastName}</span>
+                          </p>
+                        )}
                         <span className="text-muted-foreground text-xs whitespace-nowrap">{formatDate(order.createdAt)}</span>
                       </td>
                       <td className="px-3 py-3.5 align-middle w-36">
