@@ -62,12 +62,24 @@ export default function MenuScreen() {
   const [activeCategory, setActiveCategory] = useState("Tümü");
   const listRef = useRef<FlatList>(null);
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
+  const [todayHours, setTodayHours] = useState<{ openTime: string; closeTime: string; isOpen: boolean } | null>(null);
 
   useEffect(() => {
     fetch(`${BASE_URL}/api/restaurant-status`)
       .then(r => r.json())
       .then(d => setRestaurantOpen(d.isOpen ?? true))
       .catch(() => setRestaurantOpen(true));
+
+    // Bugünün çalışma saatlerini çek (0=Paz, 1=Sal... JS; bizim: 0=Pazartesi=(jsDay+6)%7)
+    fetch(`${BASE_URL}/api/working-hours`)
+      .then(r => r.json())
+      .then((rows: { dayOfWeek: number; isOpen: boolean; openTime: string; closeTime: string }[]) => {
+        const jsDay = new Date().getDay(); // 0=Sun,1=Mon,...
+        const ourDay = (jsDay + 6) % 7;   // 0=Pazartesi,...,6=Pazar
+        const today = rows.find(r => r.dayOfWeek === ourDay);
+        if (today) setTodayHours({ openTime: today.openTime, closeTime: today.closeTime, isOpen: today.isOpen });
+      })
+      .catch(() => {});
   }, []);
 
   const allItems = restaurant?.menuItems ?? [];
@@ -122,7 +134,35 @@ export default function MenuScreen() {
         <Text style={{ fontSize: 14, color: "#888", textAlign: "center", maxWidth: 280, lineHeight: 22 }}>
           Restoran şu anda hizmet dışındadır. Çalışma saatlerimiz dışında sipariş alınamaz.
         </Text>
-        <View style={{ marginTop: 24, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
+
+        {todayHours && todayHours.isOpen && (
+          <View style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 16, backgroundColor: "#F5F5F5", borderRadius: 18, maxWidth: 280, width: "100%" }}>
+            <Text style={{ fontSize: 11, color: "#999", textAlign: "center", fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>
+              Bugünün Saatleri
+            </Text>
+            <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 12 }}>
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ fontSize: 11, color: "#888", fontWeight: "600", marginBottom: 2 }}>Açılış</Text>
+                <Text style={{ fontSize: 24, fontWeight: "900", color: "#FF5722" }}>{todayHours.openTime}</Text>
+              </View>
+              <Text style={{ fontSize: 20, color: "#ccc", fontWeight: "300" }}>—</Text>
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ fontSize: 11, color: "#888", fontWeight: "600", marginBottom: 2 }}>Kapanış</Text>
+                <Text style={{ fontSize: 24, fontWeight: "900", color: "#1a1a1a" }}>{todayHours.closeTime}</Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {todayHours && !todayHours.isOpen && (
+          <View style={{ marginTop: 20, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
+            <Text style={{ fontSize: 13, color: "#E65100", textAlign: "center", fontWeight: "600" }}>
+              Bugün hizmet verilmemektedir
+            </Text>
+          </View>
+        )}
+
+        <View style={{ marginTop: 16, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
           <Text style={{ fontSize: 13, color: "#E65100", textAlign: "center", fontWeight: "600" }}>
             Lütfen daha sonra tekrar deneyiniz
           </Text>
