@@ -114,6 +114,8 @@ export default function Couriers() {
   const [collectAmount, setCollectAmount] = useState("");
   const [collectNote, setCollectNote] = useState("");
   const [collecting, setCollecting] = useState(false);
+  const [collectingCourierPendingCash, setCollectingCourierPendingCash] = useState(0);
+  const [collectingCourierPendingCard, setCollectingCourierPendingCard] = useState(0);
 
   /* ── PIN state ── */
   const [hasPin, setHasPin] = useState(false);
@@ -214,6 +216,8 @@ export default function Couriers() {
     setCollectAmount("");
     setCollectNote("");
     setCollectPaymentType("cash");
+    setCollectingCourierPendingCash(0);
+    setCollectingCourierPendingCard(0);
   };
 
   const handleCollect = async () => {
@@ -221,6 +225,22 @@ export default function Couriers() {
     const amount = parseFloat(collectAmount.replace(",", "."));
     if (!amount || amount <= 0) {
       toast({ title: "Geçerli bir tutar girin", variant: "destructive" });
+      return;
+    }
+    if (collectPaymentType === "cash" && amount > collectingCourierPendingCash) {
+      toast({
+        title: "Yetersiz nakit",
+        description: `${collectingCourier.firstName} ${collectingCourier.lastName} kuryesinde bu kadar nakit yok. Mevcut: ${formatCurrency(collectingCourierPendingCash)}`,
+        variant: "destructive",
+      });
+      return;
+    }
+    if (collectPaymentType === "card" && amount > collectingCourierPendingCard) {
+      toast({
+        title: "Yetersiz kart bakiyesi",
+        description: `${collectingCourier.firstName} ${collectingCourier.lastName} kuryesinde bu kadar kart bakiyesi yok. Mevcut: ${formatCurrency(collectingCourierPendingCard)}`,
+        variant: "destructive",
+      });
       return;
     }
     setCollecting(true);
@@ -242,7 +262,9 @@ export default function Couriers() {
   };
 
   /* ── PIN: request collect (check PIN first) ── */
-  const requestCollect = (type: "cash" | "card", courier: Courier) => {
+  const requestCollect = (type: "cash" | "card", courier: Courier, pendingCash: number, pendingCard: number) => {
+    setCollectingCourierPendingCash(pendingCash);
+    setCollectingCourierPendingCard(pendingCard);
     if (hasPin) {
       setPendingType(type);
       setPendingCourier(courier);
@@ -446,8 +468,8 @@ export default function Couriers() {
                   onEdit={openEdit}
                   onDelete={handleDelete}
                   onToggle={handleToggleActive}
-                  onCollectCash={() => requestCollect("cash", c)}
-                  onCollectCard={() => requestCollect("card", c)}
+                  onCollectCash={(pc, pcd) => requestCollect("cash", c, pc, pcd)}
+                  onCollectCard={(pc, pcd) => requestCollect("card", c, pc, pcd)}
                 />
               ))}
             </div>
@@ -462,8 +484,8 @@ export default function Couriers() {
                   onEdit={openEdit}
                   onDelete={handleDelete}
                   onToggle={handleToggleActive}
-                  onCollectCash={() => requestCollect("cash", c)}
-                  onCollectCard={() => requestCollect("card", c)}
+                  onCollectCash={(pc, pcd) => requestCollect("cash", c, pc, pcd)}
+                  onCollectCard={(pc, pcd) => requestCollect("card", c, pc, pcd)}
                 />
               ))}
             </div>
@@ -622,30 +644,63 @@ export default function Couriers() {
               </button>
             </div>
             <div className="p-6 space-y-4">
-              {collectPaymentType === "card" && (
-                <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3 text-xs text-blue-700 dark:text-blue-400">
-                  Kuryeden teslim alınan POS slip toplamını girin. Bu tutar kurye kart bakiyesinden düşülür.
+              {/* Mevcut bakiye bilgisi */}
+              {collectPaymentType === "cash" ? (
+                <div className={`rounded-xl px-4 py-3 text-xs border flex items-center justify-between ${
+                  collectingCourierPendingCash <= 0
+                    ? "bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400"
+                    : "bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800 text-green-700 dark:text-green-400"
+                }`}>
+                  <span>Kuryedeki mevcut nakit</span>
+                  <span className="font-bold text-sm">{formatCurrency(collectingCourierPendingCash)}</span>
+                </div>
+              ) : (
+                <div className={`rounded-xl px-4 py-3 text-xs border flex items-center justify-between ${
+                  collectingCourierPendingCard <= 0
+                    ? "bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400"
+                    : "bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-400"
+                }`}>
+                  <span>Kuryedeki mevcut kart bakiyesi</span>
+                  <span className="font-bold text-sm">{formatCurrency(collectingCourierPendingCard)}</span>
                 </div>
               )}
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold">
                   {collectPaymentType === "cash" ? "Tahsil Edilen Nakit" : "Slip Toplamı"} <span className="text-destructive">*</span>
                 </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={collectAmount}
-                    onChange={e => setCollectAmount(e.target.value)}
-                    placeholder="0.00"
-                    className={`w-full px-4 py-3 pr-12 bg-secondary/50 border border-border rounded-xl focus:outline-none text-lg font-bold ${
-                      collectPaymentType === "cash" ? "focus:ring-2 focus:ring-green-500/50" : "focus:ring-2 focus:ring-blue-500/50"
-                    }`}
-                    autoFocus
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">₺</span>
-                </div>
+                {(() => {
+                  const entered = parseFloat(collectAmount.replace(",", ".")) || 0;
+                  const limit = collectPaymentType === "cash" ? collectingCourierPendingCash : collectingCourierPendingCard;
+                  const isOver = entered > 0 && entered > limit;
+                  return (
+                    <>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={collectAmount}
+                          onChange={e => setCollectAmount(e.target.value)}
+                          placeholder="0.00"
+                          className={`w-full px-4 py-3 pr-12 bg-secondary/50 border rounded-xl focus:outline-none text-lg font-bold transition-colors ${
+                            isOver
+                              ? "border-destructive ring-2 ring-destructive/30"
+                              : collectPaymentType === "cash"
+                              ? "border-border focus:ring-2 focus:ring-green-500/50"
+                              : "border-border focus:ring-2 focus:ring-blue-500/50"
+                          }`}
+                          autoFocus
+                        />
+                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">₺</span>
+                      </div>
+                      {isOver && (
+                        <p className="text-xs text-destructive font-semibold flex items-center gap-1">
+                          ⚠ Kuryede bu kadar {collectPaymentType === "cash" ? "nakit" : "kart bakiyesi"} yok! Maks: {formatCurrency(limit)}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-muted-foreground">Not (opsiyonel)</label>
@@ -666,7 +721,11 @@ export default function Couriers() {
                 </button>
                 <button
                   onClick={handleCollect}
-                  disabled={collecting || !collectAmount}
+                  disabled={collecting || !collectAmount || (() => {
+                    const entered = parseFloat(collectAmount.replace(",", ".")) || 0;
+                    const limit = collectPaymentType === "cash" ? collectingCourierPendingCash : collectingCourierPendingCard;
+                    return entered > 0 && entered > limit;
+                  })()}
                   className={`flex-1 py-3 font-bold rounded-xl text-white transition-colors disabled:opacity-70 flex items-center justify-center gap-2 ${
                     collectPaymentType === "cash" ? "bg-green-600 hover:bg-green-700" : "bg-blue-600 hover:bg-blue-700"
                   }`}
@@ -755,8 +814,8 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
   onEdit: (c: Courier) => void;
   onDelete: (id: number) => void;
   onToggle: (c: Courier) => void;
-  onCollectCash: () => void;
-  onCollectCard: () => void;
+  onCollectCash: (pendingCash: number, pendingCard: number) => void;
+  onCollectCard: (pendingCash: number, pendingCard: number) => void;
 }) {
   const [summary, setSummary] = useState<CashSummary | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -802,14 +861,14 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
             </button>
           )}
           <button
-            onClick={onCollectCash}
+            onClick={() => onCollectCash(summary?.pendingCash ?? 0, summary?.pendingCard ?? 0)}
             className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-400 transition-colors"
             title="Nakit Tahsil Et"
           >
             💵 Nakit
           </button>
           <button
-            onClick={onCollectCard}
+            onClick={() => onCollectCard(summary?.pendingCash ?? 0, summary?.pendingCard ?? 0)}
             className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-400 transition-colors"
             title="Kart Slip Tahsil Et"
           >
