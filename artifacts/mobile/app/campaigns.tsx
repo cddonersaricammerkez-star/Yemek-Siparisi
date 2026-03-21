@@ -4,8 +4,6 @@ import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -37,12 +35,6 @@ interface Campaign {
   items: CampaignItem[];
 }
 
-function getImageUrl(url: string | null | undefined) {
-  if (!url) return null;
-  if (url.startsWith("http")) return url;
-  return `${BASE_URL}/api/storage${url}`;
-}
-
 function formatCurrency(n: number) {
   return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 0 }).format(n);
 }
@@ -53,51 +45,53 @@ function itemKey(item: CampaignItem) {
   return -(Math.abs(name.split("").reduce((a, c: string) => a + c.charCodeAt(0), 0)) + 1);
 }
 
-function CampaignItemCard({ item, qty, onAdd, onDecrease }: { item: CampaignItem; qty: number; onAdd: () => void; onDecrease: () => void }) {
-  const img = getImageUrl(item.imageUrl);
+function CampaignItemRow({ item, qty, onAdd, onDecrease, isLast }: {
+  item: CampaignItem;
+  qty: number;
+  onAdd: () => void;
+  onDecrease: () => void;
+  isLast: boolean;
+}) {
   const hasDiscount = item.discountPrice != null && item.discountPrice < item.price;
   const effectivePrice = hasDiscount ? item.discountPrice! : item.price;
 
   return (
-    <View style={styles.card}>
-      {img ? (
-        <Image source={{ uri: img }} style={styles.cardImg} resizeMode="cover" />
-      ) : (
-        <View style={[styles.cardImg, styles.cardImgPlaceholder]}>
-          <Feather name="image" size={32} color={C.textMuted} />
-        </View>
-      )}
-      <View style={styles.cardBody}>
+    <View style={[styles.row, !isLast && styles.rowBorder]}>
+      {/* Left: name + badge + category */}
+      <View style={styles.rowInfo}>
         {item.campaignLabel ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{item.campaignLabel}</Text>
           </View>
         ) : null}
-        <Text style={styles.cardName}>{item.name}</Text>
-        <Text style={styles.cardCategory}>{item.category}</Text>
-        <View style={styles.cardFooter}>
-          <View>
-            <Text style={styles.cardPrice}>{formatCurrency(effectivePrice)}</Text>
-            {hasDiscount && (
-              <Text style={styles.cardOrigPrice}>{formatCurrency(item.price)}</Text>
-            )}
-          </View>
-          {qty === 0 ? (
-            <Pressable onPress={onAdd} style={styles.addBtn}>
-              <Feather name="plus" size={20} color="#fff" />
-            </Pressable>
-          ) : (
-            <View style={styles.qtyRow}>
-              <Pressable onPress={onDecrease} style={styles.qtyBtn}>
-                <Text style={styles.qtyBtnText}>−</Text>
-              </Pressable>
-              <Text style={styles.qtyNum}>{qty}</Text>
-              <Pressable onPress={onAdd} style={styles.qtyBtn}>
-                <Text style={styles.qtyBtnText}>+</Text>
-              </Pressable>
-            </View>
+        <Text style={styles.rowName} numberOfLines={2}>{item.name}</Text>
+        <Text style={styles.rowCategory}>{item.category}</Text>
+      </View>
+
+      {/* Right: price + controls */}
+      <View style={styles.rowRight}>
+        <View style={styles.priceCol}>
+          <Text style={styles.rowPrice}>{formatCurrency(effectivePrice)}</Text>
+          {hasDiscount && (
+            <Text style={styles.rowOrigPrice}>{formatCurrency(item.price)}</Text>
           )}
         </View>
+
+        {qty === 0 ? (
+          <Pressable onPress={onAdd} style={styles.addBtn}>
+            <Feather name="plus" size={18} color="#fff" />
+          </Pressable>
+        ) : (
+          <View style={styles.qtyRow}>
+            <Pressable onPress={onDecrease} style={styles.qtyBtn}>
+              <Text style={styles.qtyBtnText}>−</Text>
+            </Pressable>
+            <Text style={styles.qtyNum}>{qty}</Text>
+            <Pressable onPress={onAdd} style={styles.qtyBtn}>
+              <Text style={styles.qtyBtnText}>+</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -191,15 +185,16 @@ export default function CampaignsScreen() {
                 </View>
               </View>
 
-              {/* Items */}
-              <View style={styles.itemsContainer}>
+              {/* Items list */}
+              <View style={styles.listCard}>
                 {campaign.items.map((item, idx) => (
-                  <CampaignItemCard
+                  <CampaignItemRow
                     key={item.id != null ? String(item.id) : `custom-${cIdx}-${idx}`}
                     item={item}
                     qty={getQty(item)}
                     onAdd={() => handleAdd(item)}
                     onDecrease={() => handleDecrease(item)}
+                    isLast={idx === campaign.items.length - 1}
                   />
                 ))}
               </View>
@@ -237,19 +232,14 @@ const styles = StyleSheet.create({
   emptySubText: { fontSize: 13, color: C.textMuted, fontWeight: "500", textAlign: "center", lineHeight: 20, marginTop: 4 },
   scrollContent: { paddingBottom: 32 },
   campaignSection: { paddingHorizontal: 16, paddingTop: 20 },
-  campaignSectionTop: { paddingTop: 8 },
+  campaignSectionTop: { paddingTop: 16 },
   campaignHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 14,
-    paddingBottom: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: C.tint + "25",
+    marginBottom: 12,
   },
-  campaignDot: {
-    width: 8, height: 8, borderRadius: 4, backgroundColor: C.tint,
-  },
+  campaignDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.tint },
   campaignTitle: { fontSize: 18, fontWeight: "900", color: C.text, flex: 1 },
   campaignBadge: {
     backgroundColor: C.tint + "18",
@@ -258,44 +248,59 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   campaignBadgeText: { fontSize: 11, fontWeight: "800", color: C.tint },
-  itemsContainer: { gap: 14 },
-  card: {
+
+  /* List card wrapping all rows */
+  listCard: {
     backgroundColor: C.card,
-    borderRadius: 20,
+    borderRadius: 16,
     overflow: "hidden",
     shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  cardImg: { width: "100%", height: 180 },
-  cardImgPlaceholder: { backgroundColor: C.backgroundSecondary, alignItems: "center", justifyContent: "center" },
-  cardBody: { padding: 14 },
+
+  /* Each row */
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 12,
+  },
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  rowInfo: { flex: 1, gap: 2 },
   badge: {
     alignSelf: "flex-start",
     backgroundColor: C.tint + "18",
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    marginBottom: 6,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginBottom: 2,
   },
-  badgeText: { fontSize: 11, fontWeight: "800", color: C.tint },
-  cardName: { fontSize: 16, fontWeight: "800", color: C.text, marginBottom: 2 },
-  cardCategory: { fontSize: 12, color: C.textMuted, marginBottom: 10 },
-  cardFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  cardPrice: { fontSize: 18, fontWeight: "900", color: C.tint },
-  cardOrigPrice: { fontSize: 13, color: C.textMuted, textDecorationLine: "line-through", marginTop: 1 },
+  badgeText: { fontSize: 10, fontWeight: "800", color: C.tint },
+  rowName: { fontSize: 14, fontWeight: "700", color: C.text, lineHeight: 19 },
+  rowCategory: { fontSize: 11, color: C.textMuted, fontWeight: "500" },
+
+  rowRight: { alignItems: "flex-end", gap: 6 },
+  priceCol: { alignItems: "flex-end" },
+  rowPrice: { fontSize: 15, fontWeight: "900", color: C.tint },
+  rowOrigPrice: { fontSize: 11, color: C.textMuted, textDecorationLine: "line-through" },
+
   addBtn: {
-    width: 42, height: 42, borderRadius: 14,
+    width: 36, height: 36, borderRadius: 10,
     backgroundColor: C.tint, alignItems: "center", justifyContent: "center",
   },
-  qtyRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  qtyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   qtyBtn: {
-    width: 36, height: 36, borderRadius: 10,
+    width: 30, height: 30, borderRadius: 8,
     backgroundColor: C.backgroundSecondary,
     alignItems: "center", justifyContent: "center",
   },
-  qtyBtnText: { fontSize: 20, fontWeight: "700", color: C.text, lineHeight: 24 },
-  qtyNum: { fontSize: 16, fontWeight: "800", color: C.text, minWidth: 22, textAlign: "center" },
+  qtyBtnText: { fontSize: 18, fontWeight: "700", color: C.text, lineHeight: 22 },
+  qtyNum: { fontSize: 15, fontWeight: "800", color: C.text, minWidth: 20, textAlign: "center" },
 });
