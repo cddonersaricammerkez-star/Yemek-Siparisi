@@ -85,7 +85,7 @@ export default function MenuScreen() {
   const colonAnim = useRef(new Animated.Value(1)).current;
   const [activeCampaignCount, setActiveCampaignCount] = useState(0);
   const [activeCampaignTitle, setActiveCampaignTitle] = useState<string | null>(null);
-  const scrollAnim = useRef(new Animated.Value(0)).current;
+  const marqueeX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     fetch(`${BASE_URL}/api/campaigns/active`)
@@ -145,14 +145,24 @@ export default function MenuScreen() {
   const allItems = restaurant?.menuItems ?? [];
 
   useEffect(() => {
-    scrollAnim.setValue(1);
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(scrollAnim, { toValue: 0.25, duration: 700, useNativeDriver: true }),
-        Animated.timing(scrollAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
-      ])
-    ).start();
-    return () => scrollAnim.stopAnimation();
+    const runLoop = () => {
+      marqueeX.setValue(420);
+      Animated.timing(marqueeX, {
+        toValue: -820,
+        duration: 9000,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) runLoop();
+      });
+    };
+    Animated.timing(marqueeX, {
+      toValue: -820,
+      duration: 9000,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) runLoop();
+    });
+    return () => marqueeX.stopAnimation();
   }, []);
 
   // Geri sayım timer — closedUntil varsa ona, yoksa sonraki açılış saatine
@@ -404,20 +414,13 @@ export default function MenuScreen() {
         <Feather name="chevron-right" size={16} color="#fff" />
       </Pressable>
 
-      {/* ── Campaign Banner ── always visible ── */}
-      <View style={styles.campaignBanner}>
-        <Feather name="tag" size={13} color="#fff" />
-        <View style={styles.campaignBannerTrack}>
-          <Animated.Text
-            style={[styles.campaignBannerText, { opacity: scrollAnim }]}
-          >
-            {activeCampaignCount > 1
-              ? `🔥 ${activeCampaignCount} kampanya aktif — kaçırmayın!`
-              : activeCampaignTitle
-                ? `🔥 ${activeCampaignTitle}`
-                : "🎯 Güncel kampanyalar ve fırsatlar için Kampanyalar butonuna göz atın!"}
-          </Animated.Text>
-        </View>
+      {/* ── WhatsApp Kayan Yazı Bandı ── */}
+      <View style={styles.whatsappBanner}>
+        <Animated.View style={[styles.whatsappBannerInner, { transform: [{ translateX: marqueeX }] }]}>
+          <Text style={styles.whatsappBannerText} numberOfLines={1}>
+            {"📱 WhatsApp üzerinden bize sipariş verin!          📱 WhatsApp üzerinden bize sipariş verin!"}
+          </Text>
+        </Animated.View>
       </View>
 
       {/* ── Category Tabs ── */}
@@ -614,24 +617,26 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: "#fff", fontSize: 10, fontFamily: "Inter_700Bold" },
 
-  // Campaign Banner
-  campaignBanner: {
+  // WhatsApp Marquee Banner
+  whatsappBanner: {
+    backgroundColor: "#25D366",
+    paddingVertical: 10,
+    overflow: "hidden",
+    height: 44,
+  },
+  whatsappBannerInner: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: C.tint,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 6,
-    overflow: "hidden",
+    position: "absolute",
+    top: 0,
+    bottom: 0,
   },
-  campaignBannerTrack: {
-    flex: 1,
-  },
-  campaignBannerText: {
-    fontSize: 18,
-    fontWeight: "900",
+  whatsappBannerText: {
+    fontSize: 20,
+    fontWeight: "800",
     color: "#fff",
-    letterSpacing: 0.3,
+    letterSpacing: 0.4,
+    width: 1200,
   },
 
   contactBar: {
