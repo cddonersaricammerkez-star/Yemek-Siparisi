@@ -8,7 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
-import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2 } from "lucide-react";
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,6 +21,8 @@ const menuItemSchema = z.object({
   name: z.string().min(2, "Ürün adı en az 2 karakter olmalıdır"),
   description: z.string().optional().default(""),
   price: z.coerce.number().positive("Geçerli bir fiyat girin"),
+  discountPrice: z.coerce.number().positive().optional().or(z.literal("")),
+  campaignLabel: z.string().optional().default(""),
   category: z.string().min(2, "Kategori adı gerekli"),
   available: z.boolean().default(true),
 });
@@ -106,7 +108,7 @@ export default function Menu() {
 
   const form = useForm<FormValues>({
     resolver: zodResolver(menuItemSchema),
-    defaultValues: { name: "", description: "", price: 0, category: "", available: true }
+    defaultValues: { name: "", description: "", price: 0, discountPrice: "", campaignLabel: "", category: "", available: true }
   });
 
   const closeAndReset = () => {
@@ -114,7 +116,7 @@ export default function Menu() {
     setEditingId(null);
     setCurrentImageUrl(null);
     setPreviewSrc(null);
-    form.reset({ name: "", description: "", price: 0, category: "", available: true });
+    form.reset({ name: "", description: "", price: 0, discountPrice: "", campaignLabel: "", category: "", available: true });
   };
 
   const handleEdit = (item: any) => {
@@ -125,6 +127,8 @@ export default function Menu() {
       name: item.name,
       description: item.description || "",
       price: item.price,
+      discountPrice: item.discountPrice ?? "",
+      campaignLabel: item.campaignLabel ?? "",
       category: item.category,
       available: item.available,
     });
@@ -172,11 +176,17 @@ export default function Menu() {
   };
 
   const onSubmit = (data: FormValues) => {
-    const payload = { ...data, restaurantId: 3, imageUrl: currentImageUrl ?? undefined };
+    const payload = {
+      ...data,
+      restaurantId: 3,
+      imageUrl: currentImageUrl ?? undefined,
+      discountPrice: data.discountPrice === "" || data.discountPrice == null ? null : Number(data.discountPrice),
+      campaignLabel: data.campaignLabel?.trim() || null,
+    };
     if (editingId) {
-      updateItem({ id: editingId, data: payload });
+      updateItem({ id: editingId, data: payload as any });
     } else {
-      createItem({ data: payload });
+      createItem({ data: payload as any });
     }
   };
 
@@ -313,7 +323,14 @@ export default function Menu() {
                                     </span>
                                   </td>
                                   <td className="px-4 py-2.5 text-right">
-                                    <span className="font-black text-sm text-primary tabular-nums">{formatCurrency(item.price)}</span>
+                                    {(item as any).discountPrice && (item as any).discountPrice < item.price ? (
+                                      <div className="flex flex-col items-end">
+                                        <span className="font-black text-sm text-primary tabular-nums">{formatCurrency((item as any).discountPrice)}</span>
+                                        <span className="text-xs text-muted-foreground line-through tabular-nums">{formatCurrency(item.price)}</span>
+                                      </div>
+                                    ) : (
+                                      <span className="font-black text-sm text-primary tabular-nums">{formatCurrency(item.price)}</span>
+                                    )}
                                   </td>
                                   <td className="px-4 py-2.5 text-center">
                                     <button
@@ -477,6 +494,37 @@ export default function Menu() {
                     className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm font-bold"
                   />
                   {form.formState.errors.price && <p className="text-xs text-destructive">{form.formState.errors.price.message}</p>}
+                </div>
+
+                {/* Discount Section */}
+                <div className="space-y-3 p-4 bg-orange-500/5 border border-orange-500/20 rounded-xl">
+                  <div className="flex items-center gap-2">
+                    <Percent className="w-4 h-4 text-orange-500" />
+                    <span className="text-sm font-bold text-orange-600">İndirim / Kampanya</span>
+                    <span className="text-xs text-muted-foreground">(İsteğe bağlı)</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-muted-foreground">İndirimli Fiyat (₺)</label>
+                      <input
+                        type="number" step="0.01"
+                        {...form.register("discountPrice")}
+                        placeholder="0.00"
+                        className="w-full px-3 py-2.5 bg-white border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all text-sm font-bold"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-muted-foreground">Kampanya Etiketi</label>
+                      <input
+                        {...form.register("campaignLabel")}
+                        placeholder="Örn: Özel Teklif"
+                        className="w-full px-3 py-2.5 bg-white border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all text-sm"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    İndirimli fiyat girilirse müşteri uygulamasına push bildirim gider ve ürün indirimli gösterilir.
+                  </p>
                 </div>
 
                 <div className="space-y-1.5">

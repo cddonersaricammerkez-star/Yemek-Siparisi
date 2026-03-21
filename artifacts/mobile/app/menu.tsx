@@ -80,10 +80,13 @@ export default function MenuScreen() {
   };
 
   const handleAdd = (item: MenuItem) => {
+    const effectivePrice = (item as any).discountPrice != null && (item as any).discountPrice < item.price
+      ? (item as any).discountPrice
+      : item.price;
     addItem(CD_DONER_ID, "ÇD Döner", {
       menuItemId: item.id,
       name: item.name,
-      price: item.price,
+      price: effectivePrice,
     });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
@@ -190,12 +193,24 @@ export default function MenuScreen() {
           }
           const mi = row.item;
           const qty = getQty(mi.id);
+          const hasDiscount = mi.discountPrice != null && mi.discountPrice < mi.price;
+          const displayPrice = hasDiscount ? mi.discountPrice! : mi.price;
           return (
             <View style={styles.menuCard}>
               <View style={styles.menuInfo}>
+                {mi.campaignLabel ? (
+                  <View style={styles.campaignBadge}>
+                    <Text style={styles.campaignBadgeText}>{mi.campaignLabel}</Text>
+                  </View>
+                ) : null}
                 <Text style={styles.menuName}>{mi.name}</Text>
                 <Text style={styles.menuDesc} numberOfLines={2}>{mi.description}</Text>
-                <Text style={styles.menuPrice}>{mi.price.toFixed(2)}₺</Text>
+                <View style={styles.priceRow}>
+                  <Text style={styles.menuPrice}>{displayPrice.toFixed(2)}₺</Text>
+                  {hasDiscount && (
+                    <Text style={styles.originalPrice}>{mi.price.toFixed(2)}₺</Text>
+                  )}
+                </View>
               </View>
               <View style={styles.menuActions}>
                 {qty > 0 ? (
@@ -387,9 +402,30 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   menuInfo: { flex: 1, marginRight: 12 },
+  campaignBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: "#FF5722",
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    marginBottom: 4,
+  },
+  campaignBadgeText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: "#fff",
+    letterSpacing: 0.3,
+  },
   menuName: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text, marginBottom: 3 },
   menuDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginBottom: 6 },
+  priceRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   menuPrice: { fontSize: 15, fontFamily: "Inter_700Bold", color: C.tint },
+  originalPrice: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    textDecorationLine: "line-through",
+  },
   menuActions: { alignItems: "center" },
   addBtn: {
     width: 36,

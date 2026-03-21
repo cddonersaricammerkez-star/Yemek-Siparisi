@@ -20,6 +20,8 @@ export const menuItemsTable = pgTable("menu_items", {
   name: text("name").notNull(),
   description: text("description").notNull(),
   price: real("price").notNull(),
+  discountPrice: real("discount_price"),
+  campaignLabel: text("campaign_label"),
   imageUrl: text("image_url"),
   category: text("category").notNull(),
   available: boolean("available").notNull().default(true),
@@ -48,6 +50,12 @@ export const ordersTable = pgTable("orders", {
   totalPrice: real("total_price").notNull(),
   status: text("status").notNull().default("pending"),
   rejectionReason: text("rejection_reason"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const pushTokensTable = pgTable("push_tokens", {
+  id: serial("id").primaryKey(),
+  token: text("token").notNull().unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
