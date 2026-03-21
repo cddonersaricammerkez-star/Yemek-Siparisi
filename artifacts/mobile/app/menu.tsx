@@ -7,6 +7,7 @@ import {
   Animated,
   FlatList,
   Image,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -25,6 +26,16 @@ const C = Colors.light;
 const CD_DONER_ID = 3;
 const CD_DONER_LOGO = require("@/assets/images/cd-doner-logo.jpeg");
 const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
+
+const SOCIAL_PLATFORMS: Record<string, { name: string; icon: string; color: string }> = {
+  instagram: { name: "Instagram", icon: "instagram", color: "#E1306C" },
+  tiktok: { name: "TikTok", icon: "video", color: "#000000" },
+  twitter: { name: "Twitter", icon: "twitter", color: "#1DA1F2" },
+  facebook: { name: "Facebook", icon: "facebook", color: "#1877F2" },
+  youtube: { name: "YouTube", icon: "youtube", color: "#FF0000" },
+  whatsapp: { name: "WhatsApp", icon: "message-circle", color: "#25D366" },
+  website: { name: "Web Sitesi", icon: "globe", color: "#6366F1" },
+};
 
 type FlatRow =
   | { type: "header"; title: string }
@@ -65,6 +76,7 @@ export default function MenuScreen() {
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
   const [todayHours, setTodayHours] = useState<{ openTime: string; closeTime: string; isOpen: boolean } | null>(null);
   const [activeCampaign, setActiveCampaign] = useState<{ title: string } | null>(null);
+  const [socialLinks, setSocialLinks] = useState<{ id: number; platform: string; url: string; label: string | null }[]>([]);
   const scrollAnim = useRef(new Animated.Value(0)).current;
   const bannerWidth = useRef(0);
 
@@ -87,6 +99,13 @@ export default function MenuScreen() {
         const ourDay = (jsDay + 6) % 7;   // 0=Pazartesi,...,6=Pazar
         const today = rows.find(r => r.dayOfWeek === ourDay);
         if (today) setTodayHours({ openTime: today.openTime, closeTime: today.closeTime, isOpen: today.isOpen });
+      })
+      .catch(() => {});
+
+    fetch(`${BASE_URL}/api/social-links`)
+      .then(r => r.json())
+      .then((data: { id: number; platform: string; url: string; label: string | null; isActive: boolean }[]) => {
+        setSocialLinks(data.filter(l => l.isActive));
       })
       .catch(() => {});
   }, []);
@@ -230,6 +249,32 @@ export default function MenuScreen() {
           </Pressable>
         </View>
       </View>
+
+      {/* ── Social Media Bar ── */}
+      {socialLinks.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.socialBar}
+          contentContainerStyle={styles.socialBarContent}
+        >
+          {socialLinks.map(link => {
+            const cfg = SOCIAL_PLATFORMS[link.platform] ?? SOCIAL_PLATFORMS.website;
+            return (
+              <Pressable
+                key={link.id}
+                onPress={() => Linking.openURL(link.url).catch(() => {})}
+                style={[styles.socialBtn, { backgroundColor: cfg.color + "18" }]}
+              >
+                <Feather name={cfg.icon as any} size={15} color={cfg.color} />
+                <Text style={[styles.socialLabel, { color: cfg.color }]}>
+                  {link.label || cfg.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
 
       {/* ── Campaign Banner ── always visible ── */}
       <Pressable
@@ -444,6 +489,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: { color: "#fff", fontSize: 10, fontFamily: "Inter_700Bold" },
+
+  // Social Media Bar
+  socialBar: {
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  socialBarContent: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  socialBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  socialLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
 
   // Campaign Banner
   campaignBanner: {

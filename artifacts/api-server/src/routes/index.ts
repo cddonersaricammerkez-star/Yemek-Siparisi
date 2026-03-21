@@ -9,6 +9,7 @@ import storageRouter from "./storage";
 import workingHoursRouter from "./working-hours";
 import restaurantStatusRouter from "./restaurant-status";
 import campaignsRouter from "./campaigns";
+import socialLinksRouter from "./social-links";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(storageRouter);
 router.use(workingHoursRouter);
 router.use(restaurantStatusRouter);
 router.use(campaignsRouter);
+router.use(socialLinksRouter);
 
 export default router;

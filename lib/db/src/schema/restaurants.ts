@@ -76,6 +76,16 @@ export const workingHoursTable = pgTable("working_hours", {
   closeTime: text("close_time").notNull().default("22:00"),
 });
 
+export const socialLinksTable = pgTable("social_links", {
+  id: serial("id").primaryKey(),
+  platform: text("platform").notNull(), // instagram | tiktok | twitter | facebook | youtube | whatsapp
+  url: text("url").notNull(),
+  label: text("label"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const adminUsersTable = pgTable("admin_users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
