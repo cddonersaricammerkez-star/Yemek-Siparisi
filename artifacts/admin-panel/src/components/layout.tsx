@@ -1,9 +1,13 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, ShoppingBag, PieChart, MenuSquare, Store, BellRing, Bike, Users, LogOut, BarChart2 } from "lucide-react";
+import {
+  LayoutDashboard, ShoppingBag, PieChart, MenuSquare, Store,
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { useOrderNotification } from "@/hooks/use-order-notification";
 import { useState } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { AdminUser } from "@/App";
 
 const NAV_ITEMS = [
@@ -16,10 +20,65 @@ const NAV_ITEMS = [
   { href: "/admin-users", label: "Kullanıcılar", icon: Users },
 ];
 
+function NavList({
+  location,
+  pendingCount,
+  onNavigate,
+}: {
+  location: string;
+  pendingCount: number;
+  onNavigate?: () => void;
+}) {
+  return (
+    <nav className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto">
+      {NAV_ITEMS.map((item) => {
+        const isActive = location === item.href;
+        const isPending = item.href === "/orders" && pendingCount > 0;
+        return (
+          <Link key={item.href} href={item.href} onClick={onNavigate}>
+            <div className="relative group cursor-pointer">
+              {isActive && (
+                <motion.div
+                  layoutId="sidebar-active"
+                  className="absolute inset-0 bg-sidebar-accent rounded-xl"
+                  initial={false}
+                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                />
+              )}
+              <div
+                className={`relative px-4 py-3.5 flex items-center gap-3 rounded-xl transition-colors z-10 ${
+                  isActive
+                    ? "text-sidebar-accent-foreground font-semibold"
+                    : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                }`}
+              >
+                <item.icon className={`w-5 h-5 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
+                <span className="flex-1 text-sm">{item.label}</span>
+                {isPending && (
+                  <motion.span
+                    key={pendingCount}
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-[10px] text-white font-bold shadow"
+                  >
+                    {pendingCount}
+                  </motion.span>
+                )}
+              </div>
+            </div>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function Layout({ children, user, onLogout }: { children: React.ReactNode; user: AdminUser; onLogout: () => void }) {
   const [location] = useLocation();
   const [bellFlash, setBellFlash] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isMobile = useIsMobile();
 
   const { data: orders = [] } = useListAdminOrders({
     query: { refetchInterval: 15000 },
@@ -31,14 +90,14 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   });
 
   const pendingCount = orders.filter((o) => o.status === "pending").length;
-  const currentNavLabel = NAV_ITEMS.find(i => i.href === location)?.label || "ÇD Döner";
+  const currentNavLabel = NAV_ITEMS.find((i) => i.href === location)?.label || "ÇD Döner";
   const initials = user.username.slice(0, 2).toUpperCase();
 
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row w-full overflow-hidden selection:bg-primary/20">
-      {/* Sidebar */}
-      <aside className="w-full md:w-72 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex flex-col z-20 shadow-xl md:shadow-none relative">
-        <div className="p-6 md:p-8 flex items-center gap-3 border-b border-sidebar-border/50">
+      {/* ─── DESKTOP SIDEBAR ─── */}
+      <aside className="hidden md:flex w-72 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex-col z-20 shadow-xl">
+        <div className="p-8 flex items-center gap-3 border-b border-sidebar-border/50">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-orange-400 flex items-center justify-center shadow-lg shadow-primary/30">
             <Store className="w-6 h-6 text-white" />
           </div>
@@ -48,44 +107,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           </div>
         </div>
 
-        <nav className="flex-1 px-4 py-6 flex flex-col gap-2 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const isActive = location === item.href;
-            const isPending = item.href === "/orders" && pendingCount > 0;
-            return (
-              <Link key={item.href} href={item.href}>
-                <div className="relative group cursor-pointer">
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebar-active"
-                      className="absolute inset-0 bg-sidebar-accent rounded-xl"
-                      initial={false}
-                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    />
-                  )}
-                  <div className={`relative px-4 py-3.5 flex items-center gap-3 rounded-xl transition-colors z-10 ${
-                    isActive ? "text-sidebar-accent-foreground font-semibold" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
-                  }`}>
-                    <item.icon className={`w-5 h-5 ${isActive ? "text-primary" : ""}`} />
-                    <span className="flex-1">{item.label}</span>
-                    {isPending && (
-                      <AnimatePresence>
-                        <motion.span
-                          key={pendingCount}
-                          initial={{ scale: 0.5, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-[10px] text-white font-bold shadow"
-                        >
-                          {pendingCount}
-                        </motion.span>
-                      </AnimatePresence>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </nav>
+        <NavList location={location} pendingCount={pendingCount} />
 
         <div className="p-4 mt-auto border-t border-sidebar-border/50">
           <button
@@ -98,12 +120,85 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* ─── MOBILE DRAWER OVERLAY ─── */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <>
+            <motion.div
+              key="overlay"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.aside
+              key="drawer"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className="fixed inset-y-0 left-0 z-50 w-72 bg-sidebar border-r border-sidebar-border flex flex-col shadow-2xl md:hidden"
+            >
+              <div className="p-6 flex items-center justify-between border-b border-sidebar-border/50">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-orange-400 flex items-center justify-center shadow-lg shadow-primary/30">
+                    <Store className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h1 className="text-lg font-bold text-sidebar-foreground leading-none">ÇD Döner</h1>
+                    <p className="text-xs text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-sidebar-accent/50 transition-colors"
+                >
+                  <X className="w-5 h-5 text-sidebar-foreground/60" />
+                </button>
+              </div>
+
+              <NavList
+                location={location}
+                pendingCount={pendingCount}
+                onNavigate={() => setMobileMenuOpen(false)}
+              />
+
+              <div className="p-4 border-t border-sidebar-border/50">
+                <div className="px-4 py-3 mb-2 bg-sidebar-accent/40 rounded-xl">
+                  <p className="text-xs text-sidebar-foreground/60">Giriş yapıldı</p>
+                  <p className="font-bold text-sm text-sidebar-foreground">{user.username}</p>
+                </div>
+                <button
+                  onClick={() => { setMobileMenuOpen(false); onLogout(); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-destructive hover:bg-destructive/10 transition-colors text-sm font-semibold"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Çıkış Yap
+                </button>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* ─── MAIN CONTENT ─── */}
       <main className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden bg-background">
         {/* Topbar */}
-        <header className="h-16 md:h-20 border-b border-border/50 bg-background/80 backdrop-blur-xl flex flex-shrink-0 items-center justify-between px-6 lg:px-10 z-10 sticky top-0">
-          <h2 className="text-lg md:text-xl font-bold text-foreground">{currentNavLabel}</h2>
-          <div className="flex items-center gap-4">
+        <header className="h-14 md:h-20 border-b border-border/50 bg-background/90 backdrop-blur-xl flex flex-shrink-0 items-center justify-between px-4 md:px-10 z-10 sticky top-0 gap-3">
+          {/* Mobile: Hamburger + Page Title */}
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              className="md:hidden w-9 h-9 rounded-xl flex items-center justify-center hover:bg-secondary transition-colors flex-shrink-0"
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <Menu className="w-5 h-5 text-foreground" />
+            </button>
+            <h2 className="text-base md:text-xl font-bold text-foreground truncate">{currentNavLabel}</h2>
+          </div>
+
+          <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
             {/* Bell */}
             <motion.button
               animate={bellFlash ? { rotate: [0, -15, 15, -10, 10, 0] } : {}}
@@ -128,7 +223,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             {/* User avatar + dropdown */}
             <div className="relative">
               <button
-                onClick={() => setShowUserMenu(p => !p)}
+                onClick={() => setShowUserMenu((p) => !p)}
                 className="w-9 h-9 rounded-full bg-primary/10 border-2 border-primary/30 flex items-center justify-center font-bold text-sm text-primary hover:bg-primary/20 transition-colors"
               >
                 {initials}
@@ -169,13 +264,13 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: -60, opacity: 0 }}
               transition={{ type: "spring", stiffness: 300, damping: 25 }}
-              className="flex-shrink-0 bg-primary text-white px-6 lg:px-10 py-3 flex items-center gap-3 shadow-lg shadow-primary/20"
+              className="flex-shrink-0 bg-primary text-white px-4 md:px-10 py-3 flex items-center gap-3 shadow-lg shadow-primary/20"
             >
               <motion.div animate={{ rotate: [0, -15, 15, -10, 10, 0] }} transition={{ duration: 0.5, repeat: 2 }}>
                 <BellRing className="w-5 h-5" />
               </motion.div>
-              <span className="font-semibold text-sm">Yeni sipariş geldi! Siparişler sayfasını kontrol edin.</span>
-              <Link href="/orders" className="ml-auto text-white/80 hover:text-white text-xs font-bold underline underline-offset-2">
+              <span className="font-semibold text-sm flex-1">Yeni sipariş geldi!</span>
+              <Link href="/orders" className="text-white/80 hover:text-white text-xs font-bold underline underline-offset-2">
                 Görüntüle →
               </Link>
             </motion.div>
@@ -184,7 +279,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-auto">
-          <div className="p-6 lg:p-10 max-w-7xl mx-auto">
+          <div className="p-4 md:p-10 max-w-7xl mx-auto">
             {children}
           </div>
         </div>
