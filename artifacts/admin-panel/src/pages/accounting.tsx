@@ -6,8 +6,9 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from "recharts";
-import { subDays, format, isToday, isThisWeek, isThisMonth, parseISO } from "date-fns";
+import { subDays, format, isToday, isThisWeek, isThisMonth } from "date-fns";
 import { tr } from "date-fns/locale";
+import { ShoppingBag } from "lucide-react";
 
 type Period = "today" | "week" | "month" | "all";
 
@@ -47,6 +48,29 @@ export default function Accounting() {
       { name: "Nakit", value: cash, color: "#10b981" },
       { name: "Kredi Kartı", value: card, color: "#3b82f6" }
     ];
+  }, [filteredOrders]);
+
+  const productSales = useMemo(() => {
+    const map = new Map<string, { name: string; unitPrice: number; quantity: number; total: number }>();
+    filteredOrders.forEach(order => {
+      const items = (order.items ?? []) as Array<{ name: string; price: number; quantity: number }>;
+      items.forEach(item => {
+        const key = item.name;
+        const existing = map.get(key);
+        if (existing) {
+          existing.quantity += item.quantity;
+          existing.total += item.price * item.quantity;
+        } else {
+          map.set(key, {
+            name: item.name,
+            unitPrice: item.price,
+            quantity: item.quantity,
+            total: item.price * item.quantity,
+          });
+        }
+      });
+    });
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
   }, [filteredOrders]);
 
   const chartData = useMemo(() => {
@@ -186,6 +210,80 @@ export default function Accounting() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Product Sales Breakdown */}
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h3 className="text-lg font-bold text-foreground">Ürün Satış Dökümü</h3>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {period === "today" ? "Bugün" : period === "week" ? "Bu hafta" : period === "month" ? "Bu ay" : "Tüm zamanlar"} satılan ürünler
+            </p>
+          </div>
+          <div className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-1.5 rounded-full">
+            <ShoppingBag className="w-4 h-4" />
+            <span className="text-sm font-bold">{productSales.reduce((a, p) => a + p.quantity, 0)} adet</span>
+          </div>
+        </div>
+
+        {productSales.length === 0 ? (
+          <div className="py-12 text-center text-muted-foreground">
+            <ShoppingBag className="w-10 h-10 mx-auto mb-3 opacity-30" />
+            <p className="font-medium">Bu dönemde satış verisi bulunamadı.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border/60">
+                  <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 pr-4">Ürün Adı</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-4">Birim Fiyat</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 px-4">Adet</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide pb-3 pl-4">Toplam</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {productSales.map((product, idx) => (
+                  <tr key={product.name} className="group hover:bg-secondary/30 transition-colors">
+                    <td className="py-3.5 pr-4">
+                      <div className="flex items-center gap-3">
+                        <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center flex-shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="font-semibold text-foreground text-sm">{product.name}</span>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 text-right text-sm text-muted-foreground whitespace-nowrap">
+                      {formatCurrency(product.unitPrice)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <span className="inline-flex items-center justify-center min-w-[36px] h-7 px-2 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-sm font-bold">
+                        {product.quantity}
+                      </span>
+                    </td>
+                    <td className="py-3.5 pl-4 text-right font-bold text-foreground text-sm whitespace-nowrap">
+                      {formatCurrency(product.total)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-border">
+                  <td className="pt-4 font-bold text-foreground text-sm" colSpan={2}>Genel Toplam</td>
+                  <td className="pt-4 text-right">
+                    <span className="inline-flex items-center justify-center min-w-[36px] h-7 px-2 rounded-full bg-primary/10 text-primary text-sm font-bold">
+                      {productSales.reduce((a, p) => a + p.quantity, 0)}
+                    </span>
+                  </td>
+                  <td className="pt-4 text-right font-bold text-primary text-base whitespace-nowrap">
+                    {formatCurrency(productSales.reduce((a, p) => a + p.total, 0))}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
