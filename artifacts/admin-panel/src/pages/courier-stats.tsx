@@ -83,6 +83,18 @@ export default function CourierStats() {
     (s, c) => s + c.periodOrders.reduce((r, o) => r + Number(o.totalPrice), 0),
     0
   );
+  const totalCashInPeriod = couriersData.reduce(
+    (s, c) => s + c.periodOrders
+      .filter(o => o.paymentMethod === "cash")
+      .reduce((r, o) => r + Number(o.totalPrice), 0),
+    0
+  );
+  const totalCardInPeriod = couriersData.reduce(
+    (s, c) => s + c.periodOrders
+      .filter(o => o.paymentMethod === "card")
+      .reduce((r, o) => r + Number(o.totalPrice), 0),
+    0
+  );
 
   const toggle = (id: number) =>
     setExpandedCourier((prev) => (prev === id ? null : id));
@@ -115,7 +127,7 @@ export default function CourierStats() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
             <Package className="w-5 h-5 text-primary" />
@@ -132,6 +144,24 @@ export default function CourierStats() {
           <div>
             <p className="text-xs text-muted-foreground font-medium">Toplam Ciro</p>
             <p className="text-xl font-bold text-foreground">{formatCurrency(totalRevenueInPeriod)}</p>
+          </div>
+        </div>
+        <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
+            <Banknote className="w-5 h-5 text-emerald-600" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-medium">Nakit Toplam</p>
+            <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(totalCashInPeriod)}</p>
+          </div>
+        </div>
+        <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
+            <CreditCard className="w-5 h-5 text-blue-600" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-medium">Kart Toplam</p>
+            <p className="text-xl font-bold text-blue-700 dark:text-blue-400">{formatCurrency(totalCardInPeriod)}</p>
           </div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3 col-span-2 sm:col-span-1">
@@ -171,6 +201,14 @@ export default function CourierStats() {
             const periodTotal = courier.periodOrders.reduce(
               (s, o) => s + Number(o.totalPrice), 0
             );
+            const cashTotal = courier.periodOrders
+              .filter(o => o.paymentMethod === "cash")
+              .reduce((s, o) => s + Number(o.totalPrice), 0);
+            const cardTotal = courier.periodOrders
+              .filter(o => o.paymentMethod === "card")
+              .reduce((s, o) => s + Number(o.totalPrice), 0);
+            const cashCount = courier.periodOrders.filter(o => o.paymentMethod === "cash").length;
+            const cardCount = courier.periodOrders.filter(o => o.paymentMethod === "card").length;
             const initials = (courier.firstName[0] ?? "") + (courier.lastName[0] ?? "");
 
             return (
@@ -199,19 +237,48 @@ export default function CourierStats() {
                     </p>
                   </div>
 
-                  {/* Period badges */}
-                  <div className="hidden sm:flex items-center gap-2 shrink-0">
-                    <StatBadge label="Bugün" value={courier.todayCount} color="orange" />
-                    <StatBadge label="Hafta" value={courier.weekCount} color="blue" />
-                    <StatBadge label="Ay" value={courier.monthCount} color="purple" />
-                    <StatBadge label="Yıl" value={courier.yearCount} color="gray" />
+                  {/* Cash + Card totals — desktop */}
+                  <div className="hidden sm:flex items-center gap-3 shrink-0">
+                    {/* Cash */}
+                    <div className="flex flex-col items-end gap-0.5">
+                      <div className="flex items-center gap-1">
+                        <Banknote className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Nakit</span>
+                      </div>
+                      <span className="font-bold text-sm text-foreground">{formatCurrency(cashTotal)}</span>
+                      <span className="text-[10px] text-muted-foreground">{cashCount} sipariş</span>
+                    </div>
+                    <div className="w-px h-10 bg-border" />
+                    {/* Card */}
+                    <div className="flex flex-col items-end gap-0.5">
+                      <div className="flex items-center gap-1">
+                        <CreditCard className="w-3.5 h-3.5 text-blue-600" />
+                        <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">Kart</span>
+                      </div>
+                      <span className="font-bold text-sm text-foreground">{formatCurrency(cardTotal)}</span>
+                      <span className="text-[10px] text-muted-foreground">{cardCount} sipariş</span>
+                    </div>
+                    <div className="w-px h-10 bg-border" />
+                    {/* Period badges */}
+                    <div className="flex items-center gap-2">
+                      <StatBadge label="Bugün" value={courier.todayCount} color="orange" />
+                      <StatBadge label="Hafta" value={courier.weekCount} color="blue" />
+                      <StatBadge label="Ay" value={courier.monthCount} color="purple" />
+                      <StatBadge label="Yıl" value={courier.yearCount} color="gray" />
+                    </div>
                   </div>
 
-                  {/* Mobile: show period count + chevron */}
+                  {/* Mobile: cash + card inline */}
                   <div className="flex sm:hidden items-center gap-3 shrink-0">
                     <div className="text-right">
-                      <p className="font-bold text-foreground">{courier.periodOrders.length}</p>
-                      <p className="text-xs text-muted-foreground">{PERIOD_LABELS[period]}</p>
+                      <div className="flex items-center gap-1 justify-end">
+                        <Banknote className="w-3 h-3 text-emerald-600" />
+                        <span className="text-xs font-bold text-emerald-700">{formatCurrency(cashTotal)}</span>
+                      </div>
+                      <div className="flex items-center gap-1 justify-end mt-0.5">
+                        <CreditCard className="w-3 h-3 text-blue-600" />
+                        <span className="text-xs font-bold text-blue-700">{formatCurrency(cardTotal)}</span>
+                      </div>
                     </div>
                     {isExpanded
                       ? <ChevronUp className="w-5 h-5 text-muted-foreground" />
@@ -271,12 +338,12 @@ export default function CourierStats() {
                                 {/* Ödeme */}
                                 <div className="flex items-center gap-1.5">
                                   {order.paymentMethod === "cash"
-                                    ? <Banknote className="w-3.5 h-3.5 text-green-600" />
+                                    ? <Banknote className="w-3.5 h-3.5 text-emerald-600" />
                                     : <CreditCard className="w-3.5 h-3.5 text-blue-600" />
                                   }
                                   <span className={`text-xs font-medium ${
                                     order.paymentMethod === "cash"
-                                      ? "text-green-700 dark:text-green-400"
+                                      ? "text-emerald-700 dark:text-emerald-400"
                                       : "text-blue-700 dark:text-blue-400"
                                   }`}>
                                     {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
@@ -291,14 +358,31 @@ export default function CourierStats() {
                             ))}
                         </div>
 
-                        {/* Subtotal */}
-                        <div className="px-6 py-3.5 flex items-center justify-between bg-primary/5 border-t-2 border-primary/20">
-                          <span className="text-sm font-semibold text-foreground">
-                            {PERIOD_LABELS[period]} Toplamı ({courier.periodOrders.length} sipariş)
-                          </span>
-                          <span className="text-lg font-bold text-primary">
-                            {formatCurrency(periodTotal)}
-                          </span>
+                        {/* Subtotal — nakit / kart / toplam ayrı ayrı */}
+                        <div className="border-t-2 border-primary/20 bg-primary/5">
+                          <div className="px-6 py-3 grid grid-cols-3 gap-4 text-sm">
+                            <div className="flex flex-col gap-0.5">
+                              <div className="flex items-center gap-1.5 text-emerald-600">
+                                <Banknote className="w-4 h-4" />
+                                <span className="font-semibold text-xs uppercase tracking-wide">Nakit</span>
+                              </div>
+                              <span className="font-bold text-base text-foreground">{formatCurrency(cashTotal)}</span>
+                              <span className="text-xs text-muted-foreground">{cashCount} sipariş</span>
+                            </div>
+                            <div className="flex flex-col gap-0.5">
+                              <div className="flex items-center gap-1.5 text-blue-600">
+                                <CreditCard className="w-4 h-4" />
+                                <span className="font-semibold text-xs uppercase tracking-wide">Kart</span>
+                              </div>
+                              <span className="font-bold text-base text-foreground">{formatCurrency(cardTotal)}</span>
+                              <span className="text-xs text-muted-foreground">{cardCount} sipariş</span>
+                            </div>
+                            <div className="flex flex-col gap-0.5 items-end">
+                              <span className="font-semibold text-xs uppercase tracking-wide text-muted-foreground">{PERIOD_LABELS[period]} Toplamı</span>
+                              <span className="font-bold text-lg text-primary">{formatCurrency(periodTotal)}</span>
+                              <span className="text-xs text-muted-foreground">{courier.periodOrders.length} sipariş</span>
+                            </div>
+                          </div>
                         </div>
                       </>
                     )}
