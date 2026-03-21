@@ -120,13 +120,10 @@ export default function Orders() {
   };
 
   useEffect(() => {
-    if (!isToday) return;
-    const twoMinutesAgo = Date.now() - 2 * 60 * 1000;
     for (const order of orders) {
       if (
-        order.courierRejectedAt &&
-        !seenRejectedIds.current.has(order.id) &&
-        new Date(order.courierRejectedAt).getTime() > twoMinutesAgo
+        order.pendingCourierRejection &&
+        !seenRejectedIds.current.has(order.id)
       ) {
         seenRejectedIds.current.add(order.id);
         playAlertSound();
@@ -138,7 +135,34 @@ export default function Orders() {
         break;
       }
     }
-  }, [orders, isToday]);
+    // Onaylanmış/reddedilmiş (artık pending olmayan) siparişleri seenRejectedIds'den temizle
+    const pendingIds = new Set(orders.filter((o: any) => o.pendingCourierRejection).map((o: any) => o.id));
+    seenRejectedIds.current.forEach(id => {
+      if (!pendingIds.has(id)) seenRejectedIds.current.delete(id);
+    });
+  }, [orders]);
+
+  const approveCourierRejection = async (orderId: number) => {
+    try {
+      await fetch(`/api/orders/${orderId}/approve-courier-rejection`, { method: "PATCH" });
+      setCourierRejectAlert(null);
+      refetch();
+      toast({ title: "Red onaylandı", description: "Sipariş iptal edildi." });
+    } catch {
+      toast({ title: "Hata", variant: "destructive" });
+    }
+  };
+
+  const denyCourierRejection = async (orderId: number) => {
+    try {
+      await fetch(`/api/orders/${orderId}/deny-courier-rejection`, { method: "PATCH" });
+      setCourierRejectAlert(null);
+      refetch();
+      toast({ title: "Red reddedildi", description: "Sipariş kuryede kalmaya devam ediyor." });
+    } catch {
+      toast({ title: "Hata", variant: "destructive" });
+    }
+  };
 
   const loadHistory = () => {
     setHistoryLoading(true);
@@ -514,6 +538,11 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       </td>
                       <td className="px-3 py-3.5 align-middle w-36">
                         <StatusBadge status={order.status} />
+                        {(order as any).pendingCourierRejection && (
+                          <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 animate-pulse">
+                            ⚠ Red Bekl.
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-3.5 align-middle w-28 text-right">
                         <span className="font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
@@ -734,6 +763,35 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Bike className="w-3.5 h-3.5" />
                       <span>Kurye: <span className="font-semibold text-foreground">{(order as any).courierFirstName} {(order as any).courierLastName}</span></span>
+                    </div>
+                  )}
+
+                  {/* Pending Courier Rejection Notice */}
+                  {(order as any).pendingCourierRejection && (
+                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 animate-pulse" />
+                        <p className="text-sm font-bold text-amber-700 dark:text-amber-400">Kurye Red Talebinde Bulundu</p>
+                      </div>
+                      {(order as any).courierRejectionReason && (
+                        <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 rounded-lg px-3 py-2">
+                          Neden: {(order as any).courierRejectionReason}
+                        </p>
+                      )}
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => denyCourierRejection(order.id)}
+                          className="flex-1 py-2 text-xs font-semibold rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors"
+                        >
+                          Kuryede Kalsın
+                        </button>
+                        <button
+                          onClick={() => approveCourierRejection(order.id)}
+                          className="flex-1 py-2 text-xs font-bold rounded-lg bg-destructive text-white hover:bg-red-600 transition-colors"
+                        >
+                          Siparişi İptal Et
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -962,7 +1020,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     <AlertTriangle className="w-6 h-6 text-amber-600" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-foreground text-lg">Kurye Reddetti!</h3>
+                    <h3 className="font-bold text-foreground text-lg">Kurye Red Talep Etti</h3>
                     <p className="text-sm text-muted-foreground">
                       #{courierRejectAlert.orderNum} numaralı sipariş
                     </p>
@@ -979,26 +1037,22 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 )}
 
                 <p className="text-sm text-muted-foreground mb-5">
-                  Başka bir kuryeye atamak ister misiniz?
+                  Kurye bu siparişi reddetmek istiyor. Reddi onaylarsanız sipariş <strong>iptal edilir</strong>. Reddederseniz sipariş kuryede kalmaya devam eder.
                 </p>
 
                 <div className="flex gap-3">
                   <button
-                    onClick={() => setCourierRejectAlert(null)}
+                    onClick={() => denyCourierRejection(courierRejectAlert.orderId)}
                     className="flex-1 py-3 font-semibold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
                   >
-                    Hayır, Sonra
+                    Kuryede Kalsın
                   </button>
                   <button
-                    onClick={() => {
-                      const order = orders.find(o => o.id === courierRejectAlert.orderId);
-                      if (order) setSelectedOrder(order);
-                      setCourierRejectAlert(null);
-                    }}
-                    className="flex-1 py-3 font-bold rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
+                    onClick={() => approveCourierRejection(courierRejectAlert.orderId)}
+                    className="flex-1 py-3 font-bold rounded-xl bg-destructive text-white hover:bg-red-600 transition-colors flex items-center justify-center gap-2"
                   >
-                    <Bike className="w-4 h-4" />
-                    Evet, Ata
+                    <XCircle className="w-4 h-4" />
+                    Siparişi İptal Et
                   </button>
                 </div>
               </div>

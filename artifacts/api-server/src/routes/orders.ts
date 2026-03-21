@@ -36,6 +36,10 @@ const orderWithItemsSelect = {
   totalPrice: ordersTable.totalPrice,
   status: ordersTable.status,
   rejectionReason: ordersTable.rejectionReason,
+  adminUpdated: ordersTable.adminUpdated,
+  courierRejectionReason: ordersTable.courierRejectionReason,
+  courierRejectedAt: ordersTable.courierRejectedAt,
+  pendingCourierRejection: ordersTable.pendingCourierRejection,
   createdAt: ordersTable.createdAt,
 };
 
@@ -285,13 +289,62 @@ router.patch("/orders/:id/courier-reject", async (req, res) => {
       res.status(403).json({ error: "Bu siparişe erişim yetkiniz yok" });
       return;
     }
+    // Kurye ID'sini kaldırmıyoruz — sadece onay bekliyor olarak işaretliyoruz
     const [order] = await db
       .update(ordersTable)
       .set({
-        courierId: null,
-        status: "preparing",
         courierRejectionReason: parsed.data.courierRejectionReason ?? null,
         courierRejectedAt: new Date(),
+        pendingCourierRejection: true,
+      })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Admin kurye red isteğini onaylar → sipariş iptal edilir
+router.patch("/orders/:id/approve-courier-rejection", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({
+        status: "rejected",
+        courierId: null,
+        pendingCourierRejection: false,
+        rejectionReason: current.courierRejectionReason ?? "Kurye talebi",
+      })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Admin kurye red isteğini reddeder → sipariş kuryede kalmaya devam eder
+router.patch("/orders/:id/deny-courier-rejection", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({
+        pendingCourierRejection: false,
+        courierRejectionReason: null,
+        courierRejectedAt: null,
       })
       .where(eq(ordersTable.id, id))
       .returning();

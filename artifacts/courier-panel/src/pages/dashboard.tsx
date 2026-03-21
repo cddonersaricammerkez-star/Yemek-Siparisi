@@ -37,6 +37,7 @@ type Order = {
   note: string | null;
   paymentMethod: string;
   createdAt: string;
+  pendingCourierRejection: boolean;
 };
 
 type Props = { courier: CourierUser; onLogout: () => void };
@@ -291,9 +292,9 @@ export default function Dashboard({ courier, onLogout }: Props) {
                   formatCurrency={formatCurrency}
                   statusLabel={STATUS_LABELS}
                   statusColor={STATUS_COLORS}
-                  showReject={order.status === "on-the-way"}
-                  showDeliver={order.status === "on-the-way"}
-                  showDepart={order.status === "preparing"}
+                  showReject={order.status === "on-the-way" && !order.pendingCourierRejection}
+                  showDeliver={order.status === "on-the-way" && !order.pendingCourierRejection}
+                  showDepart={order.status === "preparing" && !order.pendingCourierRejection}
                   departing={departingId === order.id}
                 />
               ))}
@@ -452,11 +453,16 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverReques
           <div className="flex items-center gap-3">
             {expanded ? <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-bold text-sm text-foreground">#{order.id}</span>
                 <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${statusColor[order.status]}`}>
                   {statusLabel[order.status]}
                 </span>
+                {order.pendingCourierRejection && (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 animate-pulse">
+                    ⏳ Red Beklemede
+                  </span>
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1 max-w-[200px]">
                 {order.deliveryAddress}
