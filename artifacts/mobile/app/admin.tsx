@@ -28,6 +28,7 @@ type OrderItem = {
 type AdminOrder = {
   id: number;
   phoneNumber: string;
+  deliveryAddress: string;
   restaurantName: string;
   items: OrderItem[];
   note: string | null;
@@ -183,6 +184,10 @@ export default function AdminScreen() {
               <View style={styles.orderRow}>
                 <Feather name="phone" size={14} color={C.textMuted} />
                 <Text style={styles.orderRowText}>{order.phoneNumber}</Text>
+              </View>
+              <View style={styles.orderRow}>
+                <Feather name="map-pin" size={14} color={C.textMuted} />
+                <Text style={styles.orderRowText} numberOfLines={2}>{order.deliveryAddress || "Adres belirtilmemiş"}</Text>
               </View>
 
               {/* Items */}

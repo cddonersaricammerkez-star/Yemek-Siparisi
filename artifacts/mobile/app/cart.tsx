@@ -28,6 +28,7 @@ export default function CartScreen() {
   const { items, restaurantName, totalPrice, totalItems, updateQuantity, removeItem, clearCart, restaurantId } = useCart();
   const { phoneNumber } = useAuth();
 
+  const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [placing, setPlacing] = useState(false);
@@ -39,6 +40,10 @@ export default function CartScreen() {
     }
     if (!phoneNumber) {
       Alert.alert("Hata", "Giriş yapmanız gerekiyor.");
+      return;
+    }
+    if (address.trim().length < 5) {
+      Alert.alert("Adres Gerekli", "Lütfen teslimat adresinizi girin.");
       return;
     }
 
@@ -56,6 +61,7 @@ export default function CartScreen() {
             name: i.name,
             price: i.price,
           })),
+          deliveryAddress: address.trim(),
           note: note.trim() || null,
           paymentMethod,
           totalPrice,
@@ -92,12 +98,12 @@ export default function CartScreen() {
         <View style={styles.emptyWrap}>
           <Feather name="shopping-cart" size={56} color={C.textMuted} />
           <Text style={styles.emptyTitle}>Sepetiniz boş</Text>
-          <Text style={styles.emptySubtitle}>Restoranlardan ürün ekleyin</Text>
+          <Text style={styles.emptySubtitle}>Menüden ürün ekleyin</Text>
           <Pressable
             style={({ pressed }) => [styles.browseBtn, { opacity: pressed ? 0.9 : 1 }]}
             onPress={() => router.back()}
           >
-            <Text style={styles.browseBtnText}>Restoranları Gör</Text>
+            <Text style={styles.browseBtnText}>Menüye Dön</Text>
           </Pressable>
         </View>
       ) : (
@@ -151,6 +157,23 @@ export default function CartScreen() {
               </View>
             </View>
           ))}
+
+          {/* Delivery Address */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Teslimat Adresi</Text>
+            <View style={styles.noteWrap}>
+              <TextInput
+                style={styles.noteInput}
+                placeholder="Mahalle, sokak, bina no, kat, daire..."
+                placeholderTextColor={C.textMuted}
+                multiline
+                numberOfLines={3}
+                value={address}
+                onChangeText={setAddress}
+                textAlignVertical="top"
+              />
+            </View>
+          </View>
 
           {/* Note */}
           <View style={styles.section}>
