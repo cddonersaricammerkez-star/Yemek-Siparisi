@@ -330,7 +330,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
               className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 bg-violet-500/10 border-violet-500/30 text-violet-600 hover:bg-violet-500/20"
             >
               <Tag className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Kampanya</span>
+              <span className="hidden sm:inline">Kampanyalar</span>
             </button>
 
             {/* Yoğun Modu */}
@@ -361,7 +361,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                   ) : (
                     <Zap className="w-3.5 h-3.5" />
                   )}
-                  <span className="hidden sm:inline">Yoğun</span>
+                  <span className="hidden sm:inline">Yoğuna Al</span>
                 </button>
               )}
 
