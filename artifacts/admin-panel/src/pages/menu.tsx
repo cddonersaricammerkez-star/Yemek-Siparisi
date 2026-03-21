@@ -8,7 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
-import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag } from "lucide-react";
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ChevronsUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,6 +24,15 @@ const menuItemSchema = z.object({
 });
 
 type FormValues = z.infer<typeof menuItemSchema>;
+
+const PREDEFINED_CATEGORIES = [
+  "Et",
+  "Tavuk",
+  "Hamburger",
+  "Çıtır Tavuklar",
+  "Yan Ürünler",
+  "İçecekler",
+];
 
 const CATEGORY_COLORS: Record<string, string> = {};
 const PALETTE = [
@@ -120,7 +129,14 @@ export default function Menu() {
     }
   };
 
-  const categories = Array.from(new Set(menuItems.map(item => item.category))).sort();
+  const categories = Array.from(new Set(menuItems.map(item => item.category))).sort((a, b) => {
+    const ai = PREDEFINED_CATEGORIES.indexOf(a);
+    const bi = PREDEFINED_CATEGORIES.indexOf(b);
+    if (ai === -1 && bi === -1) return a.localeCompare(b, "tr");
+    if (ai === -1) return 1;
+    if (bi === -1) return -1;
+    return ai - bi;
+  });
 
   return (
     <div className="space-y-8 relative">
@@ -296,11 +312,18 @@ export default function Menu() {
               <form id="menu-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-foreground">Kategori <span className="text-destructive">*</span></label>
-                  <input 
-                    {...form.register("category")} 
-                    placeholder="Örn: Dürümler, İçecekler"
-                    className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
-                  />
+                  <div className="relative">
+                    <select
+                      {...form.register("category")}
+                      className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm appearance-none pr-10 cursor-pointer"
+                    >
+                      <option value="">Kategori seçin...</option>
+                      {PREDEFINED_CATEGORIES.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                    <ChevronsUpDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                  </div>
                   {form.formState.errors.category && <p className="text-xs text-destructive">{form.formState.errors.category.message}</p>}
                 </div>
                 
