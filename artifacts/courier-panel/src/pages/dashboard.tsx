@@ -2,8 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { CourierUser } from "@/App";
 import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2 } from "lucide-react";
 
-const BASE = import.meta.env.BASE_URL;
-const API = `${BASE.replace(/\/$/, "")}/api`;
+const API = "/api";
 
 type OrderItem = { name: string; quantity: number; price: number };
 type Order = {

@@ -1,8 +1,7 @@
 import { useState } from "react";
 import type { CourierUser } from "@/App";
 
-const BASE = import.meta.env.BASE_URL;
-const API = `${BASE.replace(/\/$/, "")}/api`;
+const API = "/api";
 
 type Props = { onLogin: (c: CourierUser) => void };
 
