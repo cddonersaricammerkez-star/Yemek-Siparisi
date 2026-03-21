@@ -182,7 +182,8 @@ export default function Accounting() {
         <style>
           @page { margin: 4mm 6mm; size: auto; }
           * { box-sizing: border-box; margin: 0; padding: 0; }
-          body { font-family: Arial, sans-serif; font-size: 11px; color: #000; }
+          html, body { height: auto !important; overflow: hidden; }
+          body { font-family: Arial, sans-serif; font-size: 11px; color: #000; display: table; width: 100%; }
           h1 { font-size: 14px; font-weight: bold; margin-bottom: 1px; }
           p.sub { font-size: 10px; color: #555; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
           table { width: 100%; border-collapse: collapse; }
