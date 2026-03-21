@@ -1,0 +1,226 @@
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  Platform,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Colors from "@/constants/colors";
+import { useCart } from "@/context/CartContext";
+
+const C = Colors.light;
+const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
+const CD_DONER_ID = 3;
+
+interface CampaignItem {
+  id: number;
+  name: string;
+  price: number;
+  discountPrice?: number | null;
+  category: string;
+  imageUrl?: string | null;
+  campaignLabel?: string | null;
+}
+
+interface Campaign {
+  id: number;
+  title: string;
+  items: CampaignItem[];
+}
+
+function getImageUrl(url: string | null | undefined) {
+  if (!url) return null;
+  if (url.startsWith("http")) return url;
+  return `${BASE_URL}/api/storage${url}`;
+}
+
+function formatCurrency(n: number) {
+  return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 0 }).format(n);
+}
+
+export default function CampaignsScreen() {
+  const insets = useSafeAreaInsets();
+  const { addItem, cartItems, updateQuantity } = useCart();
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${BASE_URL}/api/campaigns/active`)
+      .then(r => r.json())
+      .then(d => setCampaign(d))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const getQty = (id: number) =>
+    cartItems.find(i => i.menuItemId === id)?.quantity ?? 0;
+
+  const handleAdd = (item: CampaignItem) => {
+    const price = item.discountPrice && item.discountPrice < item.price
+      ? item.discountPrice
+      : item.price;
+    addItem(CD_DONER_ID, "ÇD Döner", { menuItemId: item.id, name: item.name, price });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handleDecrease = (item: CampaignItem) => {
+    const qty = getQty(item.id);
+    if (qty > 0) {
+      updateQuantity(item.id, qty - 1);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Feather name="arrow-left" size={22} color={C.text} />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: "center" }}>
+          <Text style={styles.headerTitle}>{campaign?.title ?? "Kampanyalar"}</Text>
+        </View>
+        <Pressable onPress={() => router.push("/cart")} style={styles.backBtn}>
+          <Feather name="shopping-cart" size={22} color={C.text} />
+        </Pressable>
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={C.tint} />
+        </View>
+      ) : !campaign || campaign.items.length === 0 ? (
+        <View style={styles.center}>
+          <Feather name="tag" size={48} color={C.textMuted} />
+          <Text style={styles.emptyText}>Aktif kampanya bulunamadı</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={campaign.items}
+          keyExtractor={i => String(i.id)}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item }) => {
+            const img = getImageUrl(item.imageUrl);
+            const hasDiscount = item.discountPrice != null && item.discountPrice < item.price;
+            const effectivePrice = hasDiscount ? item.discountPrice! : item.price;
+            const qty = getQty(item.id);
+
+            return (
+              <View style={styles.card}>
+                {img ? (
+                  <Image source={{ uri: img }} style={styles.cardImg} resizeMode="cover" />
+                ) : (
+                  <View style={[styles.cardImg, styles.cardImgPlaceholder]}>
+                    <Feather name="image" size={32} color={C.textMuted} />
+                  </View>
+                )}
+
+                <View style={styles.cardBody}>
+                  {item.campaignLabel ? (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{item.campaignLabel}</Text>
+                    </View>
+                  ) : null}
+                  <Text style={styles.cardName}>{item.name}</Text>
+                  <Text style={styles.cardCategory}>{item.category}</Text>
+
+                  <View style={styles.cardFooter}>
+                    <View>
+                      <Text style={styles.cardPrice}>{formatCurrency(effectivePrice)}</Text>
+                      {hasDiscount && (
+                        <Text style={styles.cardOrigPrice}>{formatCurrency(item.price)}</Text>
+                      )}
+                    </View>
+
+                    {qty === 0 ? (
+                      <Pressable onPress={() => handleAdd(item)} style={styles.addBtn}>
+                        <Feather name="plus" size={20} color="#fff" />
+                      </Pressable>
+                    ) : (
+                      <View style={styles.qtyRow}>
+                        <Pressable onPress={() => handleDecrease(item)} style={styles.qtyBtn}>
+                          <Text style={styles.qtyBtnText}>−</Text>
+                        </Pressable>
+                        <Text style={styles.qtyNum}>{qty}</Text>
+                        <Pressable onPress={() => handleAdd(item)} style={styles.qtyBtn}>
+                          <Text style={styles.qtyBtnText}>+</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: C.background },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+    backgroundColor: C.background,
+  },
+  backBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 17, fontWeight: "800", color: C.text },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
+  emptyText: { fontSize: 15, color: C.textMuted, fontWeight: "600" },
+  list: { padding: 16, gap: 14 },
+  card: {
+    backgroundColor: C.card,
+    borderRadius: 20,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  cardImg: { width: "100%", height: 180 },
+  cardImgPlaceholder: { backgroundColor: C.backgroundSecondary, alignItems: "center", justifyContent: "center" },
+  cardBody: { padding: 14 },
+  badge: {
+    alignSelf: "flex-start",
+    backgroundColor: C.tint + "18",
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginBottom: 6,
+  },
+  badgeText: { fontSize: 11, fontWeight: "800", color: C.tint },
+  cardName: { fontSize: 16, fontWeight: "800", color: C.text, marginBottom: 2 },
+  cardCategory: { fontSize: 12, color: C.textMuted, marginBottom: 10 },
+  cardFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  cardPrice: { fontSize: 18, fontWeight: "900", color: C.tint },
+  cardOrigPrice: { fontSize: 13, color: C.textMuted, textDecorationLine: "line-through", marginTop: 1 },
+  addBtn: {
+    width: 42, height: 42, borderRadius: 14,
+    backgroundColor: C.tint, alignItems: "center", justifyContent: "center",
+  },
+  qtyRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  qtyBtn: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: C.backgroundSecondary,
+    alignItems: "center", justifyContent: "center",
+  },
+  qtyBtnText: { fontSize: 20, fontWeight: "700", color: C.text, lineHeight: 24 },
+  qtyNum: { fontSize: 16, fontWeight: "800", color: C.text, minWidth: 22, textAlign: "center" },
+});

@@ -8,6 +8,7 @@ import adminAuthRouter from "./admin-auth";
 import storageRouter from "./storage";
 import workingHoursRouter from "./working-hours";
 import restaurantStatusRouter from "./restaurant-status";
+import campaignsRouter from "./campaigns";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(adminAuthRouter);
 router.use(storageRouter);
 router.use(workingHoursRouter);
 router.use(restaurantStatusRouter);
+router.use(campaignsRouter);
 
 export default router;

@@ -60,6 +60,14 @@ export const pushTokensTable = pgTable("push_tokens", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const campaignsTable = pgTable("campaigns", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  itemIds: jsonb("item_ids").notNull().default([]),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const workingHoursTable = pgTable("working_hours", {
   id: serial("id").primaryKey(),
   dayOfWeek: integer("day_of_week").notNull(), // 0=Pazartesi ... 6=Pazar

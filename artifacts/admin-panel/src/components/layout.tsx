@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare, Store,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
@@ -9,6 +9,7 @@ import { useOrderNotification } from "@/hooks/use-order-notification";
 import { useState, useEffect } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AdminUser } from "@/App";
+import { CampaignModal } from "@/components/campaign-modal";
 
 const API = "/api";
 
@@ -83,6 +84,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
   const [togglingStatus, setTogglingStatus] = useState(false);
+  const [campaignModalOpen, setCampaignModalOpen] = useState(false);
   const isMobile = useIsMobile();
 
   const { data: orders = [] } = useListAdminOrders({
@@ -226,6 +228,15 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           </div>
 
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
+            {/* Kampanya Başlat */}
+            <button
+              onClick={() => setCampaignModalOpen(true)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 bg-violet-500/10 border-violet-500/30 text-violet-600 hover:bg-violet-500/20"
+            >
+              <Tag className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Kampanya</span>
+            </button>
+
             {/* Restaurant Open/Close Toggle */}
             {isOpen !== null && (
               <button
@@ -332,6 +343,11 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           </div>
         </div>
       </main>
+
+      {/* Campaign Modal */}
+      {campaignModalOpen && (
+        <CampaignModal onClose={() => setCampaignModalOpen(false)} />
+      )}
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useMemo, useRef, useState, useEffect } from "react";
+import React, { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Image,
   Platform,
@@ -63,8 +64,16 @@ export default function MenuScreen() {
   const listRef = useRef<FlatList>(null);
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
   const [todayHours, setTodayHours] = useState<{ openTime: string; closeTime: string; isOpen: boolean } | null>(null);
+  const [activeCampaign, setActiveCampaign] = useState<{ title: string } | null>(null);
+  const scrollAnim = useRef(new Animated.Value(0)).current;
+  const bannerWidth = useRef(0);
 
   useEffect(() => {
+    fetch(`${BASE_URL}/api/campaigns/active`)
+      .then(r => r.json())
+      .then(d => setActiveCampaign(d ? { title: d.title } : null))
+      .catch(() => {});
+
     fetch(`${BASE_URL}/api/restaurant-status`)
       .then(r => r.json())
       .then(d => setRestaurantOpen(d.isOpen ?? true))
@@ -83,6 +92,20 @@ export default function MenuScreen() {
   }, []);
 
   const allItems = restaurant?.menuItems ?? [];
+
+  useEffect(() => {
+    if (!activeCampaign) return;
+    const runScroll = () => {
+      scrollAnim.setValue(300);
+      Animated.timing(scrollAnim, {
+        toValue: -bannerWidth.current,
+        duration: 6000,
+        useNativeDriver: true,
+      }).start(({ finished }) => { if (finished) runScroll(); });
+    };
+    const t = setTimeout(runScroll, 500);
+    return () => clearTimeout(t);
+  }, [activeCampaign]);
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(allItems.map((i) => i.category)));
@@ -208,6 +231,26 @@ export default function MenuScreen() {
           </Pressable>
         </View>
       </View>
+
+      {/* ── Campaign Banner ── */}
+      {activeCampaign && (
+        <Pressable
+          onPress={() => router.push("/campaigns")}
+          style={styles.campaignBanner}
+        >
+          <Feather name="tag" size={13} color="#fff" />
+          <View style={styles.campaignBannerTrack}>
+            <Animated.Text
+              style={[styles.campaignBannerText, { transform: [{ translateX: scrollAnim }] }]}
+              onLayout={e => { bannerWidth.current = e.nativeEvent.layout.width; }}
+              numberOfLines={1}
+            >
+              🔥 {activeCampaign.title} — Kampanyayı görüntülemek için tıklayın!&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+            </Animated.Text>
+          </View>
+          <Feather name="chevron-right" size={13} color="#fff" />
+        </Pressable>
+      )}
 
       {/* ── Category Tabs ── */}
       <View style={styles.categoryBar}>
@@ -402,6 +445,27 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: { color: "#fff", fontSize: 10, fontFamily: "Inter_700Bold" },
+
+  // Campaign Banner
+  campaignBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: C.tint,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 6,
+    overflow: "hidden",
+  },
+  campaignBannerTrack: {
+    flex: 1,
+    overflow: "hidden",
+  },
+  campaignBannerText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#fff",
+    width: 800,
+  },
 
   // Category tabs
   categoryBar: {
