@@ -27,6 +27,8 @@ const CD_DONER_LOGO = require("@/assets/images/cd-doner-logo.jpeg");
 const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
 
+const CATEGORY_ORDER = ["Et", "Tavuk", "Hamburger", "Çıtır Tavuklar", "Yan Ürünler", "İçecekler"];
+
 type FlatRow =
   | { type: "header"; title: string }
   | { type: "item"; item: MenuItem };
@@ -42,10 +44,19 @@ function groupIntoFlat(items: MenuItem[], activeCategory: string): FlatRow[] {
     map[item.category].push(item);
   });
 
+  const sortedCategories = Object.keys(map).sort((a, b) => {
+    const ai = CATEGORY_ORDER.indexOf(a);
+    const bi = CATEGORY_ORDER.indexOf(b);
+    if (ai === -1 && bi === -1) return a.localeCompare(b, "tr");
+    if (ai === -1) return 1;
+    if (bi === -1) return -1;
+    return ai - bi;
+  });
+
   const rows: FlatRow[] = [];
-  Object.entries(map).forEach(([category, catItems]) => {
+  sortedCategories.forEach((category) => {
     rows.push({ type: "header", title: category });
-    catItems.forEach((item) => rows.push({ type: "item", item }));
+    map[category].forEach((item) => rows.push({ type: "item", item }));
   });
   return rows;
 }
@@ -182,7 +193,14 @@ export default function MenuScreen() {
   }, [restaurantOpen]);
 
   const categories = useMemo(() => {
-    const cats = Array.from(new Set(allItems.map((i) => i.category)));
+    const cats = Array.from(new Set(allItems.map((i) => i.category))).sort((a, b) => {
+      const ai = CATEGORY_ORDER.indexOf(a);
+      const bi = CATEGORY_ORDER.indexOf(b);
+      if (ai === -1 && bi === -1) return a.localeCompare(b, "tr");
+      if (ai === -1) return 1;
+      if (bi === -1) return -1;
+      return ai - bi;
+    });
     return ["Tümü", ...cats];
   }, [allItems]);
 
