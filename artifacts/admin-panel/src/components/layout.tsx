@@ -175,9 +175,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
       {/* ─── DESKTOP SIDEBAR ─── */}
       <aside className="hidden md:flex w-72 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex-col z-20 shadow-xl">
         <div className="p-8 flex items-center gap-3 border-b border-sidebar-border/50">
-          <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg shadow-primary/30 flex-shrink-0">
-            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-full h-full object-cover" />
-          </div>
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-11 h-11 object-contain flex-shrink-0" />
           <div>
             <h1 className="text-xl font-bold text-sidebar-foreground tracking-tight leading-none">ÇD Döner GO</h1>
             <p className="text-xs text-sidebar-foreground/60 mt-1 font-medium">Admin Paneli</p>
@@ -220,9 +218,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             >
               <div className="p-6 flex items-center justify-between border-b border-sidebar-border/50">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl overflow-hidden shadow-lg shadow-primary/30 flex-shrink-0">
-                    <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-full h-full object-cover" />
-                  </div>
+                  <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-10 h-10 object-contain flex-shrink-0" />
                   <div>
                     <h1 className="text-lg font-bold text-sidebar-foreground leading-none">ÇD Döner GO</h1>
                     <p className="text-xs text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
