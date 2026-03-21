@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, Eye, History, ChevronRight } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -408,15 +408,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
                     <button
                       onClick={() => setPreviewOrder(order)}
-                      title="Ön İzleme"
-                      className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => printOrder(order)}
-                      title="Yazdır"
-                      className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
+                      title="Önizle & Yazdır"
+                      className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600 flex items-center justify-center transition-colors text-muted-foreground"
                     >
                       <Printer className="w-3.5 h-3.5" />
                     </button>
@@ -456,10 +449,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     <p className="text-xs text-muted-foreground mt-0.5">{formatDate(order.createdAt)}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => setPreviewOrder(order)} title="Ön İzleme" className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground">
-                      <Eye className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => printOrder(order)} title="Yazdır" className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground">
+                    <button onClick={() => setPreviewOrder(order)} title="Önizle & Yazdır" className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600 flex items-center justify-center transition-colors text-muted-foreground">
                       <Printer className="w-4 h-4" />
                     </button>
                     <StatusBadge status={order.status} />
