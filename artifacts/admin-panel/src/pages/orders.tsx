@@ -111,9 +111,11 @@ export default function Orders() {
     const fmt = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
 
     const rows = items.map(it => {
-      const left = `${it.quantity}x ${it.name}`;
-      const right = fmt(it.price * it.quantity);
-      return `<tr><td>${left}</td><td style="text-align:right">${right}</td></tr>`;
+      return `<tr>
+        <td style="width:40%">${it.name}</td>
+        <td style="text-align:center;width:30%">${it.quantity} x ${fmt(it.price)}</td>
+        <td style="text-align:right;width:30%">${fmt(it.price * it.quantity)}</td>
+      </tr>`;
     }).join("");
 
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/>
@@ -144,7 +146,7 @@ export default function Orders() {
 <div class="info">Telefon    : ${order.phoneNumber}</div>
 <div class="divider"></div>
 <table>
-  <thead><tr><td><b>Ürün</b></td><td style="text-align:right"><b>Tutar</b></td></tr></thead>
+  <thead><tr><td style="width:40%"><b>Ürün</b></td><td style="text-align:center;width:30%"><b>Adet x Birim</b></td><td style="text-align:right;width:30%"><b>Toplam</b></td></tr></thead>
   <tbody>${rows}</tbody>
 </table>
 <div class="divider"></div>
