@@ -4,13 +4,17 @@ modules = ["nodejs-24", "postgresql-16"]
   id = "artifacts/api-server"
 
   [[artifacts]]
-  id = "artifacts/mockup-sandbox"
+  id = "artifacts/admin-panel"
+
+  [[artifacts]]
+  id = "artifacts/courier-panel"
+
+  [[artifacts]]
+  id = "artifacts/mobile"
 
   [deployment]
   router = "application"
   deploymentTarget = "autoscale"
-  run = ["node", "artifacts/api-server/dist/index.mjs"]
-  build = ["bash", "-c", "BASE_PATH=/admin-panel/ pnpm --filter @workspace/admin-panel run build && BASE_PATH=/courier-panel/ pnpm --filter @workspace/courier-panel run build && pnpm --filter @workspace/mobile run build:web && pnpm --filter @workspace/api-server run build"]
 
   [deployment.postBuild]
   args = ["pnpm", "store", "prune"]
