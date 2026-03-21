@@ -22,6 +22,7 @@ type OrderData = {
   courierFirstName?: string | null;
   courierLastName?: string | null;
   courierPhone?: string | null;
+  estimatedDeliveryMinutes?: number | null;
 };
 
 const STATUS_STEPS: { key: OrderStatus; label: string; icon: string; color: string }[] = [
@@ -44,6 +45,7 @@ export default function OrderConfirmScreen() {
   const [rejected, setRejected] = useState(false);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [courier, setCourier] = useState<{ firstName: string; lastName: string; phone: string } | null>(null);
+  const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(null);
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -66,6 +68,7 @@ export default function OrderConfirmScreen() {
       if (data.courierFirstName && data.courierLastName && data.courierPhone) {
         setCourier({ firstName: data.courierFirstName, lastName: data.courierLastName, phone: data.courierPhone });
       }
+      setEstimatedMinutes(data.estimatedDeliveryMinutes ?? null);
       if (s === "delivered" || s === "rejected") {
         if (pollRef.current) clearInterval(pollRef.current);
       }
@@ -152,6 +155,19 @@ export default function OrderConfirmScreen() {
             <View style={styles.orderIdBadge}>
               <Text style={styles.orderIdLabel}>Sipariş No</Text>
               <Text style={styles.orderIdValue}>#{orderId}</Text>
+            </View>
+          )}
+
+          {/* Estimated Delivery Time */}
+          {!rejected && estimatedMinutes && status !== "delivered" && (
+            <View style={styles.estimatedBox}>
+              <Feather name="clock" size={16} color="#10B981" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.estimatedLabel}>Tahmini Teslimat Süresi</Text>
+                <Text style={styles.estimatedValue}>
+                  yaklaşık {estimatedMinutes < 60 ? `${estimatedMinutes} dakika` : "1 saat"}
+                </Text>
+              </View>
             </View>
           )}
 
@@ -387,6 +403,30 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: C.textSecondary,
     textAlign: "center",
+  },
+  estimatedBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    borderRadius: 14,
+    padding: 14,
+    width: "100%",
+  },
+  estimatedLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: "#059669",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  estimatedValue: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    color: "#065F46",
   },
   courierBox: {
     flexDirection: "row",

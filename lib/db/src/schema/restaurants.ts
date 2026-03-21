@@ -71,6 +71,7 @@ export const ordersTable = pgTable("orders", {
   courierRejectedAt: timestamp("courier_rejected_at"),
   pendingCourierRejection: boolean("pending_courier_rejection").notNull().default(false),
   messagingClosed: boolean("messaging_closed").notNull().default(false),
+  estimatedDeliveryMinutes: integer("estimated_delivery_minutes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

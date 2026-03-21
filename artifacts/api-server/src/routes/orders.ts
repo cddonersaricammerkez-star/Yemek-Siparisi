@@ -40,6 +40,7 @@ const orderWithItemsSelect = {
   courierRejectionReason: ordersTable.courierRejectionReason,
   courierRejectedAt: ordersTable.courierRejectedAt,
   pendingCourierRejection: ordersTable.pendingCourierRejection,
+  estimatedDeliveryMinutes: ordersTable.estimatedDeliveryMinutes,
   createdAt: ordersTable.createdAt,
 };
 
@@ -259,6 +260,31 @@ router.patch("/orders/:id/status", async (req, res) => {
         status: parsed.data.status,
         rejectionReason: parsed.data.rejectionReason ?? null,
       })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/estimated-delivery", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      estimatedDeliveryMinutes: z.number().int().min(5).max(180).nullable(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ estimatedDeliveryMinutes: parsed.data.estimatedDeliveryMinutes })
       .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {

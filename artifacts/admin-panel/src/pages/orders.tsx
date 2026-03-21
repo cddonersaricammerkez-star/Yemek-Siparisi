@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -248,6 +248,7 @@ export default function Orders() {
   } | null>(null);
   const [chatOrder, setChatOrder] = useState<{ id: number; phoneNumber: string } | null>(null);
   const [unreadMsgOrderIds, setUnreadMsgOrderIds] = useState<Set<number>>(new Set());
+  const [settingDeliveryId, setSettingDeliveryId] = useState<number | null>(null);
   const seenRejectedIds = useRef<Set<number>>(new Set());
   const seenMsgOrderIds = useRef<Set<number>>(new Set());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -366,6 +367,35 @@ export default function Orders() {
       toast({ title: "Red reddedildi", description: "Sipariş kuryede kalmaya devam ediyor." });
     } catch {
       toast({ title: "Hata", variant: "destructive" });
+    }
+  };
+
+  const DELIVERY_OPTIONS = [
+    { label: "20 dk", value: 20 },
+    { label: "30 dk", value: 30 },
+    { label: "40 dk", value: 40 },
+    { label: "50 dk", value: 50 },
+    { label: "1 saat", value: 60 },
+  ];
+
+  const setEstimatedDelivery = async (orderId: number, minutes: number | null) => {
+    setSettingDeliveryId(orderId);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/estimated-delivery`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ estimatedDeliveryMinutes: minutes }),
+      });
+      if (!res.ok) throw new Error();
+      refetch();
+      setSelectedOrder((prev: any) =>
+        prev && prev.id === orderId ? { ...prev, estimatedDeliveryMinutes: minutes } : prev
+      );
+      toast({ title: minutes ? `Tahmini teslimat: ${minutes < 60 ? minutes + " dakika" : "1 saat"}` : "Tahmini süre kaldırıldı" });
+    } catch {
+      toast({ title: "Hata", description: "Güncellenemedi.", variant: "destructive" });
+    } finally {
+      setSettingDeliveryId(null);
     }
   };
 
@@ -1022,6 +1052,55 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         >
                           Siparişi İptal Et
                         </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Estimated Delivery Time */}
+                  {order.status !== "delivered" && order.status !== "rejected" && (
+                    <div className="bg-secondary/40 rounded-xl p-3 border border-border/50 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Timer className="w-3.5 h-3.5 text-muted-foreground" />
+                          <span className="text-xs font-bold text-muted-foreground uppercase">Tahmini Teslimat</span>
+                        </div>
+                        {(order as any).estimatedDeliveryMinutes && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
+                              {(order as any).estimatedDeliveryMinutes < 60
+                                ? `${(order as any).estimatedDeliveryMinutes} dk`
+                                : "1 saat"
+                              }
+                            </span>
+                            <button
+                              onClick={() => setEstimatedDelivery(order.id, null)}
+                              disabled={settingDeliveryId === order.id}
+                              className="text-muted-foreground hover:text-destructive transition-colors"
+                              title="Kaldır"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex gap-1.5 flex-wrap">
+                        {DELIVERY_OPTIONS.map(opt => (
+                          <button
+                            key={opt.value}
+                            onClick={() => setEstimatedDelivery(order.id, opt.value)}
+                            disabled={settingDeliveryId === order.id}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all disabled:opacity-60 ${
+                              (order as any).estimatedDeliveryMinutes === opt.value
+                                ? "bg-emerald-500 border-emerald-500 text-white shadow-sm"
+                                : "bg-background border-border text-foreground hover:border-emerald-400 hover:text-emerald-600"
+                            }`}
+                          >
+                            {settingDeliveryId === order.id && (order as any).estimatedDeliveryMinutes !== opt.value
+                              ? opt.label
+                              : opt.label
+                            }
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )}
