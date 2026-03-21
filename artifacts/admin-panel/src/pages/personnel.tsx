@@ -331,21 +331,19 @@ function PersonnelContent() {
             );
           })}
 
-          <div className="bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800 rounded-2xl p-4">
+          <div className="bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800 rounded-2xl p-4 overflow-hidden">
             <p className="text-sm font-bold text-orange-700 dark:text-orange-400 mb-3">Toplam Personel Maliyeti</p>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-white dark:bg-card rounded-xl p-3 text-center border border-orange-100 dark:border-orange-800">
-                <p className="text-xs text-muted-foreground mb-1">Günlük Toplam</p>
-                <p className="font-extrabold text-base text-orange-600">{formatCurrency(totalDaily)}</p>
-              </div>
-              <div className="bg-white dark:bg-card rounded-xl p-3 text-center border border-orange-100 dark:border-orange-800">
-                <p className="text-xs text-muted-foreground mb-1">Haftalık Toplam</p>
-                <p className="font-extrabold text-base text-orange-600">{formatCurrency(totalWeekly)}</p>
-              </div>
-              <div className="bg-white dark:bg-card rounded-xl p-3 text-center border border-orange-100 dark:border-orange-800">
-                <p className="text-xs text-muted-foreground mb-1">Aylık Toplam</p>
-                <p className="font-extrabold text-base text-orange-600">{formatCurrency(totalMonthly)}</p>
-              </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: "Günlük Toplam", value: totalDaily },
+                { label: "Haftalık Toplam", value: totalWeekly },
+                { label: "Aylık Toplam", value: totalMonthly },
+              ].map(({ label, value }) => (
+                <div key={label} className="bg-white dark:bg-card rounded-xl p-2.5 text-center border border-orange-100 dark:border-orange-800 min-w-0 overflow-hidden">
+                  <p className="text-[11px] text-muted-foreground mb-1 truncate">{label}</p>
+                  <p className="font-extrabold text-sm text-orange-600 truncate">{formatCurrency(value)}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
