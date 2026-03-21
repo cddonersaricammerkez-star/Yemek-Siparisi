@@ -121,7 +121,29 @@ export default function CartScreen() {
             <Text style={styles.restaurantTagText}>{restaurantName}</Text>
           </View>
 
+          {/* Delivery Address — shown at top so it's always visible */}
+          <View style={[styles.section, styles.addressSection]}>
+            <View style={styles.addressLabelRow}>
+              <Feather name="map-pin" size={15} color={C.tint} />
+              <Text style={styles.sectionLabel}>Teslimat Adresi</Text>
+              <Text style={styles.requiredBadge}>Zorunlu</Text>
+            </View>
+            <View style={[styles.noteWrap, address.trim().length > 0 && styles.noteWrapFilled]}>
+              <TextInput
+                style={[styles.noteInput, { height: 72 }]}
+                placeholder="Mahalle, sokak, bina no, kat, daire..."
+                placeholderTextColor={C.textMuted}
+                multiline
+                numberOfLines={3}
+                value={address}
+                onChangeText={setAddress}
+                textAlignVertical="top"
+              />
+            </View>
+          </View>
+
           {/* Cart Items */}
+          <Text style={styles.itemsLabel}>Sepetteki Ürünler</Text>
           {items.map((item) => (
             <View key={item.menuItemId} style={styles.cartItem}>
               <View style={styles.cartItemInfo}>
@@ -156,29 +178,12 @@ export default function CartScreen() {
             </View>
           ))}
 
-          {/* Delivery Address */}
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Teslimat Adresi</Text>
-            <View style={styles.noteWrap}>
-              <TextInput
-                style={styles.noteInput}
-                placeholder="Mahalle, sokak, bina no, kat, daire..."
-                placeholderTextColor={C.textMuted}
-                multiline
-                numberOfLines={3}
-                value={address}
-                onChangeText={setAddress}
-                textAlignVertical="top"
-              />
-            </View>
-          </View>
-
           {/* Note */}
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Sipariş Notu (İsteğe Bağlı)</Text>
             <View style={styles.noteWrap}>
               <TextInput
-                style={styles.noteInput}
+                style={[styles.noteInput, { height: 64 }]}
                 placeholder="Özel isteklerinizi yazın..."
                 placeholderTextColor={C.textMuted}
                 multiline
@@ -364,6 +369,39 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   section: { gap: 8, marginTop: 8 },
+  addressSection: {
+    backgroundColor: `${C.tint}08`,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: `${C.tint}30`,
+    marginTop: 4,
+  },
+  addressLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 4,
+  },
+  requiredBadge: {
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
+    backgroundColor: `${C.tint}15`,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 20,
+    marginLeft: "auto",
+  },
+  itemsLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: C.textSecondary,
+    marginTop: 8,
+    marginBottom: 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
   sectionLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text },
   noteWrap: {
     backgroundColor: C.card,
@@ -371,6 +409,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.border,
     padding: 12,
+  },
+  noteWrapFilled: {
+    borderColor: C.tint,
+    borderWidth: 1.5,
   },
   noteInput: {
     fontSize: 14,
