@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { useListAdminOrders, useUpdateOrderStatus, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
+import { useState, useRef } from "react";
+import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2 } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -19,50 +19,169 @@ const FILTERS: { value: FilterStatus; label: string }[] = [
   { value: "rejected", label: "Reddedildi" },
 ];
 
+const QUICK_REASONS = [
+  "Yoğunluk nedeniyle sipariş kabul edilemiyor",
+  "Teslimat bölgesi dışında",
+  "Ürün stokta yok",
+  "Restoran kapandı",
+];
+
 export default function Orders() {
   const [filter, setFilter] = useState<FilterStatus>("all");
+  const [rejectModal, setRejectModal] = useState<{ orderId: number } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const { data: orders = [], isLoading } = useListAdminOrders({
-    query: { refetchInterval: 30000 } // Auto refresh every 30s
-  });
-
-  const { mutate: updateStatus, isPending: isUpdating } = useUpdateOrderStatus({
-    mutation: {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListAdminOrdersQueryKey() });
-        toast({ title: "Sipariş durumu başarıyla güncellendi." });
-      },
-      onError: () => {
-        toast({ title: "Hata", description: "Durum güncellenemedi.", variant: "destructive" });
-      }
-    }
+    query: { refetchInterval: 30000 }
   });
 
   const filteredOrders = filter === "all" ? orders : orders.filter(o => o.status === filter);
 
-  const handleAction = (id: number, status: string) => {
-    updateStatus({ id, data: { status: status as any } });
+  const updateStatus = async (id: number, status: string, rejectionReason?: string) => {
+    setUpdatingId(id);
+    try {
+      const res = await fetch(`/api/orders/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, ...(rejectionReason ? { rejectionReason } : {}) }),
+      });
+      if (!res.ok) throw new Error();
+      queryClient.invalidateQueries({ queryKey: getListAdminOrdersQueryKey() });
+      toast({ title: "Sipariş durumu güncellendi." });
+    } catch {
+      toast({ title: "Hata", description: "Durum güncellenemedi.", variant: "destructive" });
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const openRejectModal = (orderId: number) => {
+    setRejectReason("");
+    setRejectModal({ orderId });
+    setTimeout(() => textareaRef.current?.focus(), 100);
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectModal) return;
+    if (!rejectReason.trim()) {
+      toast({ title: "Red nedeni gerekli", description: "Lütfen bir red nedeni girin.", variant: "destructive" });
+      return;
+    }
+    setIsRejecting(true);
+    await updateStatus(rejectModal.orderId, "rejected", rejectReason.trim());
+    setIsRejecting(false);
+    setRejectModal(null);
+    setRejectReason("");
   };
 
   return (
     <div className="space-y-8">
+      {/* Rejection Reason Modal */}
+      <AnimatePresence>
+        {rejectModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={(e) => e.target === e.currentTarget && setRejectModal(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              transition={{ type: "spring", damping: 20, stiffness: 300 }}
+              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6"
+            >
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center">
+                    <XCircle className="w-5 h-5 text-destructive" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-foreground">Siparişi Reddet</h2>
+                    <p className="text-sm text-muted-foreground">#{rejectModal.orderId} numaralı sipariş</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setRejectModal(null)}
+                  className="w-8 h-8 rounded-lg hover:bg-secondary flex items-center justify-center transition-colors"
+                >
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+
+              <p className="text-sm text-muted-foreground mb-4">
+                Müşteriye iletilecek red nedenini açıklayın. Bu mesaj müşteri uygulamasında görüntülenecektir.
+              </p>
+
+              {/* Quick reason chips */}
+              <div className="flex flex-wrap gap-2 mb-4">
+                {QUICK_REASONS.map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setRejectReason(r)}
+                    className={`text-xs px-3 py-1.5 rounded-full border transition-all font-medium ${
+                      rejectReason === r
+                        ? "bg-destructive text-white border-destructive"
+                        : "border-border text-muted-foreground hover:border-destructive/50 hover:text-foreground"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                ref={textareaRef}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Veya özel bir neden yazın..."
+                rows={3}
+                className="w-full rounded-xl border border-border bg-secondary/30 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-2 focus:ring-destructive/40 focus:border-destructive/50"
+              />
+
+              <div className="flex gap-3 mt-5">
+                <button
+                  onClick={() => setRejectModal(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:bg-secondary transition-colors"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  onClick={handleConfirmReject}
+                  disabled={isRejecting || !rejectReason.trim()}
+                  className="flex-1 py-2.5 rounded-xl bg-destructive text-white text-sm font-bold hover:bg-destructive/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isRejecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
+                  Siparişi Reddet
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Header & Filters */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">Sipariş Yönetimi</h1>
           <p className="text-muted-foreground mt-1">Gelen siparişleri takip edin ve yönetin.</p>
         </div>
-        
+
         <div className="flex flex-wrap items-center gap-2 bg-secondary p-1.5 rounded-xl border border-border">
           {FILTERS.map((f) => (
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
               className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                filter === f.value 
-                  ? "bg-background text-foreground shadow-sm" 
+                filter === f.value
+                  ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground hover:bg-background/50"
               }`}
             >
@@ -91,129 +210,147 @@ export default function Orders() {
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           <AnimatePresence mode="popLayout">
-            {filteredOrders.map((order) => (
-              <motion.div
-                key={order.id}
-                layout
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.2 }}
-                className={`bg-card rounded-2xl p-6 border shadow-subtle flex flex-col gap-5 ${
-                  order.status === 'pending' ? 'border-primary/50 shadow-primary/5' : 'border-border/60'
-                }`}
-              >
-                {/* Header */}
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="text-xl font-bold text-foreground">Sipariş #{order.id}</h3>
-                    <p className="text-sm text-muted-foreground mt-1">{formatDate(order.createdAt)}</p>
+            {filteredOrders.map((order) => {
+              const isThisUpdating = updatingId === order.id;
+              return (
+                <motion.div
+                  key={order.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.2 }}
+                  className={`bg-card rounded-2xl p-6 border shadow-subtle flex flex-col gap-5 ${
+                    order.status === 'pending'
+                      ? 'border-primary/50 shadow-primary/5'
+                      : order.status === 'rejected'
+                      ? 'border-destructive/30'
+                      : 'border-border/60'
+                  }`}
+                >
+                  {/* Header */}
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="text-xl font-bold text-foreground">Sipariş #{order.id}</h3>
+                      <p className="text-sm text-muted-foreground mt-1">{formatDate(order.createdAt)}</p>
+                    </div>
+                    <StatusBadge status={order.status} />
                   </div>
-                  <StatusBadge status={order.status} />
-                </div>
 
-                <div className="h-px w-full bg-border/60" />
+                  <div className="h-px w-full bg-border/60" />
 
-                {/* Info Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <Phone className="w-4 h-4 text-muted-foreground mt-0.5" />
+                  {/* Rejection Reason Banner */}
+                  {order.status === "rejected" && (order as any).rejectionReason && (
+                    <div className="flex items-start gap-3 bg-destructive/5 border border-destructive/20 rounded-xl p-3">
+                      <XCircle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
                       <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase">Telefon</p>
-                        <p className="text-sm font-semibold mt-0.5">{order.phoneNumber}</p>
+                        <p className="text-xs font-bold text-destructive/70 uppercase mb-1">Red Nedeni</p>
+                        <p className="text-sm text-destructive font-medium">{(order as any).rejectionReason}</p>
                       </div>
                     </div>
-                    <div className="flex items-start gap-3">
-                      <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase">Adres</p>
-                        <p className="text-sm font-medium mt-0.5 leading-snug">{order.deliveryAddress}</p>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5" />
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase">Ödeme</p>
-                        <p className="text-sm font-semibold mt-0.5">
-                          {order.paymentMethod === 'cash' ? 'Kapıda Nakit' : 'Kredi Kartı'}
-                        </p>
-                      </div>
-                    </div>
-                    {order.note && (
+                  )}
+
+                  {/* Info Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-3">
                       <div className="flex items-start gap-3">
-                        <MessageSquare className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                        <Phone className="w-4 h-4 text-muted-foreground mt-0.5" />
                         <div>
-                          <p className="text-xs font-medium text-amber-600/70 dark:text-amber-500/70 uppercase">Müşteri Notu</p>
-                          <p className="text-sm font-medium mt-0.5 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 p-2 rounded-lg border border-amber-200/50 dark:border-amber-500/20">{order.note}</p>
+                          <p className="text-xs font-medium text-muted-foreground uppercase">Telefon</p>
+                          <p className="text-sm font-semibold mt-0.5">{order.phoneNumber}</p>
                         </div>
                       </div>
+                      <div className="flex items-start gap-3">
+                        <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground uppercase">Adres</p>
+                          <p className="text-sm font-medium mt-0.5 leading-snug">{order.deliveryAddress}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-3">
+                        <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5" />
+                        <div>
+                          <p className="text-xs font-medium text-muted-foreground uppercase">Ödeme</p>
+                          <p className="text-sm font-semibold mt-0.5">
+                            {order.paymentMethod === 'cash' ? 'Kapıda Nakit' : 'Kredi Kartı'}
+                          </p>
+                        </div>
+                      </div>
+                      {order.note && (
+                        <div className="flex items-start gap-3">
+                          <MessageSquare className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-xs font-medium text-amber-600/70 dark:text-amber-500/70 uppercase">Müşteri Notu</p>
+                            <p className="text-sm font-medium mt-0.5 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 p-2 rounded-lg border border-amber-200/50 dark:border-amber-500/20">{order.note}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Items */}
+                  <div className="bg-secondary/30 rounded-xl p-4 border border-border/50">
+                    <p className="text-xs font-bold text-muted-foreground uppercase mb-3">Sipariş İçeriği</p>
+                    <ul className="space-y-2">
+                      {order.items?.map((item: any, i: number) => (
+                        <li key={i} className="flex justify-between items-center text-sm">
+                          <span className="font-medium"><span className="text-primary mr-2">{item.quantity}x</span> {item.name}</span>
+                          <span className="text-muted-foreground">{formatCurrency(item.price * item.quantity)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-4 pt-3 border-t border-border flex justify-between items-center">
+                      <span className="font-bold text-foreground">Toplam Tutar</span>
+                      <span className="text-xl font-bold text-primary">{formatCurrency(order.totalPrice)}</span>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="mt-auto pt-2 flex gap-3">
+                    {order.status === "pending" && (
+                      <>
+                        <button
+                          onClick={() => updateStatus(order.id, "preparing")}
+                          disabled={isThisUpdating}
+                          className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
+                        >
+                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Hazırlamaya Başla"}
+                        </button>
+                        <button
+                          onClick={() => openRejectModal(order.id)}
+                          disabled={isThisUpdating}
+                          className="py-3 px-6 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          Reddet
+                        </button>
+                      </>
+                    )}
+                    {order.status === "preparing" && (
+                      <button
+                        onClick={() => updateStatus(order.id, "on-the-way")}
+                        disabled={isThisUpdating}
+                        className="w-full py-3 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
+                      >
+                        {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Yola Çıktı Olarak İşaretle"}
+                      </button>
+                    )}
+                    {order.status === "on-the-way" && (
+                      <button
+                        onClick={() => updateStatus(order.id, "delivered")}
+                        disabled={isThisUpdating}
+                        className="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
+                      >
+                        {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Teslim Edildi Olarak İşaretle"}
+                      </button>
                     )}
                   </div>
-                </div>
-
-                {/* Items */}
-                <div className="bg-secondary/30 rounded-xl p-4 border border-border/50">
-                  <p className="text-xs font-bold text-muted-foreground uppercase mb-3">Sipariş İçeriği</p>
-                  <ul className="space-y-2">
-                    {order.items?.map((item: any, i: number) => (
-                      <li key={i} className="flex justify-between items-center text-sm">
-                        <span className="font-medium"><span className="text-primary mr-2">{item.quantity}x</span> {item.name}</span>
-                        <span className="text-muted-foreground">{formatCurrency(item.price * item.quantity)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-4 pt-3 border-t border-border flex justify-between items-center">
-                    <span className="font-bold text-foreground">Toplam Tutar</span>
-                    <span className="text-xl font-bold text-primary">{formatCurrency(order.totalPrice)}</span>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="mt-auto pt-2 flex gap-3">
-                  {order.status === "pending" && (
-                    <>
-                      <button 
-                        onClick={() => handleAction(order.id, "preparing")}
-                        disabled={isUpdating}
-                        className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                      >
-                        {isUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Hazırlamaya Başla"}
-                      </button>
-                      <button 
-                        onClick={() => handleAction(order.id, "rejected")}
-                        disabled={isUpdating}
-                        className="py-3 px-6 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70"
-                      >
-                        Reddet
-                      </button>
-                    </>
-                  )}
-                  {order.status === "preparing" && (
-                    <button 
-                      onClick={() => handleAction(order.id, "on-the-way")}
-                      disabled={isUpdating}
-                      className="w-full py-3 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                    >
-                      {isUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Yola Çıktı Olarak İşaretle"}
-                    </button>
-                  )}
-                  {order.status === "on-the-way" && (
-                    <button 
-                      onClick={() => handleAction(order.id, "delivered")}
-                      disabled={isUpdating}
-                      className="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                    >
-                      {isUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Teslim Edildi Olarak İşaretle"}
-                    </button>
-                  )}
-                </div>
-
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
           </AnimatePresence>
         </div>
       )}

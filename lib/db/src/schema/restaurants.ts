@@ -36,6 +36,7 @@ export const ordersTable = pgTable("orders", {
   paymentMethod: text("payment_method").notNull(),
   totalPrice: real("total_price").notNull(),
   status: text("status").notNull().default("pending"),
+  rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

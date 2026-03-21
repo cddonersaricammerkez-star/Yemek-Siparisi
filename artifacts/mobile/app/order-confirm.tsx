@@ -16,6 +16,7 @@ import Colors from "@/constants/colors";
 const C = Colors.light;
 
 type OrderStatus = "pending" | "preparing" | "on-the-way" | "delivered" | "rejected";
+type OrderData = { status: OrderStatus; rejectionReason?: string | null };
 
 const STATUS_STEPS: { key: OrderStatus; label: string; icon: string; color: string }[] = [
   { key: "pending", label: "Sipariş Alındı", icon: "check-circle", color: C.tint },
@@ -35,6 +36,7 @@ export default function OrderConfirmScreen() {
 
   const [status, setStatus] = useState<OrderStatus>("pending");
   const [rejected, setRejected] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -47,10 +49,13 @@ export default function OrderConfirmScreen() {
         `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/orders/${orderId}`
       );
       if (!res.ok) return;
-      const data = await res.json();
+      const data: OrderData = await res.json();
       const s: OrderStatus = data.status;
       setStatus(s);
-      if (s === "rejected") setRejected(true);
+      if (s === "rejected") {
+        setRejected(true);
+        if (data.rejectionReason) setRejectionReason(data.rejectionReason);
+      }
       if (s === "delivered" || s === "rejected") {
         if (pollRef.current) clearInterval(pollRef.current);
       }
@@ -115,9 +120,23 @@ export default function OrderConfirmScreen() {
           </Text>
           <Text style={styles.subtitle}>
             {rejected
-              ? "Üzgünüz, siparişiniz kabul edilemedi. Lütfen tekrar deneyin."
+              ? "Üzgünüz, siparişiniz kabul edilemedi."
               : "Siparişinizin durumunu aşağıdan takip edebilirsiniz."}
           </Text>
+
+          {rejected && rejectionReason && (
+            <View style={styles.rejectionBox}>
+              <Feather name="alert-circle" size={15} color={C.error} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rejectionLabel}>Red Nedeni</Text>
+                <Text style={styles.rejectionText}>{rejectionReason}</Text>
+              </View>
+            </View>
+          )}
+
+          {rejected && !rejectionReason && (
+            <Text style={styles.rejectionHint}>Lütfen tekrar deneyin.</Text>
+          )}
 
           {orderId && (
             <View style={styles.orderIdBadge}>
@@ -301,6 +320,36 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: C.tint,
+  },
+  rejectionBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    backgroundColor: `${C.error}12`,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: `${C.error}30`,
+    padding: 14,
+    width: "100%",
+  },
+  rejectionLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    color: C.error,
+    textTransform: "uppercase",
+    marginBottom: 2,
+  },
+  rejectionText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 20,
+  },
+  rejectionHint: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    textAlign: "center",
   },
   actions: {
     paddingHorizontal: 24,

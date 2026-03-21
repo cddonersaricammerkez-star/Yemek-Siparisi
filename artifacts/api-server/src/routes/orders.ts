@@ -33,6 +33,7 @@ const orderWithItemsSelect = {
   paymentMethod: ordersTable.paymentMethod,
   totalPrice: ordersTable.totalPrice,
   status: ordersTable.status,
+  rejectionReason: ordersTable.rejectionReason,
   createdAt: ordersTable.createdAt,
 };
 
@@ -120,6 +121,7 @@ router.patch("/orders/:id/status", async (req, res) => {
     const id = Number(req.params.id);
     const parsed = z.object({
       status: z.enum(["pending", "preparing", "on-the-way", "delivered", "rejected"]),
+      rejectionReason: z.string().optional(),
     }).safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz durum" });
@@ -127,7 +129,10 @@ router.patch("/orders/:id/status", async (req, res) => {
     }
     const [order] = await db
       .update(ordersTable)
-      .set({ status: parsed.data.status })
+      .set({
+        status: parsed.data.status,
+        rejectionReason: parsed.data.rejectionReason ?? null,
+      })
       .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {

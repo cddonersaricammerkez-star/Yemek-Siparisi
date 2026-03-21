@@ -39,6 +39,7 @@ type Order = {
   paymentMethod: string;
   totalPrice: number;
   status: OrderStatus;
+  rejectionReason: string | null;
   createdAt: string;
 };
 
@@ -169,6 +170,17 @@ export default function OrdersHistoryScreen() {
                   ))}
                 </View>
 
+                {/* Rejection Reason */}
+                {order.status === "rejected" && order.rejectionReason && (
+                  <View style={styles.rejectionBox}>
+                    <Feather name="alert-circle" size={13} color={C.error} />
+                    <View style={styles.rejectionContent}>
+                      <Text style={styles.rejectionLabel}>Red Nedeni</Text>
+                      <Text style={styles.rejectionText}>{order.rejectionReason}</Text>
+                    </View>
+                  </View>
+                )}
+
                 <View style={styles.divider} />
 
                 {/* Footer */}
@@ -270,4 +282,29 @@ const styles = StyleSheet.create({
   totalRow: { justifyContent: "space-between", marginTop: 4 },
   totalLabel: { fontSize: 13, fontFamily: "Inter_500Medium", color: C.textSecondary },
   totalValue: { fontSize: 16, fontFamily: "Inter_700Bold", color: C.tint },
+  rejectionBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    backgroundColor: `${C.error}10`,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: `${C.error}25`,
+    padding: 10,
+    marginBottom: 10,
+  },
+  rejectionContent: { flex: 1 },
+  rejectionLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: C.error,
+    textTransform: "uppercase",
+    marginBottom: 2,
+  },
+  rejectionText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.error,
+    lineHeight: 17,
+  },
 });
