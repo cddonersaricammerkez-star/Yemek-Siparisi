@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { formatCurrency } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,7 +8,7 @@ import {
 } from "recharts";
 import { subDays, subMonths, format, isToday, isThisWeek, isThisMonth, isThisYear, getHours } from "date-fns";
 import { tr } from "date-fns/locale";
-import { TrendingUp, ShoppingBag, Package, BarChart2 } from "lucide-react";
+import { TrendingUp, ShoppingBag, Package, BarChart2, Printer, X, FileText } from "lucide-react";
 
 type Period = "today" | "week" | "month" | "year";
 
@@ -34,6 +34,8 @@ function inPeriod(date: Date, period: Period): boolean {
 
 export default function Accounting() {
   const [period, setPeriod] = useState<Period>("month");
+  const [printOpen, setPrintOpen] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
 
   const { data: allOrders = [], isLoading } = useListAdminOrders();
 
@@ -75,6 +77,28 @@ export default function Accounting() {
     });
     return Array.from(map.values()).sort((a, b) => b.qty - a.qty);
   }, [filteredOrders]);
+
+  // ── Günlük Ürün Raporu (her zaman bugün) ──────────────────────────────────
+  const dailyProductReport = useMemo(() => {
+    const map = new Map<string, { name: string; unitPrice: number; qty: number; total: number }>();
+    validOrders
+      .filter(o => isToday(new Date(o.createdAt)))
+      .forEach(order => {
+        const items = (order.items ?? []) as Array<{ name: string; price: number; quantity: number }>;
+        items.forEach(item => {
+          const existing = map.get(item.name) ?? { name: item.name, unitPrice: item.price, qty: 0, total: 0 };
+          existing.qty += item.quantity;
+          existing.total += item.price * item.quantity;
+          map.set(item.name, existing);
+        });
+      });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  }, [validOrders]);
+
+  const dailyGrandTotal = useMemo(() =>
+    dailyProductReport.reduce((acc, p) => acc + p.total, 0),
+    [dailyProductReport]
+  );
 
   const topProductsPieData = useMemo(() => {
     const top = productSalesForPeriod.slice(0, 8);
@@ -142,6 +166,42 @@ export default function Accounting() {
   const periodLabel = PERIOD_OPTIONS.find(p => p.id === period)?.label ?? "";
 
   const totalTopQty = topProductsPieData.reduce((a, p) => a + p.value, 0);
+
+  const handlePrint = () => {
+    const el = printRef.current;
+    if (!el) return;
+    const win = window.open("", "_blank", "width=800,height=700");
+    if (!win) return;
+    const today = format(new Date(), "dd MMMM yyyy", { locale: tr });
+    win.document.write(`
+      <!DOCTYPE html>
+      <html lang="tr">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Günlük Satış Raporu — ${today}</title>
+        <style>
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          body { font-family: Arial, sans-serif; font-size: 12px; color: #111; padding: 24px; }
+          h1 { font-size: 18px; font-weight: bold; margin-bottom: 4px; }
+          p.sub { font-size: 11px; color: #666; margin-bottom: 20px; }
+          table { width: 100%; border-collapse: collapse; }
+          th { background: #f3f3f3; text-align: left; padding: 8px 10px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #ddd; }
+          td { padding: 7px 10px; border-bottom: 1px solid #eee; }
+          tr:last-child td { border-bottom: none; }
+          .num { text-align: right; }
+          .total-row td { font-weight: bold; font-size: 13px; background: #fff8f0; border-top: 2px solid #FF5722; }
+          .total-label { font-size: 13px; color: #FF5722; }
+        </style>
+      </head>
+      <body>
+        ${el.innerHTML}
+      </body>
+      </html>
+    `);
+    win.document.close();
+    win.focus();
+    setTimeout(() => { win.print(); }, 400);
+  };
 
   if (isLoading) {
     return (
@@ -307,6 +367,80 @@ export default function Accounting() {
         </div>
       </div>
 
+      {/* ── Günlük Satış Raporu ── */}
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+              <FileText className="w-4.5 h-4.5 text-primary" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-foreground">Günlük Satış Raporu</h3>
+              <p className="text-xs text-muted-foreground">{format(new Date(), "dd MMMM yyyy", { locale: tr })} — bugünün ürün dökümü</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPrintOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-sm font-semibold transition-all"
+            >
+              <FileText className="w-4 h-4" />
+              Önizle
+            </button>
+            <button
+              onClick={handlePrint}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-sm font-bold transition-all shadow-sm shadow-primary/25"
+            >
+              <Printer className="w-4 h-4" />
+              Yazdır
+            </button>
+          </div>
+        </div>
+
+        {dailyProductReport.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
+            <ShoppingBag className="w-10 h-10 opacity-20" />
+            <p className="text-sm">Bugün için satış verisi bulunamadı.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-border/50">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-secondary/40 border-b border-border">
+                  <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">#</th>
+                  <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3">Ürün Adı</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3">Birim Fiyat</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3">Adet</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">Toplam</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {dailyProductReport.map((p, idx) => (
+                  <tr key={p.name} className="hover:bg-secondary/20 transition-colors">
+                    <td className="px-5 py-3.5 text-muted-foreground font-medium">{idx + 1}</td>
+                    <td className="px-4 py-3.5 font-semibold text-foreground">{p.name}</td>
+                    <td className="px-4 py-3.5 text-right text-muted-foreground">{formatCurrency(p.unitPrice)}</td>
+                    <td className="px-4 py-3.5 text-right font-bold text-foreground">{p.qty}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-foreground">{formatCurrency(p.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-primary/5 border-t-2 border-primary/30">
+                  <td colSpan={3} className="px-5 py-4 font-bold text-primary text-sm">Genel Toplam</td>
+                  <td className="px-4 py-4 text-right font-black text-foreground">
+                    {dailyProductReport.reduce((a, p) => a + p.qty, 0)}
+                  </td>
+                  <td className="px-5 py-4 text-right font-black text-primary text-base">
+                    {formatCurrency(dailyGrandTotal)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* Best Selling Products Pie + Table */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Pie Chart */}
@@ -432,6 +566,123 @@ export default function Accounting() {
           )}
         </div>
       </div>
+      {/* Gizli yazdırma alanı */}
+      <div style={{ display: "none" }}>
+        <div ref={printRef}>
+          <h1 style={{ fontSize: "18px", fontWeight: "bold", marginBottom: "4px" }}>ÇD Döner — Günlük Satış Raporu</h1>
+          <p className="sub" style={{ fontSize: "11px", color: "#666", marginBottom: "20px" }}>
+            {format(new Date(), "dd MMMM yyyy", { locale: tr })}
+          </p>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ textAlign: "left", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>#</th>
+                <th style={{ textAlign: "left", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Ürün Adı</th>
+                <th style={{ textAlign: "right", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Birim Fiyat</th>
+                <th style={{ textAlign: "right", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Adet</th>
+                <th style={{ textAlign: "right", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Toplam</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dailyProductReport.map((p, idx) => (
+                <tr key={p.name}>
+                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee" }}>{idx + 1}</td>
+                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", fontWeight: 600 }}>{p.name}</td>
+                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", color: "#666" }}>{formatCurrency(p.unitPrice)}</td>
+                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", fontWeight: "bold" }}>{p.qty}</td>
+                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", fontWeight: "bold" }}>{formatCurrency(p.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3} style={{ padding: "10px 10px", fontWeight: "bold", fontSize: "13px", color: "#FF5722", borderTop: "2px solid #FF5722", background: "#fff8f0" }}>Genel Toplam</td>
+                <td style={{ padding: "10px 10px", fontWeight: "bold", fontSize: "13px", textAlign: "right", borderTop: "2px solid #FF5722", background: "#fff8f0" }}>
+                  {dailyProductReport.reduce((a, p) => a + p.qty, 0)}
+                </td>
+                <td style={{ padding: "10px 10px", fontWeight: "bold", fontSize: "14px", color: "#FF5722", textAlign: "right", borderTop: "2px solid #FF5722", background: "#fff8f0" }}>
+                  {formatCurrency(dailyGrandTotal)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {/* Önizleme Modalı */}
+      {printOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setPrintOpen(false)} />
+          <div className="bg-white dark:bg-card w-full max-w-2xl rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-secondary/30 flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-primary" />
+                <h2 className="font-bold text-lg">Günlük Satış Raporu Önizleme</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handlePrint}
+                  className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-sm font-bold transition-all"
+                >
+                  <Printer className="w-4 h-4" />
+                  Yazdır
+                </button>
+                <button onClick={() => setPrintOpen(false)} className="p-2 hover:bg-black/5 rounded-full transition-colors">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1">
+              {/* Önizleme içeriği */}
+              <div className="bg-white rounded-xl border border-border shadow-sm p-6 font-mono text-sm text-black">
+                <div className="mb-4">
+                  <div className="text-lg font-bold">ÇD Döner — Günlük Satış Raporu</div>
+                  <div className="text-xs text-gray-500 mt-0.5">{format(new Date(), "dd MMMM yyyy", { locale: tr })}</div>
+                </div>
+
+                {dailyProductReport.length === 0 ? (
+                  <p className="text-gray-400 text-sm text-center py-6">Bugün için satış verisi bulunmuyor.</p>
+                ) : (
+                  <table className="w-full text-sm border-collapse">
+                    <thead>
+                      <tr className="border-b-2 border-gray-300">
+                        <th className="text-left py-2 px-2 text-xs font-bold text-gray-500 uppercase">#</th>
+                        <th className="text-left py-2 px-2 text-xs font-bold text-gray-500 uppercase">Ürün</th>
+                        <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Birim</th>
+                        <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Adet</th>
+                        <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Toplam</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dailyProductReport.map((p, idx) => (
+                        <tr key={p.name} className="border-b border-gray-100">
+                          <td className="py-2 px-2 text-gray-400">{idx + 1}</td>
+                          <td className="py-2 px-2 font-semibold text-gray-800">{p.name}</td>
+                          <td className="py-2 px-2 text-right text-gray-500">{formatCurrency(p.unitPrice)}</td>
+                          <td className="py-2 px-2 text-right font-bold text-gray-800">{p.qty}</td>
+                          <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrency(p.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t-2 border-orange-400 bg-orange-50">
+                        <td colSpan={3} className="py-3 px-2 font-black text-orange-600 text-base">Genel Toplam</td>
+                        <td className="py-3 px-2 text-right font-black text-gray-800">
+                          {dailyProductReport.reduce((a, p) => a + p.qty, 0)}
+                        </td>
+                        <td className="py-3 px-2 text-right font-black text-orange-600 text-base">
+                          {formatCurrency(dailyGrandTotal)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
