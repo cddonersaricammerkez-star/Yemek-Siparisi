@@ -403,11 +403,18 @@ export default function MenuScreen() {
         </ScrollView>
       )}
 
-      {/* ── Campaign Banner ── always visible ── */}
+      {/* ── Kampanyalar Butonu ── */}
       <Pressable
         onPress={() => router.push("/campaigns")}
-        style={styles.campaignBanner}
+        style={styles.campaignsNavBtn}
       >
+        <Feather name="tag" size={15} color={C.tint} />
+        <Text style={styles.campaignsNavBtnText}>Kampanyalar</Text>
+        <Feather name="chevron-right" size={15} color={C.tint} />
+      </Pressable>
+
+      {/* ── Campaign Banner ── always visible ── */}
+      <View style={styles.campaignBanner}>
         <Feather name="tag" size={13} color="#fff" />
         <View style={styles.campaignBannerTrack}>
           <Animated.Text
@@ -416,12 +423,11 @@ export default function MenuScreen() {
             numberOfLines={1}
           >
             {activeCampaign
-              ? `🔥 ${activeCampaign.title} — Kampanyayı görüntülemek için tıklayın!          `
+              ? `🔥 ${activeCampaign.title} — Güncel kampanyalar için "Kampanyalar" butonuna tıklayın!          `
               : "🎯 Kampanyaları buradan takip edin — Güncel fırsatları kaçırmayın!          "}
           </Animated.Text>
         </View>
-        <Feather name="chevron-right" size={13} color="#fff" />
-      </Pressable>
+      </View>
 
       {/* ── Category Tabs ── */}
       <View style={styles.categoryBar}>
@@ -656,11 +662,28 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   campaignBannerText: {
-    fontSize: 15,
+    fontSize: 18,
     fontWeight: "900",
     color: "#fff",
     width: 900,
     letterSpacing: 0.3,
+  },
+
+  campaignsNavBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FF572212",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#FF572220",
+  },
+  campaignsNavBtnText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+    color: C.tint,
   },
 
   // Category tabs
