@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, restaurantsTable, menuItemsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -35,7 +35,7 @@ router.get("/restaurants/:id", async (req, res) => {
     const menuItems = await db
       .select()
       .from(menuItemsTable)
-      .where(eq(menuItemsTable.restaurantId, id))
+      .where(and(eq(menuItemsTable.restaurantId, id), eq(menuItemsTable.available, true)))
       .orderBy(menuItemsTable.category, menuItemsTable.id);
 
     res.json({ ...restaurant, menuItems });
