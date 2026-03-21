@@ -51,6 +51,7 @@ export default function Orders() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [assigningId, setAssigningId] = useState<number | null>(null);
   const [previewOrder, setPreviewOrder] = useState<any | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -301,10 +302,10 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
         </div>
       </div>
 
-      {/* Orders Grid */}
+      {/* Orders List */}
       {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-72 rounded-2xl" />)}
+        <div className="space-y-2">
+          {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-14 rounded-xl" />)}
         </div>
       ) : filteredOrders.length === 0 ? (
         <div className="py-24 text-center border-2 border-dashed border-border rounded-2xl bg-secondary/20">
@@ -313,53 +314,106 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
           <p className="text-muted-foreground mt-1">Bu filtreye uygun sipariş yok.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+          {/* Table Header */}
+          <div className="grid grid-cols-[60px_1fr_140px_120px_110px_100px] gap-3 px-4 py-3 border-b border-border bg-secondary/40 text-xs font-bold text-muted-foreground uppercase tracking-wide">
+            <span>#</span>
+            <span>Müşteri / Adres</span>
+            <span>Tarih</span>
+            <span>Durum</span>
+            <span className="text-right">Toplam</span>
+            <span className="text-right">İşlemler</span>
+          </div>
           <AnimatePresence mode="popLayout">
-            {filteredOrders.map((order) => {
-              const isThisUpdating = updatingId === order.id;
+            {filteredOrders.map((order, idx) => {
+              const isSelected = selectedOrder?.id === order.id;
               return (
                 <motion.div
                   key={order.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.2 }}
-                  className={`bg-card rounded-2xl p-6 border shadow-subtle flex flex-col gap-5 ${
-                    order.status === 'pending'
-                      ? 'border-primary/50 shadow-primary/5'
-                      : order.status === 'rejected'
-                      ? 'border-destructive/30'
-                      : 'border-border/60'
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.15 }}
+                  onClick={() => setSelectedOrder(isSelected ? null : order)}
+                  className={`grid grid-cols-[60px_1fr_140px_120px_110px_100px] gap-3 px-4 py-3.5 cursor-pointer transition-colors items-center text-sm ${
+                    idx !== filteredOrders.length - 1 ? "border-b border-border/50" : ""
+                  } ${isSelected ? "bg-primary/5 border-l-2 border-l-primary" : "hover:bg-secondary/40"} ${
+                    order.status === "pending" ? "bg-amber-50/30 dark:bg-amber-900/10" : ""
                   }`}
                 >
-                  {/* Header */}
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="text-xl font-bold text-foreground">Sipariş #{order.id}</h3>
-                      <p className="text-sm text-muted-foreground mt-1">{formatDate(order.createdAt)}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => setPreviewOrder(order)}
-                        title="Ön İzleme"
-                        className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => printOrder(order)}
-                        title="Adisyon Yazdır"
-                        className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
-                      >
-                        <Printer className="w-4 h-4" />
-                      </button>
-                      <StatusBadge status={order.status} />
-                    </div>
+                  <span className="font-bold text-foreground">#{order.id}</span>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground truncate">{order.phoneNumber}</p>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
                   </div>
+                  <span className="text-muted-foreground text-xs">{formatDate(order.createdAt)}</span>
+                  <span><StatusBadge status={order.status} /></span>
+                  <span className="text-right font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+                  <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
+                    <button
+                      onClick={() => setPreviewOrder(order)}
+                      title="Ön İzleme"
+                      className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => printOrder(order)}
+                      title="Yazdır"
+                      className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+      )}
 
-                  <div className="h-px w-full bg-border/60" />
+      {/* Order Detail Side Panel */}
+      <AnimatePresence>
+        {selectedOrder && (() => {
+          const order = orders.find(o => o.id === selectedOrder.id) ?? selectedOrder;
+          const isThisUpdating = updatingId === order.id;
+          return (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
+                onClick={() => setSelectedOrder(null)}
+              />
+              <motion.div
+                initial={{ x: "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "100%" }}
+                transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                className="fixed right-0 top-0 h-full w-full max-w-md z-50 bg-card border-l border-border shadow-2xl overflow-y-auto flex flex-col"
+              >
+                {/* Panel Header */}
+                <div className="flex items-center justify-between px-6 py-4 border-b border-border sticky top-0 bg-card z-10">
+                  <div>
+                    <h2 className="text-lg font-bold text-foreground">Sipariş #{order.id}</h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">{formatDate(order.createdAt)}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setPreviewOrder(order)} title="Ön İzleme" className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground">
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => printOrder(order)} title="Yazdır" className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground">
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    <StatusBadge status={order.status} />
+                    <button onClick={() => setSelectedOrder(null)} className="w-9 h-9 rounded-xl hover:bg-secondary flex items-center justify-center transition-colors ml-1">
+                      <X className="w-4 h-4 text-muted-foreground" />
+                    </button>
+                  </div>
+                </div>
 
+                <div className="flex-1 flex flex-col gap-5 p-6">
                   {/* Rejection Reason Banner */}
                   {order.status === "rejected" && (order as any).rejectionReason && (
                     <div className="flex items-start gap-3 bg-destructive/5 border border-destructive/20 rounded-xl p-3">
@@ -371,45 +425,38 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </div>
                   )}
 
-                  {/* Info Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-3">
-                      <div className="flex items-start gap-3">
-                        <Phone className="w-4 h-4 text-muted-foreground mt-0.5" />
-                        <div>
-                          <p className="text-xs font-medium text-muted-foreground uppercase">Telefon</p>
-                          <p className="text-sm font-semibold mt-0.5">{order.phoneNumber}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-3">
-                        <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-                        <div>
-                          <p className="text-xs font-medium text-muted-foreground uppercase">Adres</p>
-                          <p className="text-sm font-medium mt-0.5 leading-snug">{order.deliveryAddress}</p>
-                        </div>
+                  {/* Info */}
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <Phone className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground uppercase">Telefon</p>
+                        <p className="text-sm font-semibold mt-0.5">{order.phoneNumber}</p>
                       </div>
                     </div>
-
-                    <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground uppercase">Adres</p>
+                        <p className="text-sm font-medium mt-0.5 leading-snug">{(order as any).deliveryAddress}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground uppercase">Ödeme</p>
+                        <p className="text-sm font-semibold mt-0.5">{order.paymentMethod === 'cash' ? 'Kapıda Nakit' : 'Kredi Kartı'}</p>
+                      </div>
+                    </div>
+                    {order.note && (
                       <div className="flex items-start gap-3">
-                        <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5" />
+                        <MessageSquare className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
                         <div>
-                          <p className="text-xs font-medium text-muted-foreground uppercase">Ödeme</p>
-                          <p className="text-sm font-semibold mt-0.5">
-                            {order.paymentMethod === 'cash' ? 'Kapıda Nakit' : 'Kredi Kartı'}
-                          </p>
+                          <p className="text-xs font-medium text-amber-600/70 dark:text-amber-500/70 uppercase">Müşteri Notu</p>
+                          <p className="text-sm font-medium mt-0.5 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 p-2 rounded-lg border border-amber-200/50 dark:border-amber-500/20">{order.note}</p>
                         </div>
                       </div>
-                      {order.note && (
-                        <div className="flex items-start gap-3">
-                          <MessageSquare className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <p className="text-xs font-medium text-amber-600/70 dark:text-amber-500/70 uppercase">Müşteri Notu</p>
-                            <p className="text-sm font-medium mt-0.5 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 p-2 rounded-lg border border-amber-200/50 dark:border-amber-500/20">{order.note}</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
 
                   {/* Items */}
@@ -463,7 +510,6 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </div>
                   )}
 
-                  {/* Show assigned courier for delivered/rejected */}
                   {(order.status === "delivered" || order.status === "rejected") && (order as any).courierFirstName && (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Bike className="w-3.5 h-3.5" />
@@ -475,68 +521,41 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   <div className="mt-auto pt-2 flex gap-3">
                     {order.status === "pending" && (
                       <>
-                        <button
-                          onClick={() => updateStatus(order.id, "preparing")}
-                          disabled={isThisUpdating}
-                          className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                        >
+                        <button onClick={() => updateStatus(order.id, "preparing")} disabled={isThisUpdating} className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center">
                           {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Hazırlamaya Başla"}
                         </button>
-                        <button
-                          onClick={() => openRejectModal(order.id)}
-                          disabled={isThisUpdating}
-                          className="py-3 px-6 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          Reddet
+                        <button onClick={() => openRejectModal(order.id)} disabled={isThisUpdating} className="py-3 px-5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2">
+                          <XCircle className="w-4 h-4" /> Reddet
                         </button>
                       </>
                     )}
                     {order.status === "preparing" && (
                       <>
-                        <button
-                          onClick={() => updateStatus(order.id, "on-the-way")}
-                          disabled={isThisUpdating}
-                          className="flex-1 py-3 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                        >
-                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Yola Çıktı Olarak İşaretle"}
+                        <button onClick={() => updateStatus(order.id, "on-the-way")} disabled={isThisUpdating} className="flex-1 py-3 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center">
+                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Yola Çıktı"}
                         </button>
-                        <button
-                          onClick={() => openRejectModal(order.id, "cancel")}
-                          disabled={isThisUpdating}
-                          className="py-3 px-4 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2 whitespace-nowrap"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          İptal Et
+                        <button onClick={() => openRejectModal(order.id, "cancel")} disabled={isThisUpdating} className="py-3 px-5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2">
+                          <XCircle className="w-4 h-4" /> İptal Et
                         </button>
                       </>
                     )}
                     {order.status === "on-the-way" && (
                       <>
-                        <button
-                          onClick={() => updateStatus(order.id, "delivered")}
-                          disabled={isThisUpdating}
-                          className="flex-1 py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center"
-                        >
-                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Teslim Edildi Olarak İşaretle"}
+                        <button onClick={() => updateStatus(order.id, "delivered")} disabled={isThisUpdating} className="flex-1 py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center">
+                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Teslim Edildi"}
                         </button>
-                        <button
-                          onClick={() => openRejectModal(order.id, "cancel")}
-                          disabled={isThisUpdating}
-                          className="py-3 px-4 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2 whitespace-nowrap"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          İptal Et
+                        <button onClick={() => openRejectModal(order.id, "cancel")} disabled={isThisUpdating} className="py-3 px-5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2">
+                          <XCircle className="w-4 h-4" /> İptal Et
                         </button>
                       </>
                     )}
                   </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        </div>
-      )}
+                </div>
+              </motion.div>
+            </>
+          );
+        })()}
+      </AnimatePresence>
 
       {/* Receipt Preview Modal */}
       <AnimatePresence>
