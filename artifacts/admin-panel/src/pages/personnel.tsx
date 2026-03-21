@@ -47,7 +47,7 @@ function workingDaysInMonth(offDays: number[]): number {
 }
 
 function formatCurrency(v: number) {
-  return `₺${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `₺${v.toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
 
 function calcDaily(p: Person): number {
