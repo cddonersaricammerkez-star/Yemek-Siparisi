@@ -12,6 +12,7 @@ import {
   View,
   Alert,
   Modal,
+  TouchableWithoutFeedback,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -392,8 +393,11 @@ export default function CartScreen() {
         animationType="slide"
         onRequestClose={() => setEditingKey(null)}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setEditingKey(null)}>
-          <Pressable style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
+        <View style={styles.modalOverlay}>
+          <TouchableWithoutFeedback onPress={() => setEditingKey(null)}>
+            <View style={StyleSheet.absoluteFillObject} />
+          </TouchableWithoutFeedback>
+          <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>
               {editingKey === "home" ? "🏠 Ev Adresi" : "💼 İş Adresi"}
@@ -420,8 +424,9 @@ export default function CartScreen() {
                 style={[styles.modalSaveBtn, !editingValue.trim() && styles.modalSaveBtnDisabled]}
                 onPress={async () => {
                   if (!editingValue.trim()) return;
+                  const key = editingKey;
                   await saveEdit();
-                  if (editingKey === "home") setSelectedMode("home");
+                  if (key === "home") setSelectedMode("home");
                   else setSelectedMode("work");
                 }}
                 disabled={!editingValue.trim()}
@@ -429,8 +434,8 @@ export default function CartScreen() {
                 <Text style={styles.modalSaveText}>Kaydet</Text>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </View>
   );
