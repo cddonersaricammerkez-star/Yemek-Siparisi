@@ -74,6 +74,8 @@ export default function MenuScreen() {
   const [activeCategory, setActiveCategory] = useState("Tümü");
   const listRef = useRef<FlatList>(null);
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
+  const [closedUntil, setClosedUntil] = useState<Date | null>(null);
+  const [remainingSec, setRemainingSec] = useState<number>(0);
   const [todayHours, setTodayHours] = useState<{ openTime: string; closeTime: string; isOpen: boolean } | null>(null);
   const [activeCampaign, setActiveCampaign] = useState<{ title: string } | null>(null);
   const [socialLinks, setSocialLinks] = useState<{ id: number; platform: string; url: string; label: string | null }[]>([]);
@@ -88,7 +90,12 @@ export default function MenuScreen() {
 
     fetch(`${BASE_URL}/api/restaurant-status`)
       .then(r => r.json())
-      .then(d => setRestaurantOpen(d.isOpen ?? true))
+      .then(d => {
+        setRestaurantOpen(d.isOpen ?? true);
+        const cu = d.closedUntil ? new Date(d.closedUntil) : null;
+        setClosedUntil(cu);
+        if (cu) setRemainingSec(Math.max(0, Math.round((cu.getTime() - Date.now()) / 1000)));
+      })
       .catch(() => setRestaurantOpen(true));
 
     // Bugünün çalışma saatlerini çek (0=Paz, 1=Sal... JS; bizim: 0=Pazartesi=(jsDay+6)%7)
@@ -124,6 +131,18 @@ export default function MenuScreen() {
     const t = setTimeout(runScroll, 600);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!closedUntil || restaurantOpen !== false) return;
+    const tick = () => {
+      const secs = Math.max(0, Math.round((closedUntil.getTime() - Date.now()) / 1000));
+      setRemainingSec(secs);
+      if (secs === 0) setRestaurantOpen(true);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [closedUntil, restaurantOpen]);
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(allItems.map((i) => i.category)));
@@ -203,11 +222,48 @@ export default function MenuScreen() {
           </View>
         )}
 
-        <View style={{ marginTop: 16, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
-          <Text style={{ fontSize: 13, color: "#E65100", textAlign: "center", fontWeight: "600" }}>
-            Lütfen daha sonra tekrar deneyiniz
-          </Text>
-        </View>
+        {closedUntil && remainingSec > 0 ? (
+          <View style={{ marginTop: 20, paddingHorizontal: 24, paddingVertical: 20, backgroundColor: "#FFF3E0", borderRadius: 20, maxWidth: 280, width: "100%", alignItems: "center" }}>
+            <Text style={{ fontSize: 11, color: "#E65100", fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>
+              Tahmini Açılış
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {remainingSec >= 3600 && (
+                <>
+                  <View style={{ alignItems: "center" }}>
+                    <Text style={{ fontSize: 36, fontWeight: "900", color: "#FF5722", fontVariant: ["tabular-nums"] }}>
+                      {String(Math.floor(remainingSec / 3600)).padStart(2, "0")}
+                    </Text>
+                    <Text style={{ fontSize: 10, color: "#E65100", fontWeight: "600" }}>SAAT</Text>
+                  </View>
+                  <Text style={{ fontSize: 30, color: "#FF5722", fontWeight: "900", marginBottom: 12 }}>:</Text>
+                </>
+              )}
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ fontSize: 36, fontWeight: "900", color: "#FF5722", fontVariant: ["tabular-nums"] }}>
+                  {String(Math.floor((remainingSec % 3600) / 60)).padStart(2, "0")}
+                </Text>
+                <Text style={{ fontSize: 10, color: "#E65100", fontWeight: "600" }}>DAKİKA</Text>
+              </View>
+              <Text style={{ fontSize: 30, color: "#FF5722", fontWeight: "900", marginBottom: 12 }}>:</Text>
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ fontSize: 36, fontWeight: "900", color: "#FF5722", fontVariant: ["tabular-nums"] }}>
+                  {String(remainingSec % 60).padStart(2, "0")}
+                </Text>
+                <Text style={{ fontSize: 10, color: "#E65100", fontWeight: "600" }}>SANİYE</Text>
+              </View>
+            </View>
+            <Text style={{ fontSize: 12, color: "#999", marginTop: 10, textAlign: "center" }}>
+              kaldığında otomatik açılacak
+            </Text>
+          </View>
+        ) : (
+          <View style={{ marginTop: 16, paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#FFF3E0", borderRadius: 16, maxWidth: 280 }}>
+            <Text style={{ fontSize: 13, color: "#E65100", textAlign: "center", fontWeight: "600" }}>
+              Lütfen daha sonra tekrar deneyiniz
+            </Text>
+          </View>
+        )}
       </View>
     );
   }
