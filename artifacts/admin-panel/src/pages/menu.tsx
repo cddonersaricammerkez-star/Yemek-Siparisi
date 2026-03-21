@@ -265,9 +265,7 @@ export default function Menu() {
                       </span>
                     )}
                   </div>
-                  <span className="text-sm font-bold text-foreground tabular-nums">
-                    {formatCurrency(items.reduce((s, i) => s + i.price, 0) / items.length)} ort.
-                  </span>
+
                 </button>
 
                 {/* Items Table */}
