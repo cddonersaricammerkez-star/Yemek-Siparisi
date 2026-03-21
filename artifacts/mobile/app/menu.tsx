@@ -94,7 +94,6 @@ export default function MenuScreen() {
   const allItems = restaurant?.menuItems ?? [];
 
   useEffect(() => {
-    if (!activeCampaign) return;
     const runScroll = () => {
       scrollAnim.setValue(320);
       Animated.timing(scrollAnim, {
@@ -105,7 +104,7 @@ export default function MenuScreen() {
     };
     const t = setTimeout(runScroll, 600);
     return () => clearTimeout(t);
-  }, [activeCampaign]);
+  }, []);
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(allItems.map((i) => i.category)));
@@ -232,25 +231,25 @@ export default function MenuScreen() {
         </View>
       </View>
 
-      {/* ── Campaign Banner ── */}
-      {activeCampaign && (
-        <Pressable
-          onPress={() => router.push("/campaigns")}
-          style={styles.campaignBanner}
-        >
-          <Feather name="tag" size={13} color="#fff" />
-          <View style={styles.campaignBannerTrack}>
-            <Animated.Text
-              style={[styles.campaignBannerText, { transform: [{ translateX: scrollAnim }] }]}
-              onLayout={e => { bannerWidth.current = e.nativeEvent.layout.width; }}
-              numberOfLines={1}
-            >
-              🔥 {activeCampaign.title} — Kampanyayı görüntülemek için tıklayın!&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-            </Animated.Text>
-          </View>
-          <Feather name="chevron-right" size={13} color="#fff" />
-        </Pressable>
-      )}
+      {/* ── Campaign Banner ── always visible ── */}
+      <Pressable
+        onPress={() => router.push("/campaigns")}
+        style={styles.campaignBanner}
+      >
+        <Feather name="tag" size={13} color="#fff" />
+        <View style={styles.campaignBannerTrack}>
+          <Animated.Text
+            style={[styles.campaignBannerText, { transform: [{ translateX: scrollAnim }] }]}
+            onLayout={e => { bannerWidth.current = e.nativeEvent.layout.width; }}
+            numberOfLines={1}
+          >
+            {activeCampaign
+              ? `🔥 ${activeCampaign.title} — Kampanyayı görüntülemek için tıklayın!          `
+              : "🎯 Kampanyaları buradan takip edin — Güncel fırsatları kaçırmayın!          "}
+          </Animated.Text>
+        </View>
+        <Feather name="chevron-right" size={13} color="#fff" />
+      </Pressable>
 
       {/* ── Category Tabs ── */}
       <View style={styles.categoryBar}>

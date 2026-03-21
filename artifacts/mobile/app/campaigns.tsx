@@ -103,8 +103,12 @@ export default function CampaignsScreen() {
         </View>
       ) : !campaign || campaign.items.length === 0 ? (
         <View style={styles.center}>
-          <Feather name="tag" size={48} color={C.textMuted} />
-          <Text style={styles.emptyText}>Aktif kampanya bulunamadı</Text>
+          <View style={styles.emptyIcon}>
+            <Feather name="tag" size={36} color={C.tint} />
+          </View>
+          <Text style={styles.emptyTitle}>Çok Yakında!</Text>
+          <Text style={styles.emptyText}>Kampanyalarımız çok yakında{"\n"}bu alanda olacak.</Text>
+          <Text style={styles.emptySubText}>Güncel fırsatları kaçırmamak için{"\n"}bizi takip etmeye devam edin.</Text>
         </View>
       ) : (
         <FlatList
@@ -184,8 +188,16 @@ const styles = StyleSheet.create({
   },
   backBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   headerTitle: { fontSize: 17, fontWeight: "800", color: C.text },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  emptyText: { fontSize: 15, color: C.textMuted, fontWeight: "600" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 32 },
+  emptyIcon: {
+    width: 80, height: 80, borderRadius: 24,
+    backgroundColor: C.tint + "15",
+    alignItems: "center", justifyContent: "center",
+    marginBottom: 4,
+  },
+  emptyTitle: { fontSize: 22, fontWeight: "900", color: C.text, textAlign: "center" },
+  emptyText: { fontSize: 15, color: C.textSecondary, fontWeight: "600", textAlign: "center", lineHeight: 22 },
+  emptySubText: { fontSize: 13, color: C.textMuted, fontWeight: "500", textAlign: "center", lineHeight: 20, marginTop: 4 },
   list: { padding: 16, gap: 14 },
   card: {
     backgroundColor: C.card,
