@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { X, Tag, Search, CheckSquare, Square, Loader2, Trash2, Plus, PlusCircle } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { X, Tag, Search, CheckSquare, Square, Loader2, Trash2, Plus, PlusCircle, ImagePlus, Image } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/format";
 
@@ -20,6 +20,9 @@ interface CustomItem {
   name: string;
   price: string;
   category: string;
+  imageUrl: string | null;
+  imagePreview: string | null;
+  uploading: boolean;
 }
 
 interface SelectedMenuEntry {
@@ -43,6 +46,23 @@ function imageServingUrl(url: string | null | undefined) {
   return `${API}/storage${url}`;
 }
 
+async function uploadImage(file: File): Promise<string> {
+  const metaRes = await fetch(`${API}/storage/uploads/request-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || "image/jpeg" }),
+  });
+  if (!metaRes.ok) throw new Error("URL alınamadı");
+  const { uploadURL, objectPath } = await metaRes.json();
+  const putRes = await fetch(uploadURL, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": file.type || "image/jpeg" },
+  });
+  if (!putRes.ok) throw new Error("Yükleme başarısız");
+  return objectPath as string;
+}
+
 export function CampaignModal({ onClose }: Props) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
@@ -53,6 +73,7 @@ export function CampaignModal({ onClose }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const { toast } = useToast();
 
   useEffect(() => {
@@ -98,15 +119,32 @@ export function CampaignModal({ onClose }: Props) {
       name: "",
       price: "",
       category: "Özel",
+      imageUrl: null,
+      imagePreview: null,
+      uploading: false,
     }]);
   };
 
-  const updateCustomItem = (key: string, field: keyof Omit<CustomItem, "_key">, val: string) => {
+  const updateCustomItem = (key: string, field: keyof Omit<CustomItem, "_key" | "imageUrl" | "imagePreview" | "uploading">, val: string) => {
     setCustomItems(prev => prev.map(c => c._key === key ? { ...c, [field]: val } : c));
   };
 
   const removeCustomItem = (key: string) => {
     setCustomItems(prev => prev.filter(c => c._key !== key));
+  };
+
+  const handleCustomImageChange = async (key: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const preview = URL.createObjectURL(file);
+    setCustomItems(prev => prev.map(c => c._key === key ? { ...c, imagePreview: preview, uploading: true } : c));
+    try {
+      const objectPath = await uploadImage(file);
+      setCustomItems(prev => prev.map(c => c._key === key ? { ...c, imageUrl: objectPath, uploading: false } : c));
+    } catch {
+      toast({ title: "Resim yüklenemedi", variant: "destructive" });
+      setCustomItems(prev => prev.map(c => c._key === key ? { ...c, imagePreview: null, uploading: false } : c));
+    }
   };
 
   const handleSave = async () => {
@@ -124,6 +162,7 @@ export function CampaignModal({ onClose }: Props) {
       name: c.name.trim(),
       price: parseFloat(c.price),
       category: c.category.trim() || "Özel",
+      imageUrl: c.imageUrl || undefined,
     }));
 
     const allItems = [...menuEntries, ...customEntries];
@@ -195,7 +234,7 @@ export function CampaignModal({ onClose }: Props) {
           </div>
         ) : (
           <>
-            {/* Top controls (non-scrolling) */}
+            {/* Top controls */}
             <div className="p-5 border-b border-border space-y-3 flex-shrink-0">
               {campaign && (
                 <div className="flex items-center justify-between p-3 bg-primary/8 border border-primary/20 rounded-xl">
@@ -238,7 +277,7 @@ export function CampaignModal({ onClose }: Props) {
             {/* Scrollable section */}
             <div className="overflow-y-auto flex-1 p-4 space-y-6">
 
-              {/* Custom items section */}
+              {/* Custom items */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Menüde Olmayan Özel Ürünler</p>
@@ -260,37 +299,78 @@ export function CampaignModal({ onClose }: Props) {
                     Menüde olmayan özel ürün ekle
                   </button>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {customItems.map(c => (
-                      <div key={c._key} className="flex gap-2 items-start p-3 border-2 border-primary/20 bg-primary/5 rounded-xl">
-                        <div className="flex-1 grid grid-cols-3 gap-2">
-                          <input
-                            value={c.name}
-                            onChange={e => updateCustomItem(c._key, "name", e.target.value)}
-                            placeholder="Ürün adı *"
-                            className="col-span-2 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
-                          <input
-                            value={c.price}
-                            onChange={e => updateCustomItem(c._key, "price", e.target.value)}
-                            placeholder="Fiyat ₺ *"
-                            type="number"
-                            min="0"
-                            className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
-                          <input
-                            value={c.category}
-                            onChange={e => updateCustomItem(c._key, "category", e.target.value)}
-                            placeholder="Kategori"
-                            className="col-span-3 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
+                      <div key={c._key} className="p-3 border-2 border-primary/20 bg-primary/5 rounded-xl">
+                        <div className="flex gap-3">
+                          {/* Image upload */}
+                          <div className="flex-shrink-0">
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="hidden"
+                              ref={el => { fileInputRefs.current[c._key] = el; }}
+                              onChange={e => handleCustomImageChange(c._key, e)}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => fileInputRefs.current[c._key]?.click()}
+                              disabled={c.uploading}
+                              className="w-20 h-20 rounded-xl border-2 border-dashed border-border bg-secondary/50 hover:border-primary/50 hover:bg-primary/5 transition-all flex flex-col items-center justify-center gap-1 overflow-hidden relative group"
+                            >
+                              {c.uploading ? (
+                                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                              ) : c.imagePreview ? (
+                                <>
+                                  <img
+                                    src={c.imagePreview}
+                                    alt="önizleme"
+                                    className="absolute inset-0 w-full h-full object-cover rounded-xl"
+                                  />
+                                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center">
+                                    <ImagePlus className="w-5 h-5 text-white" />
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <ImagePlus className="w-5 h-5 text-muted-foreground" />
+                                  <span className="text-[10px] text-muted-foreground font-medium">Resim</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          {/* Fields */}
+                          <div className="flex-1 grid grid-cols-2 gap-2">
+                            <input
+                              value={c.name}
+                              onChange={e => updateCustomItem(c._key, "name", e.target.value)}
+                              placeholder="Ürün adı *"
+                              className="col-span-2 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                            <input
+                              value={c.price}
+                              onChange={e => updateCustomItem(c._key, "price", e.target.value)}
+                              placeholder="Fiyat ₺ *"
+                              type="number"
+                              min="0"
+                              className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                            <input
+                              value={c.category}
+                              onChange={e => updateCustomItem(c._key, "category", e.target.value)}
+                              placeholder="Kategori"
+                              className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                          </div>
+
+                          <button
+                            onClick={() => removeCustomItem(c._key)}
+                            className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors self-start"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
                         </div>
-                        <button
-                          onClick={() => removeCustomItem(c._key)}
-                          className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors mt-0.5"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
                       </div>
                     ))}
                   </div>
@@ -329,7 +409,9 @@ export function CampaignModal({ onClose }: Props) {
                               {img ? (
                                 <img src={img} alt={item.name} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
                               ) : (
-                                <div className="w-10 h-10 rounded-lg bg-secondary flex-shrink-0" />
+                                <div className="w-10 h-10 rounded-lg bg-secondary flex-shrink-0 flex items-center justify-center">
+                                  <Image className="w-4 h-4 text-muted-foreground/40" />
+                                </div>
                               )}
                               <div className="flex-1 min-w-0">
                                 <p className="font-semibold text-sm text-foreground truncate">{item.name}</p>

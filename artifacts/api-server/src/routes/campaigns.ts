@@ -56,7 +56,7 @@ router.get("/campaigns/active", async (_req, res) => {
           price: stored.price,
           discountPrice: null,
           category: stored.category || "Özel",
-          imageUrl: null,
+          imageUrl: stored.imageUrl || null,
           campaignLabel: stored.label || null,
         };
       }
@@ -81,6 +81,7 @@ const customItemEntrySchema = z.object({
   price: z.number().positive(),
   category: z.string().optional(),
   label: z.string().optional(),
+  imageUrl: z.string().optional(),
 });
 
 const campaignSchema = z.object({
