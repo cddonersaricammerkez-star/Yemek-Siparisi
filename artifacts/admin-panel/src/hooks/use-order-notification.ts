@@ -1,9 +1,8 @@
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef } from "react";
 
 function playDingSound() {
   try {
     const ctx = new AudioContext();
-
     const playNote = (freq: number, startTime: number, duration: number, gain: number) => {
       const osc = ctx.createOscillator();
       const gainNode = ctx.createGain();
@@ -17,15 +16,13 @@ function playDingSound() {
       osc.start(startTime);
       osc.stop(startTime + duration);
     };
-
     const now = ctx.currentTime;
     playNote(880, now, 0.4, 0.5);
     playNote(1100, now + 0.18, 0.4, 0.4);
     playNote(1320, now + 0.36, 0.6, 0.35);
-
     setTimeout(() => ctx.close(), 2000);
   } catch {
-    // AudioContext blocked or unsupported
+    // AudioContext not available
   }
 }
 
@@ -34,67 +31,53 @@ export function useOrderNotification(
   onNewOrder?: () => void
 ) {
   const knownIdsRef = useRef<Set<number> | null>(null);
-  const repeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const onNewOrderRef = useRef(onNewOrder);
   onNewOrderRef.current = onNewOrder;
 
-  const stopRepeating = useCallback(() => {
-    if (repeatIntervalRef.current !== null) {
-      clearInterval(repeatIntervalRef.current);
-      repeatIntervalRef.current = null;
-    }
-  }, []);
-
-  const startRepeating = useCallback(() => {
-    if (repeatIntervalRef.current !== null) return;
-    playDingSound();
-    onNewOrderRef.current?.();
-    repeatIntervalRef.current = setInterval(() => {
-      playDingSound();
-    }, 3000);
-  }, []);
-
-  const checkNewOrders = useCallback(
-    (currentOrders: Array<{ id: number; status: string }>) => {
-      const currentPendingIds = new Set(
-        currentOrders.filter((o) => o.status === "pending").map((o) => o.id)
-      );
-
-      // First load — just record existing IDs, no alert
-      if (knownIdsRef.current === null) {
-        knownIdsRef.current = currentPendingIds;
-        // If there are already pending orders on first load, start repeating
-        if (currentPendingIds.size > 0) {
-          startRepeating();
-        }
-        return;
-      }
-
-      const hasNew = [...currentPendingIds].some(
-        (id) => !knownIdsRef.current!.has(id)
-      );
-
-      if (hasNew) {
-        // New order arrived — start/restart the repeating alert
-        stopRepeating();
-        startRepeating();
-      } else if (currentPendingIds.size === 0) {
-        // All pending orders handled — stop alerts
-        stopRepeating();
-      }
-
-      knownIdsRef.current = currentPendingIds;
-    },
-    [startRepeating, stopRepeating]
-  );
-
   useEffect(() => {
     if (!orders) return;
-    checkNewOrders(orders);
-  }, [orders, checkNewOrders]);
 
-  // Clean up interval on unmount
+    const pendingIds = new Set(
+      orders.filter((o) => o.status === "pending").map((o) => o.id)
+    );
+
+    const stopAlert = () => {
+      if (intervalRef.current !== null) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+
+    const startAlert = () => {
+      stopAlert();
+      playDingSound();
+      onNewOrderRef.current?.();
+      intervalRef.current = setInterval(playDingSound, 3000);
+    };
+
+    // First load: record current state, alert if already pending
+    if (knownIdsRef.current === null) {
+      knownIdsRef.current = pendingIds;
+      if (pendingIds.size > 0) startAlert();
+      return;
+    }
+
+    const hasNewOrder = [...pendingIds].some((id) => !knownIdsRef.current!.has(id));
+
+    if (hasNewOrder) {
+      startAlert();
+    } else if (pendingIds.size === 0) {
+      stopAlert();
+    }
+
+    knownIdsRef.current = pendingIds;
+  }, [orders]);
+
+  // Cleanup on unmount
   useEffect(() => {
-    return () => stopRepeating();
-  }, [stopRepeating]);
+    return () => {
+      if (intervalRef.current !== null) clearInterval(intervalRef.current);
+    };
+  }, []);
 }
