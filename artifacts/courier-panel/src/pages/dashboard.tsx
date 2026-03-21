@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare } from "lucide-react";
 
 const API = "/api";
 
@@ -21,6 +21,27 @@ function playAlertSound() {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.22);
       osc.start(ctx.currentTime + t);
       osc.stop(ctx.currentTime + t + 0.23);
+    });
+    setTimeout(() => ctx.close(), 2000);
+  } catch {}
+}
+
+function playMessageSound() {
+  try {
+    const ctx = new AudioContext();
+    const notes = [523, 659, 784, 1047];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
+      gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.12);
+      gain.gain.linearRampToValueAtTime(0.35, ctx.currentTime + i * 0.12 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.18);
+      osc.start(ctx.currentTime + i * 0.12);
+      osc.stop(ctx.currentTime + i * 0.12 + 0.2);
     });
     setTimeout(() => ctx.close(), 2000);
   } catch {}
@@ -89,6 +110,11 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   const [restaurantRating, setRestaurantRating] = useState<{ average: number; count: number } | null>(null);
   const [courierRating, setCourierRating] = useState<{ average: number; count: number } | null>(null);
+
+  type CNotif = { id: number; message: string; sentAt: string };
+  const [pendingNotifs, setPendingNotifs] = useState<CNotif[]>([]);
+  const [activeNotif, setActiveNotif] = useState<CNotif | null>(null);
+  const knownNotifIds = useRef<Set<number>>(new Set());
 
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
@@ -178,6 +204,30 @@ export default function Dashboard({ courier, onLogout }: Props) {
     return () => clearInterval(interval);
   }, [courier.id]);
 
+  useEffect(() => {
+    let firstLoad = true;
+    const fetchNotifs = async () => {
+      try {
+        const res = await fetch(`${API}/courier-notifications/unread/${courier.id}`);
+        if (!res.ok) return;
+        const data: CNotif[] = await res.json();
+        const newOnes = data.filter(n => !knownNotifIds.current.has(n.id));
+        newOnes.forEach(n => knownNotifIds.current.add(n.id));
+        if (newOnes.length > 0) {
+          if (!firstLoad) playMessageSound();
+          setPendingNotifs(prev => {
+            const existingIds = new Set(prev.map(p => p.id));
+            return [...prev, ...newOnes.filter(n => !existingIds.has(n.id))];
+          });
+        }
+        firstLoad = false;
+      } catch {}
+    };
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 5000);
+    return () => clearInterval(interval);
+  }, [courier.id]);
+
   const handleDepart = async (orderId: number) => {
     setDepartingId(orderId);
     try {
@@ -243,6 +293,25 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const deliveredOrders = orders.filter(o => o.status === "delivered");
   const cancelledOrders = orders.filter(o => o.status === "rejected");
 
+  const handleMarkRead = async (notif: CNotif) => {
+    try {
+      await fetch(`${API}/courier-notifications/${notif.id}/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courierId: courier.id }),
+      });
+    } catch {}
+    setPendingNotifs(prev => prev.filter(n => n.id !== notif.id));
+    setActiveNotif(null);
+  };
+
+  // Show next pending notif when activeNotif is null
+  useEffect(() => {
+    if (!activeNotif && pendingNotifs.length > 0) {
+      setActiveNotif(pendingNotifs[0]);
+    }
+  }, [pendingNotifs, activeNotif]);
+
   const formatTime = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -261,6 +330,46 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   return (
     <div className="min-h-screen bg-secondary/50">
+
+      {/* Mesaj Bildirimi Modal */}
+      {activeNotif && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="relative z-10 w-full max-w-sm bg-white dark:bg-card rounded-3xl shadow-2xl border-2 border-primary/30 overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="bg-primary px-5 py-4 flex items-center gap-3">
+              <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center flex-shrink-0">
+                <MessageSquare className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <p className="text-white font-black text-base leading-tight">Yönetimden Mesaj</p>
+                <p className="text-white/70 text-xs mt-0.5">
+                  {new Date(activeNotif.sentAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+                </p>
+              </div>
+              {pendingNotifs.length > 1 && (
+                <span className="ml-auto bg-white/20 text-white text-xs font-bold px-2.5 py-1 rounded-full">
+                  {pendingNotifs.length} mesaj
+                </span>
+              )}
+            </div>
+            <div className="px-5 py-6">
+              <p className="text-foreground text-base leading-relaxed font-medium whitespace-pre-wrap">
+                {activeNotif.message}
+              </p>
+            </div>
+            <div className="px-5 pb-5">
+              <button
+                onClick={() => handleMarkRead(activeNotif)}
+                className="w-full py-3.5 bg-primary text-white font-black rounded-2xl hover:bg-primary/90 active:scale-95 transition-all text-base flex items-center justify-center gap-2 shadow-md"
+              >
+                <CheckCheck className="w-5 h-5" />
+                Okudum, Tamam
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="bg-card border-b border-border sticky top-0 z-40 shadow-sm">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">

@@ -13,6 +13,7 @@ import socialLinksRouter from "./social-links";
 import personnelRouter from "./personnel";
 import messagesRouter from "./messages";
 import ratingsRouter from "./ratings";
+import courierNotificationsRouter from "./courier-notifications";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(socialLinksRouter);
 router.use(personnelRouter);
 router.use(messagesRouter);
 router.use(ratingsRouter);
+router.use(courierNotificationsRouter);
 
 export default router;

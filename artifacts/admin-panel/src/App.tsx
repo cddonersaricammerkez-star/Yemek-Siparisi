@@ -18,6 +18,7 @@ import SocialMedia from "@/pages/social-media";
 import CostTable from "@/pages/cost-table";
 import Personnel from "@/pages/personnel";
 import Settings from "@/pages/settings";
+import Messages from "@/pages/messages";
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/personnel" component={Personnel} />
         <Route path="/working-hours" component={WorkingHours} />
         <Route path="/social-media" component={SocialMedia} />
+        <Route path="/messages" component={Messages} />
         <Route path="/settings">
           {() => <Settings currentUserId={user.id} />}
         </Route>
