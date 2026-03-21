@@ -169,7 +169,7 @@ export default function Orders() {
   .address{font-size:11px;margin:4px 0;word-break:break-word}
   .note{font-size:11px;font-style:italic;margin-top:2px;color:#333}
   .payment{font-size:11px;margin-top:2px}
-  @media print{@page{margin:0;size:80mm auto}}
+  @media print{@page{margin:0;size:80mm auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
 <div class="center"><div class="title">ÇD DÖNER</div><div class="subtitle">SARIÇAM MERKEZ</div></div>
 <div class="divider"></div>
@@ -193,7 +193,7 @@ export default function Orders() {
 <div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
 ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 <div class="divider"></div>
-<div class="center" style="font-size:11px;margin-top:4px">Afiyet olsun!</div>
+<div class="center" style="font-size:11px;margin-top:4px;margin-bottom:0;padding-bottom:0">Afiyet olsun!</div>
 </body></html>`;
 
     // Remove any leftover print iframe
