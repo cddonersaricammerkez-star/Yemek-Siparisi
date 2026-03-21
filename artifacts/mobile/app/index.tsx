@@ -51,8 +51,8 @@ export default function LoginScreen() {
       style={[
         styles.container,
         {
-          paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0),
-          paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0),
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
         },
       ]}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
