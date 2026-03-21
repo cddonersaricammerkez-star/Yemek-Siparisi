@@ -164,7 +164,7 @@ export default function Accounting() {
       {/* Header + Period Tabs */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Muhasebe & Raporlar</h1>
+          <h1 className="text-3xl font-display font-bold text-foreground">Raporlar</h1>
           <p className="text-muted-foreground mt-1">Finansal durumunuzu ve sipariş analizlerini inceleyin.</p>
         </div>
         <div className="bg-secondary p-1.5 rounded-xl border border-border flex gap-1">

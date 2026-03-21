@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/orders", label: "Siparişler", icon: ShoppingBag },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
-  { href: "/accounting", label: "Muhasebe", icon: PieChart },
+  { href: "/accounting", label: "Raporlar", icon: PieChart },
   { href: "/couriers", label: "Kuryeler", icon: Bike },
   { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
   { href: "/working-hours", label: "Çalışma Saatleri", icon: Clock },
