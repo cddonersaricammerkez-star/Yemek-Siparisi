@@ -180,17 +180,18 @@ export default function Accounting() {
         <meta charset="UTF-8" />
         <title>Günlük Satış Raporu — ${today}</title>
         <style>
+          @page { margin: 4mm 6mm; size: auto; }
           * { box-sizing: border-box; margin: 0; padding: 0; }
-          body { font-family: Arial, sans-serif; font-size: 12px; color: #111; padding: 24px; }
-          h1 { font-size: 18px; font-weight: bold; margin-bottom: 4px; }
-          p.sub { font-size: 11px; color: #666; margin-bottom: 20px; }
+          body { font-family: Arial, sans-serif; font-size: 11px; color: #000; }
+          h1 { font-size: 14px; font-weight: bold; margin-bottom: 1px; }
+          p.sub { font-size: 10px; color: #555; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
           table { width: 100%; border-collapse: collapse; }
-          th { background: #f3f3f3; text-align: left; padding: 8px 10px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #ddd; }
-          td { padding: 7px 10px; border-bottom: 1px solid #eee; }
-          tr:last-child td { border-bottom: none; }
-          .num { text-align: right; }
-          .total-row td { font-weight: bold; font-size: 13px; background: #fff8f0; border-top: 2px solid #FF5722; }
-          .total-label { font-size: 13px; color: #FF5722; }
+          th { text-align: left; padding: 4px 5px; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1px solid #000; border-top: 1px solid #000; }
+          th.num { text-align: right; }
+          td { padding: 3px 5px; font-size: 11px; border-bottom: 1px dotted #ccc; }
+          td.num { text-align: right; }
+          .total-row td { font-weight: bold; font-size: 12px; border-top: 1.5px solid #000; border-bottom: none; padding-top: 5px; padding-bottom: 2px; }
+          .total-label { color: #000; }
         </style>
       </head>
       <body>
@@ -569,40 +570,34 @@ export default function Accounting() {
       {/* Gizli yazdırma alanı */}
       <div style={{ display: "none" }}>
         <div ref={printRef}>
-          <h1 style={{ fontSize: "18px", fontWeight: "bold", marginBottom: "4px" }}>ÇD Döner — Günlük Satış Raporu</h1>
-          <p className="sub" style={{ fontSize: "11px", color: "#666", marginBottom: "20px" }}>
-            {format(new Date(), "dd MMMM yyyy", { locale: tr })}
-          </p>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <h1>ÇD Döner — Günlük Satış Raporu</h1>
+          <p className="sub">{format(new Date(), "dd MMMM yyyy", { locale: tr })}</p>
+          <table>
             <thead>
               <tr>
-                <th style={{ textAlign: "left", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>#</th>
-                <th style={{ textAlign: "left", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Ürün Adı</th>
-                <th style={{ textAlign: "right", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Birim Fiyat</th>
-                <th style={{ textAlign: "right", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Adet</th>
-                <th style={{ textAlign: "right", padding: "8px 10px", fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: "2px solid #ddd", background: "#f3f3f3" }}>Toplam</th>
+                <th>#</th>
+                <th>Ürün Adı</th>
+                <th className="num">Birim Fiyat</th>
+                <th className="num">Adet</th>
+                <th className="num">Toplam</th>
               </tr>
             </thead>
             <tbody>
               {dailyProductReport.map((p, idx) => (
                 <tr key={p.name}>
-                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee" }}>{idx + 1}</td>
-                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", fontWeight: 600 }}>{p.name}</td>
-                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", color: "#666" }}>{formatCurrencyInt(p.unitPrice)}</td>
-                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", fontWeight: "bold" }}>{p.qty}</td>
-                  <td style={{ padding: "7px 10px", borderBottom: "1px solid #eee", textAlign: "right", fontWeight: "bold" }}>{formatCurrencyInt(p.total)}</td>
+                  <td>{idx + 1}</td>
+                  <td>{p.name}</td>
+                  <td className="num">{formatCurrencyInt(p.unitPrice)}</td>
+                  <td className="num">{p.qty}</td>
+                  <td className="num">{formatCurrencyInt(p.total)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr>
-                <td colSpan={3} style={{ padding: "10px 10px", fontWeight: "bold", fontSize: "13px", color: "#FF5722", borderTop: "2px solid #FF5722", background: "#fff8f0" }}>Genel Toplam</td>
-                <td style={{ padding: "10px 10px", fontWeight: "bold", fontSize: "13px", textAlign: "right", borderTop: "2px solid #FF5722", background: "#fff8f0" }}>
-                  {dailyProductReport.reduce((a, p) => a + p.qty, 0)}
-                </td>
-                <td style={{ padding: "10px 10px", fontWeight: "bold", fontSize: "14px", color: "#FF5722", textAlign: "right", borderTop: "2px solid #FF5722", background: "#fff8f0" }}>
-                  {formatCurrencyInt(dailyGrandTotal)}
-                </td>
+              <tr className="total-row">
+                <td colSpan={3} className="total-label">Genel Toplam</td>
+                <td className="num">{dailyProductReport.reduce((a, p) => a + p.qty, 0)}</td>
+                <td className="num">{formatCurrencyInt(dailyGrandTotal)}</td>
               </tr>
             </tfoot>
           </table>
