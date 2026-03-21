@@ -112,9 +112,10 @@ export default function Orders() {
 
     const rows = items.map(it => {
       return `<tr>
-        <td style="width:50%">${it.name}</td>
-        <td style="text-align:center;width:15%">${it.quantity}</td>
-        <td style="text-align:right;width:35%">${fmt(it.price * it.quantity)}</td>
+        <td style="width:38%">${it.name}</td>
+        <td style="text-align:center;width:12%">${it.quantity}</td>
+        <td style="text-align:right;width:25%">${fmt(it.price)}</td>
+        <td style="text-align:right;width:25%">${fmt(it.price * it.quantity)}</td>
       </tr>`;
     }).join("");
 
@@ -146,7 +147,7 @@ export default function Orders() {
 <div class="info">Telefon    : ${order.phoneNumber}</div>
 <div class="divider"></div>
 <table>
-  <thead><tr><td style="width:50%"><b>Ürün</b></td><td style="text-align:center;width:15%"><b>Adet</b></td><td style="text-align:right;width:35%"><b>Fiyat</b></td></tr></thead>
+  <thead><tr><td style="width:38%"><b>Ürün</b></td><td style="text-align:center;width:12%"><b>Adet</b></td><td style="text-align:right;width:25%"><b>Fiyat</b></td><td style="text-align:right;width:25%"><b>Toplam</b></td></tr></thead>
   <tbody>${rows}</tbody>
 </table>
 <div class="divider"></div>
