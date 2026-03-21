@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -83,6 +83,10 @@ export default function Orders() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyDays, setHistoryDays] = useState<{ date: string; total: string; revenue: string }[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [courierRejectAlert, setCourierRejectAlert] = useState<{
+    orderId: number; orderNum: number | null; reason: string | null;
+  } | null>(null);
+  const seenRejectedIds = useRef<Set<number>>(new Set());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const couriers = useCouriers();
@@ -90,6 +94,51 @@ export default function Orders() {
   const { orders, isLoading, refetch } = useOrdersByDate(viewDate);
 
   const isToday = viewDate === todayStr();
+
+  const playAlertSound = () => {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const play = (freq: number, start: number, dur: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        osc.type = "square";
+        gain.gain.setValueAtTime(0, ctx.currentTime + start);
+        gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + start + 0.02);
+        gain.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+        osc.start(ctx.currentTime + start);
+        osc.stop(ctx.currentTime + start + dur + 0.05);
+      };
+      play(880, 0, 0.15);
+      play(660, 0.2, 0.15);
+      play(880, 0.4, 0.15);
+      play(660, 0.6, 0.15);
+      play(440, 0.8, 0.3);
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!isToday) return;
+    const twoMinutesAgo = Date.now() - 2 * 60 * 1000;
+    for (const order of orders) {
+      if (
+        order.courierRejectedAt &&
+        !seenRejectedIds.current.has(order.id) &&
+        new Date(order.courierRejectedAt).getTime() > twoMinutesAgo
+      ) {
+        seenRejectedIds.current.add(order.id);
+        playAlertSound();
+        setCourierRejectAlert({
+          orderId: order.id,
+          orderNum: order.dailyNumber ?? order.id,
+          reason: order.courierRejectionReason ?? null,
+        });
+        break;
+      }
+    }
+  }, [orders, isToday]);
 
   const loadHistory = () => {
     setHistoryLoading(true);
@@ -888,6 +937,74 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
             </motion.div>
           );
         })()}
+      </AnimatePresence>
+
+      {/* Courier Reject Alert Modal */}
+      <AnimatePresence>
+        {courierRejectAlert && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              className="fixed inset-0 z-[61] flex items-center justify-center p-4"
+            >
+              <div className="bg-card w-full max-w-sm rounded-3xl border border-border shadow-2xl p-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/30 rounded-2xl flex items-center justify-center flex-shrink-0 animate-pulse">
+                    <AlertTriangle className="w-6 h-6 text-amber-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-foreground text-lg">Kurye Reddetti!</h3>
+                    <p className="text-sm text-muted-foreground">
+                      #{courierRejectAlert.orderNum} numaralı sipariş
+                    </p>
+                  </div>
+                </div>
+
+                {courierRejectAlert.reason && (
+                  <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-3 mb-4">
+                    <p className="text-xs font-bold text-amber-600 uppercase mb-1">Red Nedeni</p>
+                    <p className="text-sm text-amber-800 dark:text-amber-300 font-medium">
+                      {courierRejectAlert.reason}
+                    </p>
+                  </div>
+                )}
+
+                <p className="text-sm text-muted-foreground mb-5">
+                  Başka bir kuryeye atamak ister misiniz?
+                </p>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setCourierRejectAlert(null)}
+                    className="flex-1 py-3 font-semibold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
+                  >
+                    Hayır, Sonra
+                  </button>
+                  <button
+                    onClick={() => {
+                      const order = orders.find(o => o.id === courierRejectAlert.orderId);
+                      if (order) setSelectedOrder(order);
+                      setCourierRejectAlert(null);
+                    }}
+                    className="flex-1 py-3 font-bold rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Bike className="w-4 h-4" />
+                    Evet, Ata
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
       </AnimatePresence>
     </div>
   );

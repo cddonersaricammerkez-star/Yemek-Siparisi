@@ -274,6 +274,7 @@ router.patch("/orders/:id/courier-reject", async (req, res) => {
     const id = Number(req.params.id);
     const parsed = z.object({
       courierId: z.number().int(),
+      courierRejectionReason: z.string().optional(),
     }).safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz veri" });
@@ -286,7 +287,12 @@ router.patch("/orders/:id/courier-reject", async (req, res) => {
     }
     const [order] = await db
       .update(ordersTable)
-      .set({ courierId: null, status: "preparing" })
+      .set({
+        courierId: null,
+        status: "preparing",
+        courierRejectionReason: parsed.data.courierRejectionReason ?? null,
+        courierRejectedAt: new Date(),
+      })
       .where(eq(ordersTable.id, id))
       .returning();
     res.json(order);

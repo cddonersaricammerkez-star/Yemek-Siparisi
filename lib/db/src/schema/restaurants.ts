@@ -52,6 +52,8 @@ export const ordersTable = pgTable("orders", {
   status: text("status").notNull().default("pending"),
   rejectionReason: text("rejection_reason"),
   adminUpdated: boolean("admin_updated").notNull().default(false),
+  courierRejectionReason: text("courier_rejection_reason"),
+  courierRejectedAt: timestamp("courier_rejected_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

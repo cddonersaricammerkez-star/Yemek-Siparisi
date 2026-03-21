@@ -65,6 +65,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [confirmRejectId, setConfirmRejectId] = useState<number | null>(null);
   const [deliveringId, setDeliveringId] = useState<number | null>(null);
   const [confirmDeliverId, setConfirmDeliverId] = useState<number | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [newOrderAlert, setNewOrderAlert] = useState(false);
@@ -126,11 +127,12 @@ export default function Dashboard({ courier, onLogout }: Props) {
       const res = await fetch(`${API}/orders/${orderId}/courier-reject`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ courierId: courier.id }),
+        body: JSON.stringify({ courierId: courier.id, courierRejectionReason: rejectReason.trim() || undefined }),
       });
       if (res.ok) {
         setOrders(prev => prev.filter(o => o.id !== orderId));
         setConfirmRejectId(null);
+        setRejectReason("");
       }
     } finally {
       setRejectingId(null);
@@ -359,12 +361,24 @@ export default function Dashboard({ courier, onLogout }: Props) {
                 <p className="text-sm text-muted-foreground">#{confirmRejectId} numaralı sipariş</p>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground mb-5">
+            <p className="text-sm text-muted-foreground mb-3">
               Bu siparişi reddederseniz sipariş tekrar atanmayı bekleyecek. Emin misiniz?
             </p>
+            <div className="mb-5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">
+                Red Nedeni <span className="font-normal">(isteğe bağlı)</span>
+              </label>
+              <textarea
+                value={rejectReason}
+                onChange={e => setRejectReason(e.target.value)}
+                placeholder="Örn: Araç arızalandı, bölge dışında..."
+                rows={3}
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-destructive/30 focus:border-destructive/50"
+              />
+            </div>
             <div className="flex gap-3">
               <button
-                onClick={() => setConfirmRejectId(null)}
+                onClick={() => { setConfirmRejectId(null); setRejectReason(""); }}
                 className="flex-1 py-3 font-bold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
               >
                 Vazgeç
