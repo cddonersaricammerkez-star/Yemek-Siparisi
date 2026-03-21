@@ -1,12 +1,35 @@
-import { useState, useRef, useEffect } from "react";
-import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, Eye } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, Eye, History, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+
+function todayStr() {
+  return new Date().toLocaleDateString("fr-CA");
+}
+
+function useOrdersByDate(date: string) {
+  const [orders, setOrders] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetch_ = useCallback(() => {
+    setIsLoading(true);
+    fetch(`/api/orders/admin?date=${date}`)
+      .then(r => r.json())
+      .then(data => { setOrders(Array.isArray(data) ? data : []); setIsLoading(false); })
+      .catch(() => setIsLoading(false));
+  }, [date]);
+
+  useEffect(() => {
+    fetch_();
+    const id = setInterval(fetch_, 30000);
+    return () => clearInterval(id);
+  }, [fetch_]);
+
+  return { orders, isLoading, refetch: fetch_ };
+}
 
 type Courier = { id: number; firstName: string; lastName: string; phone: string; isActive: boolean };
 
@@ -52,16 +75,27 @@ export default function Orders() {
   const [assigningId, setAssigningId] = useState<number | null>(null);
   const [previewOrder, setPreviewOrder] = useState<any | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [viewDate, setViewDate] = useState<string>(todayStr());
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyDays, setHistoryDays] = useState<{ date: string; total: string; revenue: string }[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
-  const queryClient = useQueryClient();
   const couriers = useCouriers();
 
-  const { data: orders = [], isLoading } = useListAdminOrders({
-    query: { refetchInterval: 30000 }
-  });
+  const { orders, isLoading, refetch } = useOrdersByDate(viewDate);
 
-  const filteredOrders = filter === "all" ? orders : orders.filter(o => o.status === filter);
+  const isToday = viewDate === todayStr();
+
+  const loadHistory = () => {
+    setHistoryLoading(true);
+    fetch("/api/orders/admin/days")
+      .then(r => r.json())
+      .then(data => { setHistoryDays(Array.isArray(data) ? data : []); setHistoryLoading(false); })
+      .catch(() => setHistoryLoading(false));
+  };
+
+  const filteredOrders = filter === "all" ? orders : orders.filter((o: any) => o.status === filter);
 
   const updateStatus = async (id: number, status: string, rejectionReason?: string) => {
     setUpdatingId(id);
@@ -72,7 +106,7 @@ export default function Orders() {
         body: JSON.stringify({ status, ...(rejectionReason ? { rejectionReason } : {}) }),
       });
       if (!res.ok) throw new Error();
-      queryClient.invalidateQueries({ queryKey: getListAdminOrdersQueryKey() });
+      refetch();
       toast({ title: "Sipariş durumu güncellendi." });
     } catch {
       toast({ title: "Hata", description: "Durum güncellenemedi.", variant: "destructive" });
@@ -90,7 +124,7 @@ export default function Orders() {
         body: JSON.stringify({ courierId }),
       });
       if (!res.ok) throw new Error();
-      queryClient.invalidateQueries({ queryKey: getListAdminOrdersQueryKey() });
+      refetch();
       toast({ title: courierId ? "Kurye atandı" : "Kurye ataması kaldırıldı" });
     } catch {
       toast({ title: "Hata", description: "Kurye atanamadı.", variant: "destructive" });
@@ -277,8 +311,28 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">Sipariş Yönetimi</h1>
-          <p className="text-muted-foreground mt-1">Gelen siparişleri takip edin ve yönetin.</p>
+          <div className="flex items-center gap-3 mt-1">
+            {isToday ? (
+              <p className="text-muted-foreground">Bugün — {new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}</p>
+            ) : (
+              <div className="flex items-center gap-2">
+                <p className="text-amber-600 font-semibold">{new Date(viewDate + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}</p>
+                <button onClick={() => { setViewDate(todayStr()); setSelectedOrder(null); }} className="text-xs bg-primary text-white px-2.5 py-1 rounded-full font-semibold hover:bg-primary/90 transition-colors">Bugüne dön</button>
+              </div>
+            )}
+          </div>
         </div>
+        <button
+          onClick={() => { setHistoryOpen(true); loadHistory(); }}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card hover:bg-secondary font-semibold text-sm transition-colors"
+        >
+          <History className="w-4 h-4" />
+          Geçmiş Siparişler
+        </button>
+      </div>
+
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 -mt-4">
+        <div />
 
         <div className="flex flex-wrap items-center gap-2 bg-secondary p-1.5 rounded-xl border border-border">
           {FILTERS.map((f) => (
@@ -341,7 +395,9 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     order.status === "pending" ? "bg-amber-50/30 dark:bg-amber-900/10" : ""
                   }`}
                 >
-                  <span className="font-bold text-foreground">#{order.id}</span>
+                  <div>
+                    <span className="font-bold text-foreground text-base">#{(order as any).dailyNumber ?? order.id}</span>
+                  </div>
                   <div className="min-w-0">
                     <p className="font-semibold text-foreground truncate">{order.phoneNumber}</p>
                     <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
@@ -555,6 +611,64 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
             </>
           );
         })()}
+      </AnimatePresence>
+
+      {/* History Modal */}
+      <AnimatePresence>
+        {historyOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            onClick={() => setHistoryOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              onClick={e => e.stopPropagation()}
+              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                <div className="flex items-center gap-3">
+                  <History className="w-5 h-5 text-primary" />
+                  <span className="font-bold text-foreground text-base">Geçmiş Siparişler</span>
+                </div>
+                <button onClick={() => setHistoryOpen(false)} className="w-8 h-8 rounded-lg hover:bg-secondary flex items-center justify-center transition-colors">
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+              <div className="max-h-[60vh] overflow-y-auto">
+                {historyLoading ? (
+                  <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+                ) : historyDays.length === 0 ? (
+                  <div className="py-10 text-center text-muted-foreground text-sm">Geçmiş sipariş bulunamadı.</div>
+                ) : (
+                  historyDays.map(day => {
+                    const label = new Date(day.date + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+                    const isActive = viewDate === day.date;
+                    const isCurrentDay = day.date === todayStr();
+                    return (
+                      <button
+                        key={day.date}
+                        onClick={() => { setViewDate(day.date); setSelectedOrder(null); setHistoryOpen(false); }}
+                        className={`w-full flex items-center justify-between px-5 py-4 border-b border-border/50 hover:bg-secondary/50 transition-colors ${isActive ? "bg-primary/5 border-l-2 border-l-primary" : ""}`}
+                      >
+                        <div className="text-left">
+                          <p className="font-semibold text-foreground text-sm">{isCurrentDay ? "Bugün" : label}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{day.total} sipariş · {Number(day.revenue ?? 0).toFixed(0)} TL</p>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* Receipt Preview Modal */}

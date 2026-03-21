@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, ordersTable, restaurantsTable, couriersTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -24,6 +24,7 @@ const createOrderSchema = z.object({
 
 const orderWithItemsSelect = {
   id: ordersTable.id,
+  dailyNumber: ordersTable.dailyNumber,
   phoneNumber: ordersTable.phoneNumber,
   restaurantId: ordersTable.restaurantId,
   restaurantName: restaurantsTable.name,
@@ -38,6 +39,12 @@ const orderWithItemsSelect = {
   createdAt: ordersTable.createdAt,
 };
 
+function dayRange(date: Date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { start, end };
+}
+
 router.post("/orders", async (req, res) => {
   try {
     const parsed = createOrderSchema.safeParse(req.body);
@@ -47,9 +54,19 @@ router.post("/orders", async (req, res) => {
     }
 
     const data = parsed.data;
+    const { start, end } = dayRange(new Date());
+
+    const [countResult] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(ordersTable)
+      .where(and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)));
+
+    const dailyNumber = Number(countResult?.count ?? 0) + 1;
+
     const [order] = await db
       .insert(ordersTable)
       .values({
+        dailyNumber,
         phoneNumber: data.phoneNumber,
         restaurantId: data.restaurantId,
         items: data.items,
@@ -67,8 +84,20 @@ router.post("/orders", async (req, res) => {
   }
 });
 
-router.get("/orders/admin", async (_req, res) => {
+// GET /api/orders/admin?date=YYYY-MM-DD (default: today)
+router.get("/orders/admin", async (req, res) => {
   try {
+    const dateParam = req.query.date as string | undefined;
+
+    let whereClause;
+    if (dateParam === "all") {
+      whereClause = undefined;
+    } else {
+      const targetDate = dateParam ? new Date(dateParam + "T00:00:00") : new Date();
+      const { start, end } = dayRange(targetDate);
+      whereClause = and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end));
+    }
+
     const orders = await db
       .select({
         ...orderWithItemsSelect,
@@ -79,8 +108,29 @@ router.get("/orders/admin", async (_req, res) => {
       .from(ordersTable)
       .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
       .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
+      .where(whereClause)
       .orderBy(desc(ordersTable.createdAt));
+
     res.json(orders);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// GET /api/orders/admin/days — list of past days with order counts
+router.get("/orders/admin/days", async (_req, res) => {
+  try {
+    const rows = await db.execute(sql`
+      SELECT
+        DATE(created_at AT TIME ZONE 'Europe/Istanbul') AS date,
+        COUNT(*) AS total,
+        SUM(total_price) AS revenue
+      FROM orders
+      WHERE restaurant_id = 3
+      GROUP BY DATE(created_at AT TIME ZONE 'Europe/Istanbul')
+      ORDER BY date DESC
+    `);
+    res.json(rows.rows);
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
