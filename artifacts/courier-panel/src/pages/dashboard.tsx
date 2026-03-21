@@ -138,13 +138,13 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   useEffect(() => {
     fetchCashSummary();
-    const cashInterval = setInterval(fetchCashSummary, 30000);
+    const cashInterval = setInterval(fetchCashSummary, 5000);
     return () => clearInterval(cashInterval);
   }, [fetchCashSummary]);
 
   useEffect(() => {
     fetchOrders();
-    const interval = setInterval(() => fetchOrders(), 15000);
+    const interval = setInterval(() => fetchOrders(), 5000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
 
@@ -156,7 +156,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
         .catch(() => setRestaurantOpen(true));
     };
     fetchStatus();
-    const interval = setInterval(fetchStatus, 30000);
+    const interval = setInterval(fetchStatus, 5000);
     return () => clearInterval(interval);
   }, []);
 

@@ -15,7 +15,7 @@ import { isToday } from "date-fns";
 
 export default function Dashboard() {
   const { data: orders = [], isLoading } = useListAdminOrders({
-    query: { refetchInterval: 15000 } // Auto refresh every 15s
+    query: { refetchInterval: 5000 },
   });
 
   // Calculate metrics

@@ -24,7 +24,7 @@ function useOrdersByDate(date: string) {
 
   useEffect(() => {
     fetch_();
-    const id = setInterval(fetch_, 30000);
+    const id = setInterval(fetch_, 5000);
     return () => clearInterval(id);
   }, [fetch_]);
 
@@ -321,7 +321,7 @@ export default function Orders() {
       } catch {}
     };
     fetch_();
-    const id = setInterval(fetch_, 8000);
+    const id = setInterval(fetch_, 5000);
     return () => clearInterval(id);
   }, []);
 

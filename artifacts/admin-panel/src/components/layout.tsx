@@ -98,7 +98,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const isMobile = useIsMobile();
 
   const { data: orders = [] } = useListAdminOrders({
-    query: { refetchInterval: 15000 },
+    query: { refetchInterval: 5000 },
   });
 
   useOrderNotification(orders, () => {

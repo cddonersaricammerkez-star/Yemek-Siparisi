@@ -71,7 +71,7 @@ export default function MenuScreen() {
     updateQuantity,
   } = useCart();
 
-  const { data: restaurant, isLoading } = useGetRestaurant(CD_DONER_ID);
+  const { data: restaurant, isLoading } = useGetRestaurant(CD_DONER_ID, { query: { refetchInterval: 5000 } });
   const [activeCategory, setActiveCategory] = useState("Tümü");
   const listRef = useRef<FlatList>(null);
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
@@ -89,6 +89,20 @@ export default function MenuScreen() {
   const marqueeX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    const fetchStatus = () => {
+      fetch(`${BASE_URL}/api/restaurant-status`)
+        .then(r => r.json())
+        .then(d => {
+          setRestaurantOpen(d.isOpen ?? true);
+          const cu = d.closedUntil ? new Date(d.closedUntil) : null;
+          setClosedUntil(cu);
+          if (cu) setRemainingSec(Math.max(0, Math.round((cu.getTime() - Date.now()) / 1000)));
+        })
+        .catch(() => setRestaurantOpen(true));
+    };
+    fetchStatus();
+    const statusInterval = setInterval(fetchStatus, 5000);
+
     fetch(`${BASE_URL}/api/marquee-text`)
       .then(r => r.json())
       .then(d => { if (d.marqueeText) setMarqueeText(d.marqueeText); })
@@ -102,16 +116,6 @@ export default function MenuScreen() {
         setActiveCampaignTitle(arr.length > 0 ? arr[0].title : null);
       })
       .catch(() => {});
-
-    fetch(`${BASE_URL}/api/restaurant-status`)
-      .then(r => r.json())
-      .then(d => {
-        setRestaurantOpen(d.isOpen ?? true);
-        const cu = d.closedUntil ? new Date(d.closedUntil) : null;
-        setClosedUntil(cu);
-        if (cu) setRemainingSec(Math.max(0, Math.round((cu.getTime() - Date.now()) / 1000)));
-      })
-      .catch(() => setRestaurantOpen(true));
 
     // Çalışma saatlerini çek
     fetch(`${BASE_URL}/api/working-hours`)
@@ -146,6 +150,7 @@ export default function MenuScreen() {
       })
       .catch(() => {});
 
+    return () => clearInterval(statusInterval);
   }, []);
 
   const allItems = restaurant?.menuItems ?? [];

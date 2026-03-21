@@ -826,7 +826,7 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
       .then(setSummary)
       .catch(() => {});
     load();
-    const interval = setInterval(load, 30000);
+    const interval = setInterval(load, 5000);
     return () => clearInterval(interval);
   }, [courier.id]);
 
