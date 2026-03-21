@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, menuItemsTable, pushTokensTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -185,6 +185,57 @@ router.patch("/menu-items/:id/cost", async (req, res) => {
     }
     res.json(item);
   } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/admin/cost-schedule", async (req, res) => {
+  try {
+    const period = (req.query.period as string) || "daily";
+    const now = new Date();
+    let startDate: Date;
+    if (period === "daily") {
+      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    } else if (period === "weekly") {
+      const day = now.getDay() === 0 ? 6 : now.getDay() - 1;
+      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day);
+    } else if (period === "monthly") {
+      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    } else {
+      startDate = new Date(now.getFullYear(), 0, 1);
+    }
+
+    const rows = await db.execute(sql`
+      WITH order_items AS (
+        SELECT
+          elem->>'name' AS name,
+          (elem->>'menuItemId')::int AS menu_item_id,
+          SUM((elem->>'quantity')::int) AS total_qty,
+          SUM((elem->>'price')::float * (elem->>'quantity')::int) AS total_revenue
+        FROM orders
+        CROSS JOIN LATERAL jsonb_array_elements(items) AS elem
+        WHERE restaurant_id = 3
+          AND status NOT IN ('rejected', 'cancelled')
+          AND created_at >= ${startDate.toISOString()}
+        GROUP BY name, menu_item_id
+      )
+      SELECT
+        oi.name,
+        oi.menu_item_id,
+        oi.total_qty::int,
+        oi.total_revenue::float,
+        mi.cost::float,
+        mi.category,
+        CASE WHEN mi.cost IS NOT NULL THEN (oi.total_qty::float * mi.cost) ELSE NULL END AS total_cost,
+        CASE WHEN mi.cost IS NOT NULL THEN (oi.total_revenue - oi.total_qty::float * mi.cost) ELSE NULL END AS total_profit
+      FROM order_items oi
+      LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
+      ORDER BY oi.total_revenue DESC
+    `);
+
+    res.json(rows.rows);
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Sunucu hatası" });
   }
 });

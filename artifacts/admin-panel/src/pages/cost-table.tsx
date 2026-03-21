@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, Lock, Delete } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, Lock, Delete, CalendarDays } from "lucide-react";
 
 const API = "/api";
 const RESTAURANT_ID = 3;
@@ -293,6 +293,140 @@ function PinScreen({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
+type ScheduleRow = {
+  name: string;
+  menu_item_id: number;
+  total_qty: number;
+  total_revenue: number;
+  cost: number | null;
+  category: string | null;
+  total_cost: number | null;
+  total_profit: number | null;
+};
+
+type Period = "daily" | "weekly" | "monthly" | "yearly";
+const PERIODS: { key: Period; label: string }[] = [
+  { key: "daily", label: "Günlük" },
+  { key: "weekly", label: "Haftalık" },
+  { key: "monthly", label: "Aylık" },
+  { key: "yearly", label: "Yıllık" },
+];
+
+function CostSchedule() {
+  const [period, setPeriod] = useState<Period>("daily");
+  const [rows, setRows] = useState<ScheduleRow[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetchSchedule = useCallback(async (p: Period) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/admin/cost-schedule?period=${p}`);
+      const data = await res.json();
+      setRows(Array.isArray(data) ? data : []);
+    } catch {
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchSchedule(period); }, [period, fetchSchedule]);
+
+  const totalRevenue = rows.reduce((s, r) => s + (r.total_revenue ?? 0), 0);
+  const totalCost = rows.every((r) => r.total_cost === null) ? null : rows.reduce((s, r) => s + (r.total_cost ?? 0), 0);
+  const totalProfit = totalCost !== null ? totalRevenue - totalCost : null;
+  const totalQty = rows.reduce((s, r) => s + (r.total_qty ?? 0), 0);
+
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-5 py-4 border-b border-border bg-secondary/30">
+        <h3 className="font-bold text-foreground flex items-center gap-2">
+          <CalendarDays className="w-4 h-4 text-orange-500" />
+          Maliyet Çizelgesi
+        </h3>
+        <div className="flex gap-1 bg-secondary rounded-xl p-1">
+          {PERIODS.map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => setPeriod(key)}
+              className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                period === key
+                  ? "bg-orange-500 text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
+          <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Yükleniyor…
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
+          Bu dönemde sipariş bulunmuyor.
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-secondary/20">
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">Ürün Adı</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 hidden sm:table-cell">Kategori</th>
+                <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-20">Adet</th>
+                <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-32">Satış Tutarı</th>
+                <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-32">Maliyet</th>
+                <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3 w-32">Kâr</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((row, i) => (
+                <tr key={i} className="hover:bg-secondary/30 transition-colors">
+                  <td className="px-5 py-3 align-middle font-medium text-foreground">{row.name}</td>
+                  <td className="px-4 py-3 align-middle text-muted-foreground text-xs hidden sm:table-cell">{row.category ?? "—"}</td>
+                  <td className="px-4 py-3 align-middle text-right font-semibold text-foreground">{row.total_qty}</td>
+                  <td className="px-4 py-3 align-middle text-right font-semibold text-foreground">{formatCurrency(row.total_revenue)}</td>
+                  <td className="px-4 py-3 align-middle text-right">
+                    {row.total_cost !== null
+                      ? <span className="text-red-600 dark:text-red-400 font-semibold">{formatCurrency(row.total_cost)}</span>
+                      : <span className="text-muted-foreground text-xs">Maliyet girilmemiş</span>
+                    }
+                  </td>
+                  <td className="px-5 py-3 align-middle text-right">
+                    {row.total_profit !== null
+                      ? <span className={`font-bold ${row.total_profit >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500"}`}>{formatCurrency(row.total_profit)}</span>
+                      : <span className="text-muted-foreground text-xs">—</span>
+                    }
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-border bg-secondary/50">
+                <td className="px-5 py-3 font-bold text-foreground text-sm" colSpan={2}>TOPLAM</td>
+                <td className="px-4 py-3 text-right font-bold text-foreground">{totalQty}</td>
+                <td className="px-4 py-3 text-right font-bold text-foreground">{formatCurrency(totalRevenue)}</td>
+                <td className="px-4 py-3 text-right font-bold text-red-600 dark:text-red-400">
+                  {totalCost !== null ? formatCurrency(totalCost) : "—"}
+                </td>
+                <td className="px-5 py-3 text-right font-bold">
+                  {totalProfit !== null
+                    ? <span className={totalProfit >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500"}>{formatCurrency(totalProfit)}</span>
+                    : <span className="text-muted-foreground">—</span>
+                  }
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CostTableContent() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [costs, setCosts] = useState<Record<number, string>>({});
@@ -428,6 +562,10 @@ function CostTableContent() {
           ))}
         </div>
       )}
+
+      <div className="border-t border-border pt-6">
+        <CostSchedule />
+      </div>
     </div>
   );
 }
