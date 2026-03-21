@@ -235,18 +235,18 @@ function PersonnelContent() {
               <div key={p.id} className={`bg-card border rounded-2xl shadow-sm transition-all ${changed ? "border-orange-400 shadow-orange-100 dark:shadow-orange-900/20" : "border-border"}`}>
                 <div className="p-4 space-y-4">
                   <div className="flex flex-wrap items-start gap-3">
-                    <div className="flex gap-2 flex-1 min-w-[200px]">
+                    <div className="flex gap-2">
                       <input
                         value={edited.name}
                         onChange={(e) => setEdit(p.id, { name: e.target.value })}
                         placeholder="Ad"
-                        className="flex-1 border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-400/30"
+                        className="w-28 border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-400/30"
                       />
                       <input
                         value={edited.surname}
                         onChange={(e) => setEdit(p.id, { surname: e.target.value })}
                         placeholder="Soyad"
-                        className="flex-1 border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-400/30"
+                        className="w-28 border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-400/30"
                       />
                     </div>
                     <div className="flex items-center gap-2">
