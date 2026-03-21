@@ -6,7 +6,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { useOrderNotification } from "@/hooks/use-order-notification";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AdminUser } from "@/App";
 import { CampaignModal } from "@/components/campaign-modal";
@@ -84,8 +84,12 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const [closedUntil, setClosedUntil] = useState<Date | null>(null);
   const [togglingStatus, setTogglingStatus] = useState(false);
+  const [showCloseMenu, setShowCloseMenu] = useState(false);
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
+  const closeMenuRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
 
   const { data: orders = [] } = useListAdminOrders({
@@ -97,27 +101,70 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
     setTimeout(() => setBellFlash(false), 3000);
   });
 
-  useEffect(() => {
+  const fetchStatus = () => {
     fetch(`${API}/restaurant-status`)
       .then(r => r.json())
-      .then(d => setIsOpen(d.isOpen ?? true))
+      .then(d => {
+        setIsOpen(d.isOpen ?? true);
+        setClosedUntil(d.closedUntil ? new Date(d.closedUntil) : null);
+      })
       .catch(() => setIsOpen(true));
+  };
+
+  useEffect(() => { fetchStatus(); }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!isOpen && closedUntil) {
+        const diff = Math.max(0, Math.ceil((closedUntil.getTime() - Date.now()) / 1000));
+        setRemainingSec(diff);
+        if (diff === 0) fetchStatus();
+      } else {
+        setRemainingSec(null);
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isOpen, closedUntil]);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (closeMenuRef.current && !closeMenuRef.current.contains(e.target as Node)) {
+        setShowCloseMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleToggleStatus = async () => {
-    if (togglingStatus || isOpen === null) return;
+  const setStatus = async (open: boolean, until?: Date | null) => {
     setTogglingStatus(true);
+    setShowCloseMenu(false);
     try {
       const res = await fetch(`${API}/restaurant-status`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isOpen: !isOpen }),
+        body: JSON.stringify({ isOpen: open, closedUntil: until ? until.toISOString() : null }),
       });
       const data = await res.json();
       setIsOpen(data.isOpen);
+      setClosedUntil(data.closedUntil ? new Date(data.closedUntil) : null);
     } catch {}
     setTogglingStatus(false);
   };
+
+  const fmtRemaining = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m > 0 ? `${m}dk ${s < 10 ? "0" : ""}${s}s` : `${s}s`;
+  };
+
+  const CLOSE_OPTIONS = [
+    { label: "10 dakika", minutes: 10 },
+    { label: "20 dakika", minutes: 20 },
+    { label: "30 dakika", minutes: 30 },
+    { label: "1 saat", minutes: 60 },
+    { label: "Kapalı (manuel)", minutes: null },
+  ];
 
   const pendingCount = orders.filter((o) => o.status === "pending").length;
   const currentNavLabel = NAV_ITEMS.find((i) => i.href === location)?.label || "ÇD Döner";
@@ -240,23 +287,68 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
 
             {/* Restaurant Open/Close Toggle */}
             {isOpen !== null && (
-              <button
-                onClick={handleToggleStatus}
-                disabled={togglingStatus}
-                title={isOpen ? "Paneli Kapat" : "Paneli Aç"}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 ${
-                  isOpen
-                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/20"
-                    : "bg-red-500/10 border-red-500/30 text-red-600 hover:bg-red-500/20"
-                }`}
-              >
-                {togglingStatus ? (
-                  <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              <div className="relative" ref={closeMenuRef}>
+                {isOpen ? (
+                  <button
+                    onClick={() => setShowCloseMenu(v => !v)}
+                    disabled={togglingStatus}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 bg-emerald-500/10 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/20"
+                  >
+                    {togglingStatus ? (
+                      <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <Power className="w-3.5 h-3.5" />
+                    )}
+                    <span className="hidden sm:inline">Açık</span>
+                  </button>
                 ) : (
-                  <Power className="w-3.5 h-3.5" />
+                  <button
+                    onClick={() => setStatus(true, null)}
+                    disabled={togglingStatus}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full font-bold text-xs transition-all border-2 disabled:opacity-60 bg-red-500/10 border-red-500/30 text-red-600 hover:bg-red-500/20"
+                  >
+                    {togglingStatus ? (
+                      <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <Power className="w-3.5 h-3.5" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {remainingSec !== null ? fmtRemaining(remainingSec) : "Kapalı"}
+                    </span>
+                  </button>
                 )}
-                <span className="hidden sm:inline">{isOpen ? "Açık" : "Kapalı"}</span>
-              </button>
+
+                <AnimatePresence>
+                  {showCloseMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.95 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 top-full mt-2 w-44 bg-card border border-border rounded-2xl shadow-xl z-50 overflow-hidden"
+                    >
+                      <div className="px-3 py-2 border-b border-border">
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Ne kadar kapalı kalsın?</p>
+                      </div>
+                      {CLOSE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.label}
+                          onClick={() => {
+                            const until = opt.minutes
+                              ? new Date(Date.now() + opt.minutes * 60 * 1000)
+                              : null;
+                            setStatus(false, until);
+                          }}
+                          className={`w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary flex items-center gap-2 ${opt.minutes === null ? "text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" : "text-foreground"}`}
+                        >
+                          <Clock className="w-3.5 h-3.5 opacity-60 flex-shrink-0" />
+                          {opt.label}
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             )}
 
             {/* Bell */}

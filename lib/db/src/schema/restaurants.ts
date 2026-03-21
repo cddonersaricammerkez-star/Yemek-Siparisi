@@ -12,6 +12,7 @@ export const restaurantsTable = pgTable("restaurants", {
   minOrder: real("min_order").notNull().default(50),
   category: text("category").notNull(),
   isOpen: boolean("is_open").notNull().default(true),
+  closedUntil: timestamp("closed_until"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
