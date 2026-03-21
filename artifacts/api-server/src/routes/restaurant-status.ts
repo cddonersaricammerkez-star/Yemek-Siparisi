@@ -5,6 +5,34 @@ import { eq } from "drizzle-orm";
 const router: IRouter = Router();
 const RESTAURANT_ID = 3;
 
+router.get("/marquee-text", async (_req, res) => {
+  try {
+    const [row] = await db
+      .select({ marqueeText: restaurantsTable.marqueeText })
+      .from(restaurantsTable)
+      .where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ marqueeText: row?.marqueeText ?? "📱 WhatsApp üzerinden bize sipariş verin!" });
+  } catch {
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
+router.put("/marquee-text", async (req, res) => {
+  try {
+    const { marqueeText } = req.body;
+    if (typeof marqueeText !== "string" || marqueeText.trim() === "") {
+      return res.status(400).json({ error: "Geçerli bir metin girin" });
+    }
+    await db
+      .update(restaurantsTable)
+      .set({ marqueeText: marqueeText.trim() })
+      .where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ marqueeText: marqueeText.trim() });
+  } catch {
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
 router.get("/restaurant-status", async (_req, res) => {
   try {
     const rows = await db

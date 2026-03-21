@@ -85,9 +85,15 @@ export default function MenuScreen() {
   const colonAnim = useRef(new Animated.Value(1)).current;
   const [activeCampaignCount, setActiveCampaignCount] = useState(0);
   const [activeCampaignTitle, setActiveCampaignTitle] = useState<string | null>(null);
+  const [marqueeText, setMarqueeText] = useState("📱 WhatsApp üzerinden bize sipariş verin!");
   const marqueeX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    fetch(`${BASE_URL}/api/marquee-text`)
+      .then(r => r.json())
+      .then(d => { if (d.marqueeText) setMarqueeText(d.marqueeText); })
+      .catch(() => {});
+
     fetch(`${BASE_URL}/api/campaigns/active`)
       .then(r => r.json())
       .then(d => {
@@ -418,7 +424,7 @@ export default function MenuScreen() {
       <View style={styles.whatsappBanner}>
         <Animated.View style={[styles.whatsappBannerInner, { transform: [{ translateX: marqueeX }] }]}>
           <Text style={styles.whatsappBannerText} numberOfLines={1}>
-            {"📱 WhatsApp üzerinden bize sipariş verin!          📱 WhatsApp üzerinden bize sipariş verin!"}
+            {`${marqueeText}          ${marqueeText}`}
           </Text>
         </Animated.View>
       </View>
