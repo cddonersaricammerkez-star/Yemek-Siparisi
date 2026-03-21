@@ -20,6 +20,7 @@ type OrderStatus = "pending" | "preparing" | "on-the-way" | "delivered" | "rejec
 type OrderData = {
   status: OrderStatus;
   rejectionReason?: string | null;
+  courierId?: number | null;
   courierFirstName?: string | null;
   courierLastName?: string | null;
   courierPhone?: string | null;
@@ -47,10 +48,15 @@ export default function OrderConfirmScreen() {
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [courier, setCourier] = useState<{ firstName: string; lastName: string; phone: string } | null>(null);
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(null);
+  const [courierId, setCourierId] = useState<number | null>(null);
   const [selectedRating, setSelectedRating] = useState<number>(0);
   const [ratingSubmitted, setRatingSubmitted] = useState(false);
   const [ratingSubmitting, setRatingSubmitting] = useState(false);
   const starScales = useRef([1, 2, 3, 4, 5].map(() => new Animated.Value(1))).current;
+  const [selectedCourierRating, setSelectedCourierRating] = useState<number>(0);
+  const [courierRatingSubmitted, setCourierRatingSubmitted] = useState(false);
+  const [courierRatingSubmitting, setCourierRatingSubmitting] = useState(false);
+  const courierStarScales = useRef([1, 2, 3, 4, 5].map(() => new Animated.Value(1))).current;
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -70,6 +76,7 @@ export default function OrderConfirmScreen() {
         setRejected(true);
         if (data.rejectionReason) setRejectionReason(data.rejectionReason);
       }
+      if (data.courierId) setCourierId(data.courierId);
       if (data.courierFirstName && data.courierLastName && data.courierPhone) {
         setCourier({ firstName: data.courierFirstName, lastName: data.courierLastName, phone: data.courierPhone });
       }
@@ -126,6 +133,30 @@ export default function OrderConfirmScreen() {
       Animated.timing(starScales[star - 1], { toValue: 1.4, duration: 100, useNativeDriver: true }),
       Animated.timing(starScales[star - 1], { toValue: 1, duration: 100, useNativeDriver: true }),
     ]).start(() => submitRating(star));
+  };
+
+  const submitCourierRating = async (stars: number) => {
+    if (courierRatingSubmitting || courierRatingSubmitted || !courierId) return;
+    setCourierRatingSubmitting(true);
+    try {
+      await fetch(`https://${process.env.EXPO_PUBLIC_DOMAIN}/api/courier-ratings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: stars, courierId, orderId: orderId ? Number(orderId) : undefined }),
+      });
+      setCourierRatingSubmitted(true);
+    } catch {}
+    setCourierRatingSubmitting(false);
+  };
+
+  const handleCourierStarPress = (star: number) => {
+    if (courierRatingSubmitted || courierRatingSubmitting) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedCourierRating(star);
+    Animated.sequence([
+      Animated.timing(courierStarScales[star - 1], { toValue: 1.4, duration: 100, useNativeDriver: true }),
+      Animated.timing(courierStarScales[star - 1], { toValue: 1, duration: 100, useNativeDriver: true }),
+    ]).start(() => submitCourierRating(star));
   };
 
   return (
@@ -277,31 +308,58 @@ export default function OrderConfirmScreen() {
         </Animated.View>
       </View>
 
-      {/* ── Puanlama Kartı ── */}
+      {/* ── Puanlama Kartları ── */}
       {status === "delivered" && !rejected && (
-        <View style={styles.ratingCard}>
-          {ratingSubmitted ? (
-            <>
-              <Feather name="check-circle" size={22} color={C.success} />
-              <Text style={styles.ratingThanks}>Puanınız için teşekkürler!</Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.ratingPrompt}>Siparişinizi nasıl buldunuz?</Text>
+        <View style={styles.ratingSection}>
+          {/* Restoran Puanı */}
+          <View style={styles.ratingCard}>
+            <View style={styles.ratingCardHeader}>
+              <Feather name="home" size={14} color="#E65100" />
+              <Text style={styles.ratingCardTitle}>Restoranı Puanla</Text>
+            </View>
+            {ratingSubmitted ? (
+              <View style={styles.ratingDoneRow}>
+                <Feather name="check-circle" size={18} color={C.success} />
+                <Text style={styles.ratingThanks}>Teşekkürler!</Text>
+              </View>
+            ) : (
               <View style={styles.starsRow}>
                 {[1, 2, 3, 4, 5].map((star) => (
                   <Pressable key={star} onPress={() => handleStarPress(star)} disabled={ratingSubmitted || ratingSubmitting}>
                     <Animated.View style={{ transform: [{ scale: starScales[star - 1] }] }}>
-                      <Feather
-                        name="star"
-                        size={34}
-                        color={star <= selectedRating ? "#F59E0B" : "#D1D5DB"}
-                      />
+                      <Feather name="star" size={32} color={star <= selectedRating ? "#F59E0B" : "#D1D5DB"} />
                     </Animated.View>
                   </Pressable>
                 ))}
               </View>
-            </>
+            )}
+          </View>
+
+          {/* Kurye Puanı */}
+          {courierId && courier && (
+            <View style={styles.ratingCard}>
+              <View style={styles.ratingCardHeader}>
+                <Feather name="truck" size={14} color="#3B82F6" />
+                <Text style={styles.ratingCardTitle}>Kuryeyi Puanla</Text>
+                <Text style={styles.ratingCardSub}>{courier.firstName[0]}. {courier.lastName}</Text>
+              </View>
+              {courierRatingSubmitted ? (
+                <View style={styles.ratingDoneRow}>
+                  <Feather name="check-circle" size={18} color={C.success} />
+                  <Text style={styles.ratingThanks}>Teşekkürler!</Text>
+                </View>
+              ) : (
+                <View style={styles.starsRow}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Pressable key={star} onPress={() => handleCourierStarPress(star)} disabled={courierRatingSubmitted || courierRatingSubmitting}>
+                      <Animated.View style={{ transform: [{ scale: courierStarScales[star - 1] }] }}>
+                        <Feather name="star" size={32} color={star <= selectedCourierRating ? "#F59E0B" : "#D1D5DB"} />
+                      </Animated.View>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
           )}
         </View>
       )}
@@ -332,30 +390,48 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
     justifyContent: "space-between",
   },
-  ratingCard: {
-    marginHorizontal: 24,
+  ratingSection: {
+    marginHorizontal: 16,
     marginBottom: 12,
+    gap: 10,
+  },
+  ratingCard: {
     backgroundColor: "#FFF8F0",
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: "#FFE0B2",
-    paddingVertical: 18,
-    paddingHorizontal: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
-  ratingPrompt: {
-    fontSize: 14,
+  ratingCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  ratingCardTitle: {
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
     color: "#1a1a1a",
-    textAlign: "center",
+  },
+  ratingCardSub: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: "#888",
+    marginLeft: 2,
+  },
+  ratingDoneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   starsRow: {
     flexDirection: "row",
-    gap: 8,
+    gap: 6,
   },
   ratingThanks: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
     color: C.success,
   },

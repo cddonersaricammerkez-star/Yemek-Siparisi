@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star } from "lucide-react";
 
 const API = "/api";
 
@@ -87,6 +87,9 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [historyOrders, setHistoryOrders] = useState<Order[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
+  const [restaurantRating, setRestaurantRating] = useState<{ average: number; count: number } | null>(null);
+  const [courierRating, setCourierRating] = useState<{ average: number; count: number } | null>(null);
+
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
 
@@ -159,6 +162,21 @@ export default function Dashboard({ courier, onLogout }: Props) {
     const interval = setInterval(fetchStatus, 5000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const fetchRatings = () => {
+      Promise.all([
+        fetch(`${API}/ratings/stats`).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/courier-ratings/stats?courierId=${courier.id}`).then(r => r.ok ? r.json() : null),
+      ]).then(([rs, cs]) => {
+        if (rs) setRestaurantRating({ average: rs.average, count: rs.count });
+        if (cs) setCourierRating({ average: cs.average, count: cs.count });
+      }).catch(() => {});
+    };
+    fetchRatings();
+    const interval = setInterval(fetchRatings, 30000);
+    return () => clearInterval(interval);
+  }, [courier.id]);
 
   const handleDepart = async (orderId: number) => {
     setDepartingId(orderId);
@@ -311,6 +329,61 @@ export default function Dashboard({ courier, onLogout }: Props) {
       )}
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+        {/* Puanlama Kartları */}
+        <div className="grid grid-cols-2 gap-3">
+          {/* Restoran Puanı */}
+          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2">
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">Restoran Puanı</p>
+            {restaurantRating && restaurantRating.count > 0 ? (
+              <>
+                <p className="text-2xl font-black text-foreground leading-none">
+                  {restaurantRating.average.toFixed(1)}
+                </p>
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map(s => (
+                    <Star
+                      key={s}
+                      size={12}
+                      className={s <= Math.round(restaurantRating.average)
+                        ? "fill-amber-400 text-amber-400"
+                        : "fill-muted text-muted-foreground/30"}
+                    />
+                  ))}
+                </div>
+                <p className="text-[11px] text-muted-foreground">{restaurantRating.count} değerlendirme</p>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">Henüz yok</p>
+            )}
+          </div>
+
+          {/* Kurye Puanı */}
+          <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2">
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">Benim Puanım</p>
+            {courierRating && courierRating.count > 0 ? (
+              <>
+                <p className="text-2xl font-black text-foreground leading-none">
+                  {courierRating.average.toFixed(1)}
+                </p>
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map(s => (
+                    <Star
+                      key={s}
+                      size={12}
+                      className={s <= Math.round(courierRating.average)
+                        ? "fill-amber-400 text-amber-400"
+                        : "fill-muted text-muted-foreground/30"}
+                    />
+                  ))}
+                </div>
+                <p className="text-[11px] text-muted-foreground">{courierRating.count} değerlendirme</p>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">Henüz yok</p>
+            )}
+          </div>
+        </div>
+
         {/* Bugünkü Tahsilat */}
         {deliveredOrders.length > 0 && (
           <div className="bg-card rounded-2xl border border-border shadow-sm p-4">

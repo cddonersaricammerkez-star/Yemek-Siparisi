@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Megaphone, Zap
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Megaphone, Zap, Settings
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders } from "@workspace/api-client-react";
@@ -26,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/banner", label: "Kayan Yazı", icon: Megaphone },
   { href: "/social-media", label: "Sosyal Medya", icon: Share2 },
   { href: "/admin-users", label: "Kullanıcılar", icon: Users },
+  { href: "/settings", label: "Ayarlar", icon: Settings },
 ];
 
 function NavList({

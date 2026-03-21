@@ -19,6 +19,7 @@ import SocialMedia from "@/pages/social-media";
 import CostTable from "@/pages/cost-table";
 import Personnel from "@/pages/personnel";
 import Banner from "@/pages/banner";
+import Settings from "@/pages/settings";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/working-hours" component={WorkingHours} />
         <Route path="/banner" component={Banner} />
         <Route path="/social-media" component={SocialMedia} />
+        <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
