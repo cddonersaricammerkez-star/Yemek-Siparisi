@@ -3,7 +3,6 @@ import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOp
 
 const API = "/api";
 const RESTAURANT_ID = 3;
-const COST_PIN = "01020";
 const SESSION_KEY = "cost_table_unlocked";
 
 const CATEGORY_ORDER = ["Et", "Tavuk", "Hamburger", "Çıtır Tavuklar", "Yan Ürünler", "İçecekler"];
@@ -176,32 +175,42 @@ function CategoryTable({
 
 function PinScreen({ onUnlock }: { onUnlock: () => void }) {
   const [digits, setDigits] = useState<string[]>([]);
-  const [error, setError] = useState(false);
+  const [status, setStatus] = useState<"idle" | "checking" | "error">("idle");
 
-  const check = (next: string[]) => {
-    if (next.length < 5) return;
-    const entered = next.join("");
-    if (entered === COST_PIN) {
-      sessionStorage.setItem(SESSION_KEY, "1");
-      onUnlock();
-    } else {
-      setError(true);
-      setTimeout(() => { setError(false); setDigits([]); }, 700);
+  const verify = async (pin: string) => {
+    setStatus("checking");
+    try {
+      const res = await fetch(`${API}/admin/cost-pin/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        sessionStorage.setItem(SESSION_KEY, "1");
+        onUnlock();
+      } else {
+        setStatus("error");
+        setTimeout(() => { setStatus("idle"); setDigits([]); }, 800);
+      }
+    } catch {
+      setStatus("error");
+      setTimeout(() => { setStatus("idle"); setDigits([]); }, 800);
     }
   };
 
   const addDigit = (d: string) => {
-    if (error) return;
+    if (status !== "idle") return;
     setDigits((prev) => {
       if (prev.length >= 5) return prev;
       const next = [...prev, d];
-      if (next.length === 5) setTimeout(() => check(next), 0);
+      if (next.length === 5) setTimeout(() => verify(next.join("")), 0);
       return next;
     });
   };
 
   const removeDigit = () => {
-    if (error) return;
+    if (status !== "idle") return;
     setDigits((prev) => prev.slice(0, -1));
   };
 
@@ -212,9 +221,11 @@ function PinScreen({ onUnlock }: { onUnlock: () => void }) {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [error]);
+  }, [status]);
 
   const ROWS = [["1","2","3"],["4","5","6"],["7","8","9"],["⌫","0",""]];
+  const isError = status === "error";
+  const isChecking = status === "checking";
 
   return (
     <div className="fixed inset-0 bg-background flex flex-col items-center justify-center z-50">
@@ -233,22 +244,29 @@ function PinScreen({ onUnlock }: { onUnlock: () => void }) {
             <div
               key={i}
               className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center transition-all duration-150
-                ${error
+                ${isError
                   ? "border-red-500 bg-red-500"
-                  : i < digits.length
-                    ? "border-orange-500 bg-orange-500"
-                    : "border-border bg-secondary/50"
+                  : isChecking
+                    ? "border-orange-300 bg-orange-300 animate-pulse"
+                    : i < digits.length
+                      ? "border-orange-500 bg-orange-500"
+                      : "border-border bg-secondary/50"
                 }`}
             >
-              {i < digits.length && (
+              {i < digits.length && !isError && (
                 <span className="w-2.5 h-2.5 rounded-full bg-white block" />
               )}
             </div>
           ))}
         </div>
 
-        {error && (
+        {isError && (
           <p className="text-sm text-red-500 font-semibold -mt-3">Hatalı şifre, tekrar deneyin</p>
+        )}
+        {isChecking && (
+          <p className="text-sm text-muted-foreground -mt-3 flex items-center gap-1">
+            <RefreshCw className="w-3 h-3 animate-spin" /> Doğrulanıyor…
+          </p>
         )}
 
         <div className="grid grid-cols-3 gap-3 w-full">
@@ -258,7 +276,7 @@ function PinScreen({ onUnlock }: { onUnlock: () => void }) {
               <button
                 key={k}
                 onClick={() => k === "⌫" ? removeDigit() : addDigit(k)}
-                disabled={error}
+                disabled={status !== "idle"}
                 className={`h-14 rounded-2xl text-xl font-bold transition-all active:scale-95 disabled:opacity-40
                   ${k === "⌫"
                     ? "bg-secondary hover:bg-secondary/80 text-muted-foreground"
@@ -415,7 +433,24 @@ function CostTableContent() {
 }
 
 export default function CostTablePage() {
+  const [pinEnabled, setPinEnabled] = useState<boolean | null>(null);
   const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(SESSION_KEY) === "1");
-  if (!unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />;
+
+  useEffect(() => {
+    fetch(`${API}/admin/cost-pin`)
+      .then((r) => r.json())
+      .then((d) => setPinEnabled(d.enabled))
+      .catch(() => setPinEnabled(false));
+  }, []);
+
+  if (pinEnabled === null) {
+    return (
+      <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">
+        <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Yükleniyor…
+      </div>
+    );
+  }
+
+  if (pinEnabled && !unlocked) return <PinScreen onUnlock={() => setUnlocked(true)} />;
   return <CostTableContent />;
 }

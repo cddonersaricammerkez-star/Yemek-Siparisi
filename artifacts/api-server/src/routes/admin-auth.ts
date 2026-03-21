@@ -1,8 +1,10 @@
 import { Router, type IRouter } from "express";
-import { db, adminUsersTable } from "@workspace/db";
+import { db, adminUsersTable, restaurantsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
+
+const RESTAURANT_ID = 3;
 
 const router: IRouter = Router();
 
@@ -52,6 +54,47 @@ router.delete("/admin/users/:id", async (req, res) => {
     if (users.length <= 1) { res.status(400).json({ error: "En az bir admin kullanıcısı bulunmalıdır" }); return; }
     await db.delete(adminUsersTable).where(eq(adminUsersTable.id, id));
     res.status(204).end();
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/admin/cost-pin", async (_req, res) => {
+  try {
+    const [r] = await db.select({ costTablePin: restaurantsTable.costTablePin }).from(restaurantsTable).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ enabled: !!(r?.costTablePin) });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.post("/admin/cost-pin", async (req, res) => {
+  try {
+    const parsed = z.object({ pin: z.string().regex(/^\d{5}$/, "PIN 5 rakamdan oluşmalıdır") }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "PIN 5 rakamdan oluşmalıdır" }); return; }
+    await db.update(restaurantsTable).set({ costTablePin: parsed.data.pin }).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.delete("/admin/cost-pin", async (_req, res) => {
+  try {
+    await db.update(restaurantsTable).set({ costTablePin: null }).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.post("/admin/cost-pin/verify", async (req, res) => {
+  try {
+    const parsed = z.object({ pin: z.string() }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Geçersiz istek" }); return; }
+    const [r] = await db.select({ costTablePin: restaurantsTable.costTablePin }).from(restaurantsTable).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    if (!r?.costTablePin) { res.json({ success: true }); return; }
+    res.json({ success: parsed.data.pin === r.costTablePin });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
