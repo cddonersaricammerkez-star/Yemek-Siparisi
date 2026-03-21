@@ -44,10 +44,25 @@ const orderWithItemsSelect = {
   createdAt: ordersTable.createdAt,
 };
 
-function dayRange(date: Date) {
-  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  return { start, end };
+// UTC+3 İstanbul — sabit offset, DST yok
+const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+// Şu anki İstanbul tarihini "YYYY-MM-DD" formatında döndürür
+function todayIstanbul(): string {
+  const now = new Date();
+  const ist = new Date(now.getTime() + ISTANBUL_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(ist.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// "YYYY-MM-DD" (İstanbul yerel tarihi) için UTC start/end döndürür
+function dayRange(dateStr: string): { start: Date; end: Date } {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  // İstanbul'da o günün başlangıcı = UTC midnight - 3 saat
+  const startMs = Date.UTC(y, m - 1, d, 0, 0, 0) - ISTANBUL_OFFSET_MS;
+  return { start: new Date(startMs), end: new Date(startMs + 24 * 60 * 60 * 1000) };
 }
 
 router.post("/orders", async (req, res) => {
@@ -59,7 +74,7 @@ router.post("/orders", async (req, res) => {
     }
 
     const data = parsed.data;
-    const { start, end } = dayRange(new Date());
+    const { start, end } = dayRange(todayIstanbul());
 
     const [countResult] = await db
       .select({ count: sql<number>`COUNT(*)` })
@@ -98,8 +113,8 @@ router.get("/orders/admin", async (req, res) => {
     if (dateParam === "all") {
       whereClause = undefined;
     } else {
-      const targetDate = dateParam ? new Date(dateParam + "T00:00:00") : new Date();
-      const { start, end } = dayRange(targetDate);
+      const dateStr = dateParam || todayIstanbul();
+      const { start, end } = dayRange(dateStr);
       whereClause = and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end));
     }
 
