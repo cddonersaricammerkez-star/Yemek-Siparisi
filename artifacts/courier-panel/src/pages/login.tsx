@@ -40,7 +40,7 @@ export default function Login({ onLogin }: Props) {
           <div className="w-20 h-20 bg-primary rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-orange-200">
             <span className="text-3xl">🛵</span>
           </div>
-          <h1 className="text-2xl font-bold text-foreground">ÇD Döner Kurye</h1>
+          <h1 className="text-2xl font-bold text-foreground">ÇD Döner GO Kurye</h1>
           <p className="text-muted-foreground text-sm mt-1">Kurye paneline giriş yapın</p>
         </div>
 

@@ -167,7 +167,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   ];
 
   const pendingCount = orders.filter((o) => o.status === "pending").length;
-  const currentNavLabel = NAV_ITEMS.find((i) => i.href === location)?.label || "ÇD Döner";
+  const currentNavLabel = NAV_ITEMS.find((i) => i.href === location)?.label || "ÇD Döner GO";
   const initials = user.username.slice(0, 2).toUpperCase();
 
   return (
@@ -179,7 +179,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             <Store className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-sidebar-foreground tracking-tight leading-none">ÇD Döner</h1>
+            <h1 className="text-xl font-bold text-sidebar-foreground tracking-tight leading-none">ÇD Döner GO</h1>
             <p className="text-xs text-sidebar-foreground/60 mt-1 font-medium">Admin Paneli</p>
           </div>
         </div>
@@ -224,7 +224,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                     <Store className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <h1 className="text-lg font-bold text-sidebar-foreground leading-none">ÇD Döner</h1>
+                    <h1 className="text-lg font-bold text-sidebar-foreground leading-none">ÇD Döner GO</h1>
                     <p className="text-xs text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
                   </div>
                 </div>

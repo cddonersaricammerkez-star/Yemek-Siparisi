@@ -218,7 +218,7 @@ export default function MenuScreen() {
       <View style={styles.header}>
         <Image source={CD_DONER_LOGO} style={styles.logo} resizeMode="cover" />
         <View style={styles.headerInfo}>
-          <Text style={styles.brandName}>ÇD Döner</Text>
+          <Text style={styles.brandName}>ÇD Döner GO</Text>
           <Text style={styles.brandSlogan}>Gülümseten Lezzet...</Text>
           <View style={styles.metaRow}>
             <View style={styles.metaItem}>

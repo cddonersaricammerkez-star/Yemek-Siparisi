@@ -43,7 +43,7 @@ export default function Login({ onLogin }: Props) {
           <div className="w-20 h-20 bg-primary rounded-3xl flex items-center justify-center mx-auto mb-5 shadow-xl shadow-primary/30">
             <span className="text-3xl font-black text-white">ÇD</span>
           </div>
-          <h1 className="text-2xl font-bold text-foreground">ÇD Döner Admin</h1>
+          <h1 className="text-2xl font-bold text-foreground">ÇD Döner GO Admin</h1>
           <p className="text-muted-foreground text-sm mt-1">Yönetim paneline giriş yapın</p>
         </div>
 

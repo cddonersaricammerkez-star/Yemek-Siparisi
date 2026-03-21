@@ -61,7 +61,7 @@ export default function LoginScreen() {
         {/* Logo */}
         <Image source={CD_LOGO} style={styles.logo} resizeMode="cover" />
 
-        <Text style={styles.brandName}>ÇD Döner</Text>
+        <Text style={styles.brandName}>ÇD Döner GO</Text>
         <Text style={styles.slogan}>Gülümseten Lezzet...</Text>
 
         <View style={styles.divider} />
