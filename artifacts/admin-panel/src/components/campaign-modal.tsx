@@ -363,74 +363,75 @@ export function CampaignModal({ onClose }: Props) {
                 ) : (
                   <div className="space-y-3">
                     {customItems.map(c => (
-                      <div key={c._key} className="p-3 border-2 border-primary/20 bg-primary/5 rounded-xl">
-                        <div className="flex gap-3">
-                          {/* Image upload */}
-                          <div className="flex-shrink-0">
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className="hidden"
-                              ref={el => { fileInputRefs.current[c._key] = el; }}
-                              onChange={e => handleCustomImageChange(c._key, e)}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => fileInputRefs.current[c._key]?.click()}
-                              disabled={c.uploading}
-                              className="w-20 h-20 rounded-xl border-2 border-dashed border-border bg-secondary/50 hover:border-primary/50 hover:bg-primary/5 transition-all flex flex-col items-center justify-center gap-1 overflow-hidden relative group"
-                            >
-                              {c.uploading ? (
-                                <Loader2 className="w-5 h-5 animate-spin text-primary" />
-                              ) : c.imagePreview ? (
-                                <>
-                                  <img
-                                    src={c.imagePreview}
-                                    alt="önizleme"
-                                    className="absolute inset-0 w-full h-full object-cover rounded-xl"
-                                  />
-                                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center">
-                                    <ImagePlus className="w-5 h-5 text-white" />
-                                  </div>
-                                </>
-                              ) : (
-                                <>
-                                  <ImagePlus className="w-5 h-5 text-muted-foreground" />
-                                  <span className="text-[10px] text-muted-foreground font-medium">Resim</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
+                      <div key={c._key} className="border-2 border-primary/20 bg-primary/5 rounded-2xl overflow-hidden">
+                        {/* Full-width 16:9 image preview — matches mobile card ratio */}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          ref={el => { fileInputRefs.current[c._key] = el; }}
+                          onChange={e => handleCustomImageChange(c._key, e)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => fileInputRefs.current[c._key]?.click()}
+                          disabled={c.uploading}
+                          className="relative w-full aspect-video bg-secondary/60 hover:bg-secondary/80 transition-colors flex flex-col items-center justify-center gap-2 group"
+                        >
+                          {c.uploading ? (
+                            <>
+                              <Loader2 className="w-7 h-7 animate-spin text-primary" />
+                              <span className="text-xs text-muted-foreground font-medium">Yükleniyor…</span>
+                            </>
+                          ) : c.imagePreview ? (
+                            <>
+                              <img
+                                src={c.imagePreview}
+                                alt="önizleme"
+                                className="absolute inset-0 w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1">
+                                <ImagePlus className="w-6 h-6 text-white" />
+                                <span className="text-xs text-white font-semibold">Resmi değiştir</span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <ImagePlus className="w-7 h-7 text-muted-foreground" />
+                              <span className="text-xs text-muted-foreground font-medium">Resim ekle (opsiyonel)</span>
+                              <span className="text-[10px] text-muted-foreground/60">Uygulamada bu alanda görünecek</span>
+                            </>
+                          )}
+                        </button>
 
-                          {/* Fields */}
-                          <div className="flex-1 grid grid-cols-2 gap-2">
-                            <input
-                              value={c.name}
-                              onChange={e => updateCustomItem(c._key, "name", e.target.value)}
-                              placeholder="Ürün adı *"
-                              className="col-span-2 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                            />
-                            <input
-                              value={c.price}
-                              onChange={e => updateCustomItem(c._key, "price", e.target.value)}
-                              placeholder="Fiyat ₺ *"
-                              type="number"
-                              min="0"
-                              className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                            />
-                            <input
-                              value={c.category}
-                              onChange={e => updateCustomItem(c._key, "category", e.target.value)}
-                              placeholder="Kategori"
-                              className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                            />
-                          </div>
-
+                        {/* Fields */}
+                        <div className="p-3 grid grid-cols-2 gap-2">
+                          <input
+                            value={c.name}
+                            onChange={e => updateCustomItem(c._key, "name", e.target.value)}
+                            placeholder="Ürün adı *"
+                            className="col-span-2 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                          />
+                          <input
+                            value={c.price}
+                            onChange={e => updateCustomItem(c._key, "price", e.target.value)}
+                            placeholder="Fiyat ₺ *"
+                            type="number"
+                            min="0"
+                            className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                          />
+                          <input
+                            value={c.category}
+                            onChange={e => updateCustomItem(c._key, "category", e.target.value)}
+                            placeholder="Kategori"
+                            className="px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                          />
                           <button
                             onClick={() => removeCustomItem(c._key)}
-                            className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors self-start"
+                            className="col-span-2 flex items-center justify-center gap-1 py-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors text-xs font-semibold"
                           >
-                            <X className="w-4 h-4" />
+                            <X className="w-3.5 h-3.5" />
+                            Ürünü Kaldır
                           </button>
                         </div>
                       </div>
