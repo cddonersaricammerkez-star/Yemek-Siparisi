@@ -315,7 +315,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
               Teslim Edildi
               <span className="ml-auto text-xs font-semibold text-green-600 bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-full">{deliveredOrders.length}</span>
             </h2>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-2">
               {deliveredOrders.slice(0, 10).map(order => (
                 <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="delivered" />
               ))}
@@ -331,7 +331,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
               İptal / Reddedildi
               <span className="ml-auto text-xs font-semibold text-destructive bg-red-100 dark:bg-red-900/30 px-2 py-0.5 rounded-full">{cancelledOrders.length}</span>
             </h2>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-2">
               {cancelledOrders.slice(0, 10).map(order => (
                 <PastOrderCard key={order.id} order={order} formatTime={formatTime} formatCurrency={formatCurrency} variant="cancelled" />
               ))}
