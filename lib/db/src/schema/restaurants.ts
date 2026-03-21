@@ -42,6 +42,7 @@ export const couriersTable = pgTable("couriers", {
 export const cashCollectionsTable = pgTable("cash_collections", {
   id: serial("id").primaryKey(),
   courierId: integer("courier_id").notNull().references(() => couriersTable.id),
+  paymentType: text("payment_type").notNull().default("cash"),
   amount: real("amount").notNull(),
   note: text("note"),
   collectedAt: timestamp("collected_at").defaultNow().notNull(),

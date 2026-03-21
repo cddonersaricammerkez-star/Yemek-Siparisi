@@ -58,7 +58,10 @@ const STATUS_COLORS: Record<string, string> = {
   rejected: "bg-red-100 text-red-700",
 };
 
-type CashSummary = { cashEarned: number; cashCollected: number; pendingCash: number };
+type CashSummary = {
+  cashEarned: number; cashCollected: number; pendingCash: number;
+  cardEarned: number; cardCollected: number; pendingCard: number;
+};
 
 export default function Dashboard({ courier, onLogout }: Props) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -293,7 +296,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
             </div>
             {cashSummary && cashSummary.pendingCash > 0 && (
               <div className="bg-amber-50 dark:bg-amber-950/20 rounded-xl px-3 py-2.5 border border-amber-200 dark:border-amber-800 flex items-center justify-between">
-                <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">⏳ Teslim Edilmemiş Nakit</p>
+                <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">💵 Teslim Edilmemiş Nakit</p>
                 <p className="text-base font-black text-amber-700 dark:text-amber-400">{formatCurrency(cashSummary.pendingCash)}</p>
               </div>
             )}
@@ -301,6 +304,18 @@ export default function Dashboard({ courier, onLogout }: Props) {
               <div className="bg-emerald-50 dark:bg-emerald-950/20 rounded-xl px-3 py-2.5 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
                 <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">✓ Tüm Nakit Teslim Edildi</p>
                 <p className="text-base font-black text-emerald-700 dark:text-emerald-400">{formatCurrency(cashSummary.cashCollected)}</p>
+              </div>
+            )}
+            {cashSummary && cashSummary.pendingCard > 0 && (
+              <div className="bg-blue-50 dark:bg-blue-950/20 rounded-xl px-3 py-2.5 border border-blue-200 dark:border-blue-800 flex items-center justify-between">
+                <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">💳 Teslim Edilmemiş Kart Slipleri</p>
+                <p className="text-base font-black text-blue-700 dark:text-blue-400">{formatCurrency(cashSummary.pendingCard)}</p>
+              </div>
+            )}
+            {cashSummary && cashSummary.cardCollected > 0 && cashSummary.pendingCard === 0 && (
+              <div className="bg-emerald-50 dark:bg-emerald-950/20 rounded-xl px-3 py-2.5 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">✓ Tüm Sliplar Teslim Edildi</p>
+                <p className="text-base font-black text-emerald-700 dark:text-emerald-400">{formatCurrency(cashSummary.cardCollected)}</p>
               </div>
             )}
           </div>

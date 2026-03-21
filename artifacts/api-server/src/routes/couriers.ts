@@ -114,23 +114,35 @@ router.get("/couriers/:id/orders", async (req, res) => {
 router.get("/couriers/:id/cash-summary", async (req, res) => {
   try {
     const courierId = Number(req.params.id);
-    const deliveredCashOrders = await db
+    const allOrders = await db
       .select()
       .from(ordersTable)
       .where(eq(ordersTable.courierId, courierId));
-    const cashEarned = deliveredCashOrders
-      .filter(o => o.status === "delivered" && o.paymentMethod === "cash")
+    const delivered = allOrders.filter(o => o.status === "delivered");
+    const cashEarned = delivered
+      .filter(o => o.paymentMethod === "cash")
+      .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
+    const cardEarned = delivered
+      .filter(o => o.paymentMethod === "card")
       .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
     const collections = await db
       .select()
       .from(cashCollectionsTable)
       .where(eq(cashCollectionsTable.courierId, courierId))
       .orderBy(desc(cashCollectionsTable.collectedAt));
-    const cashCollected = collections.reduce((s, c) => s + (c.amount ?? 0), 0);
+    const cashCollected = collections
+      .filter(c => c.paymentType === "cash")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
+    const cardCollected = collections
+      .filter(c => c.paymentType === "card")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
     res.json({
       cashEarned,
       cashCollected,
       pendingCash: Math.max(0, cashEarned - cashCollected),
+      cardEarned,
+      cardCollected,
+      pendingCard: Math.max(0, cardEarned - cardCollected),
       collections,
     });
   } catch {
@@ -138,12 +150,13 @@ router.get("/couriers/:id/cash-summary", async (req, res) => {
   }
 });
 
-// Admin kurye nakiti tahsil eder
+// Admin kurye tahsilatı kaydeder (nakit veya kart)
 router.post("/couriers/:id/collect-cash", async (req, res) => {
   try {
     const courierId = Number(req.params.id);
     const parsed = z.object({
       amount: z.number().positive(),
+      paymentType: z.enum(["cash", "card"]).default("cash"),
       note: z.string().optional(),
     }).safeParse(req.body);
     if (!parsed.success) {
@@ -152,7 +165,12 @@ router.post("/couriers/:id/collect-cash", async (req, res) => {
     }
     const [collection] = await db
       .insert(cashCollectionsTable)
-      .values({ courierId, amount: parsed.data.amount, note: parsed.data.note ?? null })
+      .values({
+        courierId,
+        paymentType: parsed.data.paymentType,
+        amount: parsed.data.amount,
+        note: parsed.data.note ?? null,
+      })
       .returning();
     res.json(collection);
   } catch {
