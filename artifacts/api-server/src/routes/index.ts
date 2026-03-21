@@ -6,6 +6,7 @@ import menuRouter from "./menu";
 import couriersRouter from "./couriers";
 import adminAuthRouter from "./admin-auth";
 import storageRouter from "./storage";
+import workingHoursRouter from "./working-hours";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(menuRouter);
 router.use(couriersRouter);
 router.use(adminAuthRouter);
 router.use(storageRouter);
+router.use(workingHoursRouter);
 
 export default router;

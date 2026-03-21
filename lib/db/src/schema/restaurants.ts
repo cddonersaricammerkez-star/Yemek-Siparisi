@@ -59,6 +59,14 @@ export const pushTokensTable = pgTable("push_tokens", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const workingHoursTable = pgTable("working_hours", {
+  id: serial("id").primaryKey(),
+  dayOfWeek: integer("day_of_week").notNull(), // 0=Pazartesi ... 6=Pazar
+  isOpen: boolean("is_open").notNull().default(true),
+  openTime: text("open_time").notNull().default("10:00"),
+  closeTime: text("close_time").notNull().default("22:00"),
+});
+
 export const adminUsersTable = pgTable("admin_users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),

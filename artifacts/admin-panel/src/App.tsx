@@ -14,6 +14,7 @@ import CourierStats from "@/pages/courier-stats";
 import Menu from "@/pages/menu";
 import Couriers from "@/pages/couriers";
 import AdminUsers from "@/pages/admin-users";
+import WorkingHours from "@/pages/working-hours";
 
 const queryClient = new QueryClient();
 
@@ -34,6 +35,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/admin-users">
           {() => <AdminUsers currentUserId={user.id} />}
         </Route>
+        <Route path="/working-hours" component={WorkingHours} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
