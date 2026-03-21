@@ -369,55 +369,70 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
         </div>
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
-          {/* Table Header */}
-          <div className="grid grid-cols-[60px_1fr_130px_140px_110px_100px] gap-3 px-4 py-3 border-b border-border bg-secondary/40 text-xs font-bold text-muted-foreground uppercase tracking-wide">
-            <span>#</span>
-            <span>Müşteri / Adres</span>
-            <span>Tarih</span>
-            <span>Durum</span>
-            <span className="text-right">Toplam</span>
-            <span className="text-right">İşlemler</span>
-          </div>
-          <AnimatePresence mode="popLayout">
-            {filteredOrders.map((order, idx) => {
-              const isSelected = selectedOrder?.id === order.id;
-              return (
-                <motion.div
-                  key={order.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
-                  onClick={() => setSelectedOrder(isSelected ? null : order)}
-                  className={`grid grid-cols-[60px_1fr_130px_140px_110px_100px] gap-3 px-4 py-3.5 cursor-pointer transition-colors items-center text-sm ${
-                    idx !== filteredOrders.length - 1 ? "border-b border-border/50" : ""
-                  } ${isSelected ? "bg-primary/5 border-l-2 border-l-primary" : "hover:bg-secondary/40"} ${
-                    order.status === "pending" ? "bg-amber-50/30 dark:bg-amber-900/10" : ""
-                  }`}
-                >
-                  <div>
-                    <span className="font-bold text-foreground text-base">#{(order as any).dailyNumber ?? order.id}</span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground truncate">{order.phoneNumber}</p>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
-                  </div>
-                  <span className="text-muted-foreground text-xs">{formatDate(order.createdAt)}</span>
-                  <span><StatusBadge status={order.status} /></span>
-                  <span className="text-right font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
-                  <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
-                    <button
-                      onClick={() => setPreviewOrder(order)}
-                      title="Önizle & Yazdır"
-                      className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600 flex items-center justify-center transition-colors text-muted-foreground"
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b border-border bg-secondary/40">
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-16">#</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3">Müşteri / Adres</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-32">Tarih</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-36">Durum</th>
+                <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-28">Toplam</th>
+                <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-16">İşlem</th>
+              </tr>
+            </thead>
+            <tbody>
+              <AnimatePresence mode="popLayout">
+                {filteredOrders.map((order, idx) => {
+                  const isSelected = selectedOrder?.id === order.id;
+                  return (
+                    <motion.tr
+                      key={order.id}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.15 }}
+                      onClick={() => setSelectedOrder(isSelected ? null : order)}
+                      className={`cursor-pointer transition-colors text-sm border-b border-border/40 last:border-b-0 ${
+                        isSelected
+                          ? "bg-primary/5 border-l-2 border-l-primary"
+                          : order.status === "pending"
+                          ? "bg-amber-50/40 dark:bg-amber-900/10 hover:bg-amber-50/70 dark:hover:bg-amber-900/20"
+                          : "hover:bg-secondary/40"
+                      }`}
                     >
-                      <Printer className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+                      <td className="px-4 py-3.5 align-middle w-16">
+                        <span className="font-bold text-foreground">#{(order as any).dailyNumber ?? order.id}</span>
+                      </td>
+                      <td className="px-3 py-3.5 align-middle min-w-0 max-w-0">
+                        <p className="font-semibold text-foreground truncate">{order.phoneNumber}</p>
+                        <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
+                      </td>
+                      <td className="px-3 py-3.5 align-middle w-32">
+                        <span className="text-muted-foreground text-xs whitespace-nowrap">{formatDate(order.createdAt)}</span>
+                      </td>
+                      <td className="px-3 py-3.5 align-middle w-36">
+                        <StatusBadge status={order.status} />
+                      </td>
+                      <td className="px-3 py-3.5 align-middle w-28 text-right">
+                        <span className="font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle w-16" onClick={e => e.stopPropagation()}>
+                        <div className="flex justify-end">
+                          <button
+                            onClick={() => setPreviewOrder(order)}
+                            title="Önizle & Yazdır"
+                            className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600 flex items-center justify-center transition-colors text-muted-foreground"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  );
+                })}
+              </AnimatePresence>
+            </tbody>
+          </table>
         </div>
       )}
 
