@@ -135,9 +135,6 @@ export default function MenuScreen() {
           <Pressable onPress={() => router.push("/orders-history")} style={styles.iconBtn}>
             <Feather name="list" size={20} color={C.textSecondary} />
           </Pressable>
-          <Pressable onPress={() => router.push("/admin")} style={styles.iconBtn}>
-            <Feather name="settings" size={20} color={C.textSecondary} />
-          </Pressable>
         </View>
       </View>
 

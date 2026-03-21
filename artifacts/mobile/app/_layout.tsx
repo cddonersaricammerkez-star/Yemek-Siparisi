@@ -33,7 +33,6 @@ function RootLayoutNav() {
       <Stack.Screen name="cart" options={{ headerShown: false }} />
       <Stack.Screen name="order-confirm" options={{ headerShown: false }} />
       <Stack.Screen name="orders-history" options={{ headerShown: false }} />
-      <Stack.Screen name="admin" options={{ headerShown: false }} />
     </Stack>
   );
 }
