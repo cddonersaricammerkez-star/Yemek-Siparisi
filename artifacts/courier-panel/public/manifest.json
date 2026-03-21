@@ -1,0 +1,26 @@
+{
+  "name": "ÇD Döner GO Kurye",
+  "short_name": "ÇD Kurye",
+  "description": "ÇD Döner GO Kurye Paneli",
+  "start_url": "/courier-panel/",
+  "scope": "/courier-panel/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff7ed",
+  "theme_color": "#FF5722",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/courier-panel/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/courier-panel/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

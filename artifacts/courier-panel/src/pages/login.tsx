@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { CourierUser } from "@/App";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { Download } from "lucide-react";
 
 const API = "/api";
 const SAVED_PHONE_KEY = "cd_courier_last_phone";
@@ -12,6 +14,7 @@ export default function Login({ onLogin }: Props) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { canInstall, isInstalled, install } = usePwaInstall();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +47,23 @@ export default function Login({ onLogin }: Props) {
           <p className="text-muted-foreground text-sm mt-1">Kurye paneline giriş yapın</p>
         </div>
 
+        {/* Ana Ekrana Ekle Butonu */}
+        {canInstall && (
+          <button
+            onClick={install}
+            className="w-full flex items-center justify-center gap-2 mb-4 py-3 bg-white border-2 border-primary text-primary font-bold rounded-xl shadow-sm hover:bg-orange-50 transition-all active:scale-95"
+          >
+            <Download className="w-5 h-5" />
+            Telefona Kur (Ana Ekrana Ekle)
+          </button>
+        )}
+
+        {isInstalled && (
+          <div className="w-full flex items-center justify-center gap-2 mb-4 py-2.5 bg-green-50 border border-green-200 text-green-700 text-sm font-medium rounded-xl">
+            ✓ Uygulama telefona kuruldu
+          </div>
+        )}
+
         <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
@@ -73,6 +93,13 @@ export default function Login({ onLogin }: Props) {
             </button>
           </form>
         </div>
+
+        {/* iOS için manuel talimat */}
+        <p className="text-center text-xs text-muted-foreground mt-5 leading-relaxed">
+          iPhone kullanıcıları: Safari'de açın →{" "}
+          <span className="font-semibold">Paylaş</span> →{" "}
+          <span className="font-semibold">Ana Ekrana Ekle</span>
+        </p>
       </div>
     </div>
   );
