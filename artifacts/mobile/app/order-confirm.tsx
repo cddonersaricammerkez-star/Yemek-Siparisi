@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
+import * as Haptics from "expo-haptics";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -46,6 +47,10 @@ export default function OrderConfirmScreen() {
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [courier, setCourier] = useState<{ firstName: string; lastName: string; phone: string } | null>(null);
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(null);
+  const [selectedRating, setSelectedRating] = useState<number>(0);
+  const [ratingSubmitted, setRatingSubmitted] = useState(false);
+  const [ratingSubmitting, setRatingSubmitting] = useState(false);
+  const starScales = useRef([1, 2, 3, 4, 5].map(() => new Animated.Value(1))).current;
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -98,6 +103,30 @@ export default function OrderConfirmScreen() {
   }, [fetchStatus]);
 
   const stepIndex = getStepIndex(status);
+
+  const submitRating = async (stars: number) => {
+    if (ratingSubmitting || ratingSubmitted) return;
+    setRatingSubmitting(true);
+    try {
+      await fetch(`https://${process.env.EXPO_PUBLIC_DOMAIN}/api/ratings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: stars, orderId: orderId ? Number(orderId) : undefined }),
+      });
+      setRatingSubmitted(true);
+    } catch {}
+    setRatingSubmitting(false);
+  };
+
+  const handleStarPress = (star: number) => {
+    if (ratingSubmitted || ratingSubmitting) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedRating(star);
+    Animated.sequence([
+      Animated.timing(starScales[star - 1], { toValue: 1.4, duration: 100, useNativeDriver: true }),
+      Animated.timing(starScales[star - 1], { toValue: 1, duration: 100, useNativeDriver: true }),
+    ]).start(() => submitRating(star));
+  };
 
   return (
     <View
@@ -248,6 +277,35 @@ export default function OrderConfirmScreen() {
         </Animated.View>
       </View>
 
+      {/* ── Puanlama Kartı ── */}
+      {status === "delivered" && !rejected && (
+        <View style={styles.ratingCard}>
+          {ratingSubmitted ? (
+            <>
+              <Feather name="check-circle" size={22} color={C.success} />
+              <Text style={styles.ratingThanks}>Puanınız için teşekkürler!</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.ratingPrompt}>Siparişinizi nasıl buldunuz?</Text>
+              <View style={styles.starsRow}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Pressable key={star} onPress={() => handleStarPress(star)} disabled={ratingSubmitted || ratingSubmitting}>
+                    <Animated.View style={{ transform: [{ scale: starScales[star - 1] }] }}>
+                      <Feather
+                        name="star"
+                        size={34}
+                        color={star <= selectedRating ? "#F59E0B" : "#D1D5DB"}
+                      />
+                    </Animated.View>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
+        </View>
+      )}
+
       <View style={styles.actions}>
         <Pressable
           style={({ pressed }) => [styles.historyBtn, { opacity: pressed ? 0.9 : 1 }]}
@@ -273,6 +331,33 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
     justifyContent: "space-between",
+  },
+  ratingCard: {
+    marginHorizontal: 24,
+    marginBottom: 12,
+    backgroundColor: "#FFF8F0",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#FFE0B2",
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    gap: 12,
+  },
+  ratingPrompt: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: "#1a1a1a",
+    textAlign: "center",
+  },
+  starsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  ratingThanks: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: C.success,
   },
   content: {
     flex: 1,
