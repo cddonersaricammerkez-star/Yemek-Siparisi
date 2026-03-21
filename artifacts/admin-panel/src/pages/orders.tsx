@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -101,6 +101,65 @@ export default function Orders() {
     setRejectReason("");
     setRejectModal({ orderId, mode });
     setTimeout(() => textareaRef.current?.focus(), 100);
+  };
+
+  const printOrder = (order: any) => {
+    const items: { name: string; quantity: number; price: number }[] = order.items ?? [];
+    const date = new Date(order.createdAt);
+    const dateStr = date.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const timeStr = date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const fmt = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
+
+    const rows = items.map(it => {
+      const left = `${it.quantity}x ${it.name}`;
+      const right = fmt(it.price * it.quantity);
+      return `<tr><td>${left}</td><td style="text-align:right">${right}</td></tr>`;
+    }).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/>
+<title>Adisyon #${order.id}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Courier New', monospace; font-size: 13px; width: 72mm; padding: 6mm; color: #000; }
+  .center { text-align: center; }
+  .title { font-size: 22px; font-weight: 900; letter-spacing: 2px; }
+  .subtitle { font-size: 13px; font-weight: 700; letter-spacing: 1px; margin-top: 2px; }
+  .divider { border-top: 1px dashed #000; margin: 6px 0; }
+  .info { font-size: 11px; margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0; }
+  td { padding: 2px 0; font-size: 12px; vertical-align: top; }
+  .total-row td { font-size: 14px; font-weight: 900; padding-top: 6px; }
+  .address { font-size: 11px; margin: 4px 0; word-break: break-word; }
+  .note { font-size: 11px; font-style: italic; margin-top: 2px; color: #333; }
+  .payment { font-size: 11px; margin-top: 2px; }
+  @media print { @page { margin: 0; size: 72mm auto; } }
+</style></head><body>
+<div class="center">
+  <div class="title">ÇD DÖNER</div>
+  <div class="subtitle">SARIÇAM MERKEZ</div>
+</div>
+<div class="divider"></div>
+<div class="info">Sipariş No : #${order.id}</div>
+<div class="info">Tarih      : ${dateStr} ${timeStr}</div>
+<div class="info">Telefon    : ${order.phoneNumber}</div>
+<div class="divider"></div>
+<table>
+  <thead><tr><td><b>Ürün</b></td><td style="text-align:right"><b>Tutar</b></td></tr></thead>
+  <tbody>${rows}</tbody>
+</table>
+<div class="divider"></div>
+<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr></table>
+<div class="divider"></div>
+<div class="address">Adres: ${order.deliveryAddress}</div>
+<div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
+${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
+<div class="divider"></div>
+<div class="center" style="font-size:11px;margin-top:4px">Afiyet olsun!</div>
+<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),800);}<\/script>
+</body></html>`;
+
+    const w = window.open("", "_blank", "width=420,height=600,toolbar=0,scrollbars=1");
+    if (w) { w.document.write(html); w.document.close(); }
   };
 
   const handleConfirmReject = async () => {
@@ -275,7 +334,16 @@ export default function Orders() {
                       <h3 className="text-xl font-bold text-foreground">Sipariş #{order.id}</h3>
                       <p className="text-sm text-muted-foreground mt-1">{formatDate(order.createdAt)}</p>
                     </div>
-                    <StatusBadge status={order.status} />
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => printOrder(order)}
+                        title="Adisyon Yazdır"
+                        className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors text-muted-foreground hover:text-foreground"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </button>
+                      <StatusBadge status={order.status} />
+                    </div>
                   </div>
 
                   <div className="h-px w-full bg-border/60" />
