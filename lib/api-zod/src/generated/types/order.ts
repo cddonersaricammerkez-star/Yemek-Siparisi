@@ -10,6 +10,7 @@ export interface Order {
   id: number;
   phoneNumber: string;
   restaurantId: number;
+  deliveryAddress: string;
   note?: string | null;
   paymentMethod: string;
   totalPrice: number;

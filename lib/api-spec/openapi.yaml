@@ -221,6 +221,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderItem"
+        deliveryAddress:
+          type: string
         note:
           type: string
           nullable: true
@@ -233,6 +235,7 @@ components:
         - phoneNumber
         - restaurantId
         - items
+        - deliveryAddress
         - paymentMethod
         - totalPrice
 
@@ -245,6 +248,8 @@ components:
           type: string
         restaurantId:
           type: integer
+        deliveryAddress:
+          type: string
         note:
           type: string
           nullable: true
@@ -261,6 +266,7 @@ components:
         - id
         - phoneNumber
         - restaurantId
+        - deliveryAddress
         - paymentMethod
         - totalPrice
         - status

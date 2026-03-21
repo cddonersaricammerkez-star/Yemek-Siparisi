@@ -12,6 +12,7 @@ export interface CreateOrderRequest {
   phoneNumber: string;
   restaurantId: number;
   items: OrderItem[];
+  deliveryAddress: string;
   note?: string | null;
   paymentMethod: CreateOrderRequestPaymentMethod;
   totalPrice: number;

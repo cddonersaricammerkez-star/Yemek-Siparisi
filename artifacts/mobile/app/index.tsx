@@ -1,10 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   Image,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,34 +12,33 @@ import {
   TextInput,
   View,
   Alert,
-  KeyboardAvoidingView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
-import { useCart } from "@/context/CartContext";
-import { getRestaurantLogo } from "@/constants/restaurantAssets";
-import { useListRestaurants } from "@workspace/api-client-react";
 
 const C = Colors.light;
+const CD_LOGO = require("@/assets/images/cd-doner-logo.jpeg");
 
-export default function HomeScreen() {
+export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { phoneNumber, isLoggedIn, login } = useAuth();
-  const { totalItems } = useCart();
+  const { isLoggedIn, login } = useAuth();
 
   const [phone, setPhone] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const { data: restaurants, isLoading } = useListRestaurants({
-    query: { enabled: isLoggedIn },
-  });
+  // Zaten giriş yapılmışsa direkt menüye yönlendir
+  useEffect(() => {
+    if (isLoggedIn) {
+      router.replace("/menu");
+    }
+  }, [isLoggedIn]);
 
   const handleLogin = async () => {
     const cleaned = phone.replace(/\D/g, "");
     if (cleaned.length < 10) {
-      Alert.alert("Hata", "Lütfen geçerli bir telefon numarası girin.");
+      Alert.alert("Hata", "Lütfen geçerli bir telefon numarası girin (en az 10 hane).");
       return;
     }
     setLoggingIn(true);
@@ -47,176 +46,114 @@ export default function HomeScreen() {
     setLoggingIn(false);
   };
 
-  if (!isLoggedIn) {
-    return (
-      <KeyboardAvoidingView
-        style={[styles.loginContainer, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <View style={styles.loginContent}>
-          <View style={styles.logoWrap}>
-            <Feather name="shopping-bag" size={48} color={C.tint} />
-          </View>
-          <Text style={styles.loginTitle}>Yemek Sipariş</Text>
-          <Text style={styles.loginSubtitle}>Telefon numaranızla giriş yapın</Text>
-
-          <View style={styles.inputWrap}>
-            <Feather name="phone" size={18} color={C.textMuted} style={styles.inputIcon} />
-            <TextInput
-              style={styles.phoneInput}
-              placeholder="05xx xxx xx xx"
-              placeholderTextColor={C.textMuted}
-              keyboardType="phone-pad"
-              value={phone}
-              onChangeText={setPhone}
-              maxLength={15}
-            />
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [styles.loginBtn, { opacity: pressed ? 0.85 : 1 }]}
-            onPress={handleLogin}
-            disabled={loggingIn}
-          >
-            {loggingIn ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.loginBtnText}>Giriş Yap</Text>
-            )}
-          </Pressable>
-
-          <Pressable onPress={() => router.push("/admin")} style={styles.adminLink}>
-            <Feather name="settings" size={14} color={C.textMuted} />
-            <Text style={styles.adminLinkText}>Admin Paneli</Text>
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
-    );
-  }
-
   return (
-    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Merhaba 👋</Text>
-          <Text style={styles.phoneDisplay}>{phoneNumber}</Text>
-        </View>
-        <View style={styles.headerRight}>
-          <Pressable onPress={() => router.push("/cart")} style={styles.cartBtn}>
-            <Feather name="shopping-cart" size={22} color={C.text} />
-            {totalItems > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{totalItems}</Text>
-              </View>
-            )}
-          </Pressable>
-          <Pressable onPress={() => router.push("/admin")} style={styles.adminBtn}>
-            <Feather name="settings" size={20} color={C.textSecondary} />
-          </Pressable>
-        </View>
-      </View>
+    <KeyboardAvoidingView
+      style={[
+        styles.container,
+        {
+          paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0),
+          paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0),
+        },
+      ]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <View style={styles.content}>
+        {/* Logo */}
+        <Image source={CD_LOGO} style={styles.logo} resizeMode="cover" />
 
-      <Text style={styles.sectionTitle}>Restoranlar</Text>
+        <Text style={styles.brandName}>ÇD Döner</Text>
+        <Text style={styles.slogan}>Gülümseten Lezzet...</Text>
 
-      {isLoading ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={C.tint} />
-          <Text style={styles.loadingText}>Yükleniyor...</Text>
+        <View style={styles.divider} />
+
+        <Text style={styles.loginTitle}>Sipariş vermek için giriş yapın</Text>
+        <Text style={styles.loginSub}>Telefon numaranızı girin</Text>
+
+        <View style={styles.inputWrap}>
+          <Feather name="phone" size={18} color={C.textMuted} style={styles.inputIcon} />
+          <TextInput
+            style={styles.phoneInput}
+            placeholder="05xx xxx xx xx"
+            placeholderTextColor={C.textMuted}
+            keyboardType="phone-pad"
+            value={phone}
+            onChangeText={setPhone}
+            maxLength={15}
+            returnKeyType="done"
+            onSubmitEditing={handleLogin}
+          />
         </View>
-      ) : (
-        <FlatList
-          data={restaurants ?? []}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 20 + (Platform.OS === "web" ? 34 : 0) }]}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <Pressable
-              style={({ pressed }) => [styles.card, { opacity: pressed ? 0.92 : 1 }]}
-              onPress={() => router.push({ pathname: "/restaurant/[id]", params: { id: item.id } })}
-            >
-              {getRestaurantLogo(item.id) ? (
-                <Image
-                  source={getRestaurantLogo(item.id)!}
-                  style={styles.cardImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={styles.cardImagePlaceholder}>
-                  <Feather name="coffee" size={36} color={C.tint} />
-                </View>
-              )}
-              <View style={styles.cardBody}>
-                <View style={styles.cardHeader}>
-                  <Text style={styles.cardName}>{item.name}</Text>
-                  <View style={styles.ratingWrap}>
-                    <Feather name="star" size={12} color={C.warning} />
-                    <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
-                  </View>
-                </View>
-                <Text style={styles.cardDesc} numberOfLines={1}>{item.description}</Text>
-                <View style={styles.cardMeta}>
-                  <View style={styles.metaItem}>
-                    <Feather name="clock" size={12} color={C.textMuted} />
-                    <Text style={styles.metaText}>{item.deliveryTime}</Text>
-                  </View>
-                  <View style={styles.metaItem}>
-                    <Feather name="shopping-bag" size={12} color={C.textMuted} />
-                    <Text style={styles.metaText}>Min. {item.minOrder}₺</Text>
-                  </View>
-                  <View style={styles.categoryPill}>
-                    <Text style={styles.categoryText}>{item.category}</Text>
-                  </View>
-                </View>
-              </View>
-            </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [styles.loginBtn, { opacity: pressed ? 0.85 : 1 }]}
+          onPress={handleLogin}
+          disabled={loggingIn}
+        >
+          {loggingIn ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.loginBtnText}>Siparişe Başla</Text>
           )}
-          ListEmptyComponent={
-            <View style={styles.emptyWrap}>
-              <Feather name="alert-circle" size={40} color={C.textMuted} />
-              <Text style={styles.emptyText}>Restoran bulunamadı</Text>
-            </View>
-          }
-        />
-      )}
-    </View>
+        </Pressable>
+
+        <Pressable onPress={() => router.push("/admin")} style={styles.adminLink}>
+          <Feather name="settings" size={13} color={C.textMuted} />
+          <Text style={styles.adminLinkText}>Admin Paneli</Text>
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: C.backgroundSecondary,
-  },
-  loginContainer: {
-    flex: 1,
     backgroundColor: C.background,
     justifyContent: "center",
   },
-  loginContent: {
+  content: {
     paddingHorizontal: 32,
     alignItems: "center",
   },
-  logoWrap: {
-    width: 96,
-    height: 96,
-    borderRadius: 28,
-    backgroundColor: `${C.tint}15`,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
+  logo: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    marginBottom: 16,
   },
-  loginTitle: {
-    fontSize: 28,
+  brandName: {
+    fontSize: 26,
     fontFamily: "Inter_700Bold",
     color: C.text,
-    marginBottom: 8,
+    marginBottom: 4,
   },
-  loginSubtitle: {
-    fontSize: 15,
+  slogan: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    fontStyle: "italic",
+    marginBottom: 32,
+  },
+  divider: {
+    width: 40,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: C.tint,
+    marginBottom: 32,
+  },
+  loginTitle: {
+    fontSize: 17,
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
+    marginBottom: 6,
+    textAlign: "center",
+  },
+  loginSub: {
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
     color: C.textSecondary,
-    marginBottom: 40,
+    marginBottom: 20,
+    textAlign: "center",
   },
   inputWrap: {
     flexDirection: "row",
@@ -227,7 +164,7 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     paddingHorizontal: 16,
     width: "100%",
-    marginBottom: 16,
+    marginBottom: 14,
     height: 56,
   },
   inputIcon: {
@@ -246,7 +183,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    marginTop: 8,
     shadowColor: C.tint,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -261,191 +197,12 @@ const styles = StyleSheet.create({
   adminLink: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     marginTop: 32,
   },
   adminLinkText: {
-    fontSize: 13,
-    color: C.textMuted,
-    fontFamily: "Inter_400Regular",
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
-    backgroundColor: C.background,
-    borderBottomWidth: 1,
-    borderBottomColor: C.borderLight,
-  },
-  greeting: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: C.textSecondary,
-  },
-  phoneDisplay: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-    color: C.text,
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  cartBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: C.backgroundTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badge: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: C.tint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: {
-    color: "#fff",
-    fontSize: 10,
-    fontFamily: "Inter_700Bold",
-  },
-  adminBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: C.backgroundTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontFamily: "Inter_700Bold",
-    color: C.text,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  card: {
-    backgroundColor: C.card,
-    borderRadius: 16,
-    overflow: "hidden",
-    shadowColor: C.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
-    flexDirection: "row",
-  },
-  cardImage: {
-    width: 90,
-    height: 90,
-    borderTopLeftRadius: 16,
-    borderBottomLeftRadius: 16,
-  },
-  cardImagePlaceholder: {
-    width: 90,
-    height: 90,
-    backgroundColor: `${C.tint}12`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardBody: {
-    flex: 1,
-    padding: 12,
-    gap: 4,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  cardName: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-    color: C.text,
-    flex: 1,
-  },
-  ratingWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    backgroundColor: `${C.warning}15`,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  ratingText: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    color: C.warning,
-  },
-  cardDesc: {
     fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    color: C.textSecondary,
-  },
-  cardMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 4,
-    flexWrap: "wrap",
-  },
-  metaItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  metaText: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
     color: C.textMuted,
-  },
-  categoryPill: {
-    backgroundColor: `${C.tint}15`,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  categoryText: {
-    fontSize: 10,
-    fontFamily: "Inter_500Medium",
-    color: C.tint,
-  },
-  loadingWrap: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-  },
-  loadingText: {
-    fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: C.textSecondary,
-  },
-  emptyWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingTop: 60,
-    gap: 12,
-  },
-  emptyText: {
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    color: C.textMuted,
   },
 });

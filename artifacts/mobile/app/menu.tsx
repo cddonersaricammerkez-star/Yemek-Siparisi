@@ -1,0 +1,371 @@
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+import React from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import Colors from "@/constants/colors";
+import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
+import { useGetRestaurant } from "@workspace/api-client-react";
+import type { MenuItem } from "@workspace/api-client-react";
+
+const C = Colors.light;
+const CD_DONER_ID = 3;
+const CD_DONER_LOGO = require("@/assets/images/cd-doner-logo.jpeg");
+
+type FlatRow =
+  | { type: "header"; title: string }
+  | { type: "item"; item: MenuItem };
+
+function groupIntoFlat(items: MenuItem[]): FlatRow[] {
+  const map: Record<string, MenuItem[]> = {};
+  items.forEach((item) => {
+    if (!map[item.category]) map[item.category] = [];
+    map[item.category].push(item);
+  });
+  const rows: FlatRow[] = [];
+  Object.entries(map).forEach(([category, catItems]) => {
+    rows.push({ type: "header", title: category });
+    catItems.forEach((item) => rows.push({ type: "item", item }));
+  });
+  return rows;
+}
+
+export default function MenuScreen() {
+  const insets = useSafeAreaInsets();
+  const { logout } = useAuth();
+  const {
+    addItem,
+    items: cartItems,
+    restaurantId,
+    totalItems,
+    totalPrice,
+    updateQuantity,
+  } = useCart();
+
+  const { data: restaurant, isLoading } = useGetRestaurant(CD_DONER_ID);
+
+  const handleAdd = (item: MenuItem) => {
+    addItem(CD_DONER_ID, "ÇD Döner", {
+      menuItemId: item.id,
+      name: item.name,
+      price: item.price,
+    });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const getQty = (menuItemId: number) =>
+    cartItems.find((i) => i.menuItemId === menuItemId)?.quantity ?? 0;
+
+  if (isLoading) {
+    return (
+      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
+        <ActivityIndicator size="large" color={C.tint} />
+        <Text style={styles.loadingText}>Menü yükleniyor...</Text>
+      </View>
+    );
+  }
+
+  const flatData = groupIntoFlat(restaurant?.menuItems ?? []);
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Image source={CD_DONER_LOGO} style={styles.logo} resizeMode="cover" />
+        <View style={styles.headerInfo}>
+          <Text style={styles.brandName}>ÇD Döner</Text>
+          <Text style={styles.brandSlogan}>Gülümseten Lezzet...</Text>
+          <View style={styles.metaRow}>
+            <View style={styles.metaItem}>
+              <Feather name="star" size={11} color={C.warning} />
+              <Text style={styles.metaText}>4.9</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <Feather name="clock" size={11} color={C.textMuted} />
+              <Text style={styles.metaText}>15-25 dk</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <Feather name="shopping-bag" size={11} color={C.textMuted} />
+              <Text style={styles.metaText}>Min. 50₺</Text>
+            </View>
+          </View>
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable onPress={() => router.push("/cart")} style={styles.iconBtn}>
+            <Feather name="shopping-cart" size={22} color={C.text} />
+            {totalItems > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{totalItems}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable
+            onPress={() => router.push("/admin")}
+            style={styles.iconBtn}
+          >
+            <Feather name="settings" size={20} color={C.textSecondary} />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Menu */}
+      <FlatList
+        data={flatData}
+        keyExtractor={(row, idx) =>
+          row.type === "header" ? `h-${row.title}-${idx}` : `item-${row.item.id}`
+        }
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingBottom:
+              totalItems > 0
+                ? 100 + (Platform.OS === "web" ? 34 : 0)
+                : insets.bottom + 20 + (Platform.OS === "web" ? 34 : 0),
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item: row }) => {
+          if (row.type === "header") {
+            return (
+              <View style={styles.categoryRow}>
+                <Text style={styles.categoryTitle}>{row.title}</Text>
+                <View style={styles.categoryLine} />
+              </View>
+            );
+          }
+          const mi = row.item;
+          const qty = getQty(mi.id);
+          return (
+            <View style={styles.menuCard}>
+              <View style={styles.menuInfo}>
+                <Text style={styles.menuName}>{mi.name}</Text>
+                <Text style={styles.menuDesc} numberOfLines={2}>{mi.description}</Text>
+                <Text style={styles.menuPrice}>{mi.price.toFixed(2)}₺</Text>
+              </View>
+              <View style={styles.menuActions}>
+                {qty > 0 ? (
+                  <View style={styles.qtyRow}>
+                    <Pressable
+                      style={styles.qtyBtn}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        updateQuantity(mi.id, qty - 1);
+                      }}
+                    >
+                      <Feather
+                        name={qty === 1 ? "trash-2" : "minus"}
+                        size={14}
+                        color={qty === 1 ? C.error : C.tint}
+                      />
+                    </Pressable>
+                    <Text style={styles.qtyText}>{qty}</Text>
+                    <Pressable style={styles.qtyBtn} onPress={() => handleAdd(mi)}>
+                      <Feather name="plus" size={14} color={C.tint} />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    style={({ pressed }) => [styles.addBtn, { opacity: pressed ? 0.8 : 1 }]}
+                    onPress={() => handleAdd(mi)}
+                  >
+                    <Feather name="plus" size={18} color="#fff" />
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          );
+        }}
+        ListEmptyComponent={
+          <View style={styles.emptyWrap}>
+            <Feather name="alert-circle" size={40} color={C.textMuted} />
+            <Text style={styles.emptyText}>Menü yüklenemedi</Text>
+          </View>
+        }
+      />
+
+      {/* Cart Summary Bar */}
+      {totalItems > 0 && (
+        <View
+          style={[
+            styles.cartBar,
+            { paddingBottom: insets.bottom + 12 + (Platform.OS === "web" ? 34 : 0) },
+          ]}
+        >
+          <View style={styles.cartBarInfo}>
+            <Text style={styles.cartBarItems}>{totalItems} ürün</Text>
+            <Text style={styles.cartBarPrice}>{totalPrice.toFixed(2)}₺</Text>
+          </View>
+          <Pressable
+            style={({ pressed }) => [styles.cartBarBtn, { opacity: pressed ? 0.9 : 1 }]}
+            onPress={() => router.push("/cart")}
+          >
+            <Text style={styles.cartBarBtnText}>Sepete Git</Text>
+            <Feather name="arrow-right" size={18} color="#fff" />
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: C.backgroundSecondary },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    backgroundColor: C.background,
+  },
+  loadingText: { fontSize: 14, fontFamily: "Inter_400Regular", color: C.textSecondary },
+  header: {
+    backgroundColor: C.background,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.borderLight,
+    gap: 12,
+  },
+  logo: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+  },
+  headerInfo: { flex: 1 },
+  brandName: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text, marginBottom: 2 },
+  brandSlogan: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    fontStyle: "italic",
+    marginBottom: 6,
+  },
+  metaRow: { flexDirection: "row", gap: 10 },
+  metaItem: { flexDirection: "row", alignItems: "center", gap: 3 },
+  metaText: { fontSize: 11, fontFamily: "Inter_400Regular", color: C.textMuted },
+  headerActions: { flexDirection: "column", gap: 6, alignItems: "center" },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: C.backgroundTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: C.tint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { color: "#fff", fontSize: 10, fontFamily: "Inter_700Bold" },
+  listContent: { paddingHorizontal: 16, paddingTop: 8 },
+  categoryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 20,
+    marginBottom: 10,
+    gap: 10,
+  },
+  categoryTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+  },
+  categoryLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: C.borderLight,
+  },
+  menuCard: {
+    backgroundColor: C.card,
+    borderRadius: 14,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+    shadowColor: C.shadow,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 1,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  menuInfo: { flex: 1, marginRight: 12 },
+  menuName: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text, marginBottom: 3 },
+  menuDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginBottom: 6 },
+  menuPrice: { fontSize: 15, fontFamily: "Inter_700Bold", color: C.tint },
+  menuActions: { alignItems: "center" },
+  addBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: C.tint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  qtyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: C.backgroundTertiary,
+    borderRadius: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  qtyBtn: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
+  qtyText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
+    minWidth: 20,
+    textAlign: "center",
+  },
+  emptyWrap: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 15, fontFamily: "Inter_400Regular", color: C.textMuted },
+  cartBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: C.background,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  cartBarInfo: { gap: 2 },
+  cartBarItems: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary },
+  cartBarPrice: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text },
+  cartBarBtn: {
+    backgroundColor: C.tint,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  cartBarBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
+});

@@ -30,6 +30,7 @@ export const ordersTable = pgTable("orders", {
   phoneNumber: text("phone_number").notNull(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
   items: jsonb("items").notNull(),
+  deliveryAddress: text("delivery_address").notNull().default(""),
   note: text("note"),
   paymentMethod: text("payment_method").notNull(),
   totalPrice: real("total_price").notNull(),

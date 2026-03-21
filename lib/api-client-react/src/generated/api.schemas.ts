@@ -57,6 +57,7 @@ export interface CreateOrderRequest {
   phoneNumber: string;
   restaurantId: number;
   items: OrderItem[];
+  deliveryAddress: string;
   note?: string | null;
   paymentMethod: CreateOrderRequestPaymentMethod;
   totalPrice: number;
@@ -66,6 +67,7 @@ export interface Order {
   id: number;
   phoneNumber: string;
   restaurantId: number;
+  deliveryAddress: string;
   note?: string | null;
   paymentMethod: string;
   totalPrice: number;
