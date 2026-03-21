@@ -26,14 +26,40 @@ function playDingSound() {
   }
 }
 
+const MAX_RINGS = 5;
+
 export function useOrderNotification(
   orders: Array<{ id: number; status: string }> | undefined,
   onNewOrder?: () => void
 ) {
   const knownIdsRef = useRef<Set<number> | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const ringCountRef = useRef<number>(0);
   const onNewOrderRef = useRef(onNewOrder);
   onNewOrderRef.current = onNewOrder;
+
+  const stopAlert = () => {
+    if (intervalRef.current !== null) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    ringCountRef.current = 0;
+  };
+
+  const startAlert = () => {
+    stopAlert();
+    playDingSound();
+    onNewOrderRef.current?.();
+    ringCountRef.current = 1;
+    intervalRef.current = setInterval(() => {
+      if (ringCountRef.current >= MAX_RINGS) {
+        stopAlert();
+        return;
+      }
+      playDingSound();
+      ringCountRef.current += 1;
+    }, 3000);
+  };
 
   useEffect(() => {
     if (!orders) return;
@@ -41,20 +67,6 @@ export function useOrderNotification(
     const pendingIds = new Set(
       orders.filter((o) => o.status === "pending").map((o) => o.id)
     );
-
-    const stopAlert = () => {
-      if (intervalRef.current !== null) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
-
-    const startAlert = () => {
-      stopAlert();
-      playDingSound();
-      onNewOrderRef.current?.();
-      intervalRef.current = setInterval(playDingSound, 3000);
-    };
 
     // First load: record current state, alert if already pending
     if (knownIdsRef.current === null) {
@@ -66,8 +78,10 @@ export function useOrderNotification(
     const hasNewOrder = [...pendingIds].some((id) => !knownIdsRef.current!.has(id));
 
     if (hasNewOrder) {
+      // New pending order arrived → start alert
       startAlert();
-    } else if (pendingIds.size === 0) {
+    } else {
+      // No new orders → stop any ongoing alert
       stopAlert();
     }
 
