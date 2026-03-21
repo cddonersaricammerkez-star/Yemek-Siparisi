@@ -124,7 +124,7 @@ export default function Orders() {
 <title>Adisyon #${order.id}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Courier New', monospace; font-size: 13px; width: 72mm; padding: 6mm; color: #000; }
+  body { font-family: 'Courier New', monospace; font-size: 13px; width: 80mm; padding: 6mm; color: #000; }
   .center { text-align: center; }
   .title { font-size: 22px; font-weight: 900; letter-spacing: 2px; }
   .subtitle { font-size: 13px; font-weight: 700; letter-spacing: 1px; margin-top: 2px; }
@@ -136,7 +136,7 @@ export default function Orders() {
   .address { font-size: 11px; margin: 4px 0; word-break: break-word; }
   .note { font-size: 11px; font-style: italic; margin-top: 2px; color: #333; }
   .payment { font-size: 11px; margin-top: 2px; }
-  @media print { @page { margin: 0; size: 72mm auto; } }
+  @media print { @page { margin: 0; size: 80mm auto; } }
 </style></head><body>
 <div class="center">
   <div class="title">ÇD DÖNER</div>
