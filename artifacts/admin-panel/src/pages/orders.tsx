@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -75,6 +75,10 @@ export default function Orders() {
   const [assigningId, setAssigningId] = useState<number | null>(null);
   const [previewOrder, setPreviewOrder] = useState<any | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [editAddress, setEditAddress] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
   const [viewDate, setViewDate] = useState<string>(todayStr());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyDays, setHistoryDays] = useState<{ date: string; total: string; revenue: string }[]>([]);
@@ -130,6 +134,37 @@ export default function Orders() {
       toast({ title: "Hata", description: "Kurye atanamadı.", variant: "destructive" });
     } finally {
       setAssigningId(null);
+    }
+  };
+
+  const startEdit = (order: any) => {
+    setEditAddress((order as any).deliveryAddress ?? "");
+    setEditPrice(String(order.totalPrice ?? ""));
+    setEditMode(true);
+  };
+
+  const saveEdit = async (orderId: number) => {
+    setEditSaving(true);
+    try {
+      const body: Record<string, unknown> = {};
+      if (editAddress.trim()) body.deliveryAddress = editAddress.trim();
+      const price = parseFloat(editPrice);
+      if (!isNaN(price) && price > 0) body.totalPrice = price;
+      const res = await fetch(`/api/orders/${orderId}/edit`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error();
+      const updated = await res.json();
+      setSelectedOrder((prev: any) => prev ? { ...prev, ...updated } : prev);
+      refetch();
+      setEditMode(false);
+      toast({ title: "Sipariş güncellendi" });
+    } catch {
+      toast({ title: "Hata", description: "Sipariş güncellenemedi.", variant: "destructive" });
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -466,7 +501,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
-                onClick={() => setSelectedOrder(null)}
+                onClick={() => { setSelectedOrder(null); setEditMode(false); }}
               />
               <motion.div
                 initial={{ x: "100%" }}
@@ -486,7 +521,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       <Printer className="w-4 h-4" />
                     </button>
                     <StatusBadge status={order.status} />
-                    <button onClick={() => setSelectedOrder(null)} className="w-9 h-9 rounded-xl hover:bg-secondary flex items-center justify-center transition-colors ml-1">
+                    <button onClick={() => { setSelectedOrder(null); setEditMode(false); }} className="w-9 h-9 rounded-xl hover:bg-secondary flex items-center justify-center transition-colors ml-1">
                       <X className="w-4 h-4 text-muted-foreground" />
                     </button>
                   </div>
@@ -515,14 +550,23 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </div>
                     <div className="flex items-start gap-3">
                       <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-                      <div>
+                      <div className="flex-1">
                         <p className="text-xs font-medium text-muted-foreground uppercase">Adres</p>
-                        <p className="text-sm font-medium mt-0.5 leading-snug">{(order as any).deliveryAddress}</p>
+                        {editMode ? (
+                          <textarea
+                            value={editAddress}
+                            onChange={e => setEditAddress(e.target.value)}
+                            rows={3}
+                            className="w-full mt-1 text-sm border border-primary/50 rounded-lg px-3 py-2 bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
+                          />
+                        ) : (
+                          <p className="text-sm font-medium mt-0.5 leading-snug">{(order as any).deliveryAddress}</p>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-start gap-3">
                       <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5" />
-                      <div>
+                      <div className="flex-1">
                         <p className="text-xs font-medium text-muted-foreground uppercase">Ödeme</p>
                         <p className="text-sm font-semibold mt-0.5">{order.paymentMethod === 'cash' ? 'Kapıda Nakit' : 'Kredi Kartı'}</p>
                       </div>
@@ -535,6 +579,40 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           <p className="text-sm font-medium mt-0.5 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 p-2 rounded-lg border border-amber-200/50 dark:border-amber-500/20">{order.note}</p>
                         </div>
                       </div>
+                    )}
+                    {(order as any).adminUpdated && (
+                      <div className="flex items-center gap-2 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
+                        <Check className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                        <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">Admin tarafından güncellendi</p>
+                      </div>
+                    )}
+                    {/* Edit / Save / Cancel */}
+                    {editMode ? (
+                      <div className="flex gap-2 mt-1">
+                        <button
+                          onClick={() => setEditMode(false)}
+                          disabled={editSaving}
+                          className="flex-1 py-2 text-sm font-semibold rounded-lg border border-border hover:bg-secondary transition-colors"
+                        >
+                          İptal
+                        </button>
+                        <button
+                          onClick={() => saveEdit(order.id)}
+                          disabled={editSaving}
+                          className="flex-1 py-2 text-sm font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5"
+                        >
+                          {editSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                          Güncelle
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => startEdit(order)}
+                        className="w-full flex items-center justify-center gap-2 py-2 text-sm font-semibold rounded-lg border border-border hover:bg-secondary hover:border-primary/40 hover:text-primary transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Adres & Fiyat Düzenle
+                      </button>
                     )}
                   </div>
 
@@ -551,7 +629,21 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </ul>
                     <div className="mt-4 pt-3 border-t border-border flex justify-between items-center">
                       <span className="font-bold text-foreground">Toplam Tutar</span>
-                      <span className="text-xl font-bold text-primary">{formatCurrency(order.totalPrice)}</span>
+                      {editMode ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            value={editPrice}
+                            onChange={e => setEditPrice(e.target.value)}
+                            step="0.01"
+                            min="0"
+                            className="w-28 text-right text-base font-bold border border-primary/50 rounded-lg px-2 py-1 bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                          />
+                          <span className="text-sm text-muted-foreground">₺</span>
+                        </div>
+                      ) : (
+                        <span className="text-xl font-bold text-primary">{formatCurrency(order.totalPrice)}</span>
+                      )}
                     </div>
                   </div>
 

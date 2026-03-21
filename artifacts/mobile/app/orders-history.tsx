@@ -40,6 +40,7 @@ type Order = {
   totalPrice: number;
   status: OrderStatus;
   rejectionReason: string | null;
+  adminUpdated: boolean;
   courierFirstName: string | null;
   courierLastName: string | null;
   courierPhone: string | null;
@@ -184,6 +185,14 @@ export default function OrdersHistoryScreen() {
                   </View>
                 )}
 
+                {/* Admin Updated Notice */}
+                {order.adminUpdated && (
+                  <View style={styles.adminUpdatedBox}>
+                    <Feather name="check-circle" size={13} color="#2563EB" />
+                    <Text style={styles.adminUpdatedText}>Sipariş admin tarafından güncellendi</Text>
+                  </View>
+                )}
+
                 {/* Courier info */}
                 {(order.status === "on-the-way" || order.status === "delivered") && order.courierFirstName && (
                   <View style={styles.courierBox}>
@@ -314,6 +323,24 @@ const styles = StyleSheet.create({
   totalRow: { justifyContent: "space-between", marginTop: 4 },
   totalLabel: { fontSize: 13, fontFamily: "Inter_500Medium", color: C.textSecondary },
   totalValue: { fontSize: 16, fontFamily: "Inter_700Bold", color: C.tint },
+  adminUpdatedBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#EFF6FF",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  adminUpdatedText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#2563EB",
+    flex: 1,
+  },
   rejectionBox: {
     flexDirection: "row",
     alignItems: "flex-start",

@@ -185,6 +185,36 @@ router.get("/orders/:id", async (req, res) => {
   }
 });
 
+router.patch("/orders/:id/edit", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      deliveryAddress: z.string().min(1).optional(),
+      totalPrice: z.number().positive().optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const updates: Record<string, unknown> = { adminUpdated: true };
+    if (parsed.data.deliveryAddress !== undefined) updates.deliveryAddress = parsed.data.deliveryAddress;
+    if (parsed.data.totalPrice !== undefined) updates.totalPrice = parsed.data.totalPrice;
+
+    const [order] = await db
+      .update(ordersTable)
+      .set(updates)
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.patch("/orders/:id/status", async (req, res) => {
   try {
     const id = Number(req.params.id);
