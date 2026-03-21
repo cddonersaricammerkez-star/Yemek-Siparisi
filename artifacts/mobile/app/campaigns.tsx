@@ -48,7 +48,9 @@ function formatCurrency(n: number) {
 }
 
 function itemKey(item: CampaignItem) {
-  return item.id != null ? item.id : -(Math.abs(item.name.split("").reduce((a, c) => a + c.charCodeAt(0), 0)) + 1);
+  if (item.id != null) return item.id;
+  const name = item.name ?? "";
+  return -(Math.abs(name.split("").reduce((a, c: string) => a + c.charCodeAt(0), 0)) + 1);
 }
 
 function CampaignItemCard({ item, qty, onAdd, onDecrease }: { item: CampaignItem; qty: number; onAdd: () => void; onDecrease: () => void }) {
@@ -115,14 +117,20 @@ export default function CampaignsScreen() {
       .finally(() => setLoading(false));
   }, []);
 
-  const getQty = (item: CampaignItem) =>
-    cartItems.find(i => i.menuItemId === itemKey(item))?.quantity ?? 0;
+  const getQty = (item: CampaignItem) => {
+    try {
+      return (cartItems ?? []).find(i => i.menuItemId === itemKey(item))?.quantity ?? 0;
+    } catch {
+      return 0;
+    }
+  };
 
   const handleAdd = (item: CampaignItem) => {
+    if (!item || !item.price) return;
     const price = item.discountPrice != null && item.discountPrice < item.price
       ? item.discountPrice
       : item.price;
-    addItem(CD_DONER_ID, "ÇD Döner", { menuItemId: itemKey(item), name: item.name, price });
+    addItem(CD_DONER_ID, "ÇD Döner", { menuItemId: itemKey(item), name: item.name ?? "", price });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
