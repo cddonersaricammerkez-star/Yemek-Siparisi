@@ -11,26 +11,72 @@ import {
   TextInput,
   View,
   Alert,
+  Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import { useAddresses, AddressKey } from "@/context/AddressContext";
 
 const C = Colors.light;
 
 type PaymentMethod = "cash" | "card";
+type AddressMode = "home" | "work" | "custom" | null;
 
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
-  const { items, restaurantName, totalPrice, totalItems, updateQuantity, removeItem, clearCart, restaurantId } = useCart();
+  const { items, restaurantName, totalPrice, updateQuantity, clearCart, restaurantId } = useCart();
   const { phoneNumber } = useAuth();
+  const { addresses, setAddress } = useAddresses();
 
-  const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [placing, setPlacing] = useState(false);
+
+  const [selectedMode, setSelectedMode] = useState<AddressMode>(null);
+  const [customAddress, setCustomAddress] = useState("");
+
+  const [editingKey, setEditingKey] = useState<AddressKey | null>(null);
+  const [editingValue, setEditingValue] = useState("");
+
+  const activeAddress =
+    selectedMode === "home"
+      ? addresses.home
+      : selectedMode === "work"
+      ? addresses.work
+      : selectedMode === "custom"
+      ? customAddress
+      : "";
+
+  const openEdit = (key: AddressKey) => {
+    setEditingKey(key);
+    setEditingValue(addresses[key]);
+  };
+
+  const saveEdit = async () => {
+    if (!editingKey) return;
+    await setAddress(editingKey, editingValue);
+    if (selectedMode === (editingKey === "home" ? "home" : "work")) {
+    }
+    setEditingKey(null);
+    setEditingValue("");
+  };
+
+  const handleSelectAddress = (mode: AddressMode) => {
+    if (mode === "home" && !addresses.home) {
+      openEdit("home");
+      return;
+    }
+    if (mode === "work" && !addresses.work) {
+      openEdit("work");
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMode(mode);
+    if (mode !== "custom") setCustomAddress("");
+  };
 
   const handleOrder = async () => {
     if (items.length === 0) {
@@ -41,8 +87,8 @@ export default function CartScreen() {
       Alert.alert("Hata", "Giriş yapmanız gerekiyor.");
       return;
     }
-    if (address.trim().length < 5) {
-      Alert.alert("Adres Gerekli", "Lütfen teslimat adresinizi girin.");
+    if (!activeAddress || activeAddress.trim().length < 5) {
+      Alert.alert("Adres Seçin", "Lütfen teslimat adresinizi seçin veya girin.");
       return;
     }
 
@@ -60,22 +106,20 @@ export default function CartScreen() {
             name: i.name,
             price: i.price,
           })),
-          deliveryAddress: address.trim(),
+          deliveryAddress: activeAddress.trim(),
           note: note.trim() || null,
           paymentMethod,
           totalPrice,
         }),
       });
 
-      if (!response.ok) {
-        throw new Error("Sipariş oluşturulamadı");
-      }
+      if (!response.ok) throw new Error("Sipariş oluşturulamadı");
 
       const order = await response.json();
       clearCart();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace({ pathname: "/order-confirm", params: { orderId: order.id } });
-    } catch (err) {
+    } catch {
       Alert.alert("Hata", "Sipariş oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.");
     } finally {
       setPlacing(false);
@@ -121,25 +165,113 @@ export default function CartScreen() {
             <Text style={styles.restaurantTagText}>{restaurantName}</Text>
           </View>
 
-          {/* Delivery Address — shown at top so it's always visible */}
-          <View style={[styles.section, styles.addressSection]}>
-            <View style={styles.addressLabelRow}>
+          {/* === ADDRESS SELECTION === */}
+          <View style={styles.addressBlock}>
+            <View style={styles.addressBlockHeader}>
               <Feather name="map-pin" size={15} color={C.tint} />
-              <Text style={styles.sectionLabel}>Teslimat Adresi</Text>
-              <Text style={styles.requiredBadge}>Zorunlu</Text>
+              <Text style={styles.addressBlockTitle}>Teslimat Adresi</Text>
+              <View style={styles.requiredBadge}>
+                <Text style={styles.requiredBadgeText}>Zorunlu</Text>
+              </View>
             </View>
-            <View style={[styles.noteWrap, address.trim().length > 0 && styles.noteWrapFilled]}>
-              <TextInput
-                style={[styles.noteInput, { height: 72 }]}
-                placeholder="Mahalle, sokak, bina no, kat, daire..."
-                placeholderTextColor={C.textMuted}
-                multiline
-                numberOfLines={3}
-                value={address}
-                onChangeText={setAddress}
-                textAlignVertical="top"
-              />
+
+            {/* Ev & İş cards */}
+            <View style={styles.addressCards}>
+              {/* EV */}
+              <Pressable
+                style={[
+                  styles.addressCard,
+                  selectedMode === "home" && styles.addressCardActive,
+                ]}
+                onPress={() => handleSelectAddress("home")}
+              >
+                <View style={styles.addressCardTop}>
+                  <View style={[styles.addressIconWrap, selectedMode === "home" && styles.addressIconWrapActive]}>
+                    <Feather name="home" size={16} color={selectedMode === "home" ? "#fff" : C.tint} />
+                  </View>
+                  <Text style={[styles.addressCardLabel, selectedMode === "home" && styles.addressCardLabelActive]}>
+                    Ev
+                  </Text>
+                  {addresses.home ? (
+                    <Pressable
+                      style={styles.editAddrBtn}
+                      onPress={() => openEdit("home")}
+                      hitSlop={8}
+                    >
+                      <Feather name="edit-2" size={12} color={selectedMode === "home" ? "#fff" : C.textMuted} />
+                    </Pressable>
+                  ) : null}
+                </View>
+                {addresses.home ? (
+                  <Text style={[styles.addressCardValue, selectedMode === "home" && styles.addressCardValueActive]} numberOfLines={2}>
+                    {addresses.home}
+                  </Text>
+                ) : (
+                  <Text style={styles.addressCardEmpty}>Eklemek için dokun</Text>
+                )}
+              </Pressable>
+
+              {/* İŞ */}
+              <Pressable
+                style={[
+                  styles.addressCard,
+                  selectedMode === "work" && styles.addressCardActive,
+                ]}
+                onPress={() => handleSelectAddress("work")}
+              >
+                <View style={styles.addressCardTop}>
+                  <View style={[styles.addressIconWrap, selectedMode === "work" && styles.addressIconWrapActive]}>
+                    <Feather name="briefcase" size={16} color={selectedMode === "work" ? "#fff" : C.tint} />
+                  </View>
+                  <Text style={[styles.addressCardLabel, selectedMode === "work" && styles.addressCardLabelActive]}>
+                    İş
+                  </Text>
+                  {addresses.work ? (
+                    <Pressable
+                      style={styles.editAddrBtn}
+                      onPress={() => openEdit("work")}
+                      hitSlop={8}
+                    >
+                      <Feather name="edit-2" size={12} color={selectedMode === "work" ? "#fff" : C.textMuted} />
+                    </Pressable>
+                  ) : null}
+                </View>
+                {addresses.work ? (
+                  <Text style={[styles.addressCardValue, selectedMode === "work" && styles.addressCardValueActive]} numberOfLines={2}>
+                    {addresses.work}
+                  </Text>
+                ) : (
+                  <Text style={styles.addressCardEmpty}>Eklemek için dokun</Text>
+                )}
+              </Pressable>
             </View>
+
+            {/* Custom address toggle */}
+            <Pressable
+              style={[styles.customAddrToggle, selectedMode === "custom" && styles.customAddrToggleActive]}
+              onPress={() => handleSelectAddress("custom")}
+            >
+              <Feather name="plus-circle" size={14} color={selectedMode === "custom" ? C.tint : C.textSecondary} />
+              <Text style={[styles.customAddrToggleText, selectedMode === "custom" && styles.customAddrToggleTextActive]}>
+                Farklı bir adres gir
+              </Text>
+            </Pressable>
+
+            {selectedMode === "custom" && (
+              <View style={[styles.noteWrap, styles.noteWrapFilled]}>
+                <TextInput
+                  style={[styles.noteInput, { height: 72 }]}
+                  placeholder="Mahalle, sokak, bina no, kat, daire..."
+                  placeholderTextColor={C.textMuted}
+                  multiline
+                  numberOfLines={3}
+                  value={customAddress}
+                  onChangeText={setCustomAddress}
+                  textAlignVertical="top"
+                  autoFocus
+                />
+              </View>
+            )}
           </View>
 
           {/* Cart Items */}
@@ -200,44 +332,20 @@ export default function CartScreen() {
             <Text style={styles.sectionLabel}>Ödeme Yöntemi</Text>
             <View style={styles.paymentRow}>
               <Pressable
-                style={[
-                  styles.paymentBtn,
-                  paymentMethod === "cash" && styles.paymentBtnActive,
-                ]}
+                style={[styles.paymentBtn, paymentMethod === "cash" && styles.paymentBtnActive]}
                 onPress={() => setPaymentMethod("cash")}
               >
-                <Feather
-                  name="dollar-sign"
-                  size={18}
-                  color={paymentMethod === "cash" ? "#fff" : C.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.paymentBtnText,
-                    paymentMethod === "cash" && styles.paymentBtnTextActive,
-                  ]}
-                >
+                <Feather name="dollar-sign" size={18} color={paymentMethod === "cash" ? "#fff" : C.textSecondary} />
+                <Text style={[styles.paymentBtnText, paymentMethod === "cash" && styles.paymentBtnTextActive]}>
                   Kapıda Nakit
                 </Text>
               </Pressable>
               <Pressable
-                style={[
-                  styles.paymentBtn,
-                  paymentMethod === "card" && styles.paymentBtnActive,
-                ]}
+                style={[styles.paymentBtn, paymentMethod === "card" && styles.paymentBtnActive]}
                 onPress={() => setPaymentMethod("card")}
               >
-                <Feather
-                  name="credit-card"
-                  size={18}
-                  color={paymentMethod === "card" ? "#fff" : C.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.paymentBtnText,
-                    paymentMethod === "card" && styles.paymentBtnTextActive,
-                  ]}
-                >
+                <Feather name="credit-card" size={18} color={paymentMethod === "card" ? "#fff" : C.textSecondary} />
+                <Text style={[styles.paymentBtnText, paymentMethod === "card" && styles.paymentBtnTextActive]}>
                   Kredi Kartı
                 </Text>
               </Pressable>
@@ -265,10 +373,7 @@ export default function CartScreen() {
             <Text style={styles.totalPrice}>{totalPrice.toFixed(2)}₺</Text>
           </View>
           <Pressable
-            style={({ pressed }) => [
-              styles.orderBtn,
-              { opacity: pressed || placing ? 0.85 : 1 },
-            ]}
+            style={({ pressed }) => [styles.orderBtn, { opacity: pressed || placing ? 0.85 : 1 }]}
             onPress={handleOrder}
             disabled={placing}
           >
@@ -279,6 +384,54 @@ export default function CartScreen() {
           </Pressable>
         </View>
       )}
+
+      {/* Address Edit Modal */}
+      <Modal
+        visible={editingKey !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditingKey(null)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setEditingKey(null)}>
+          <Pressable style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>
+              {editingKey === "home" ? "🏠 Ev Adresi" : "💼 İş Adresi"}
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              Bu adres kaydedilecek ve bir sonraki siparişte tekrar kullanılabilecek.
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Mahalle, sokak, bina no, kat, daire..."
+              placeholderTextColor={C.textMuted}
+              multiline
+              numberOfLines={4}
+              value={editingValue}
+              onChangeText={setEditingValue}
+              textAlignVertical="top"
+              autoFocus
+            />
+            <View style={styles.modalActions}>
+              <Pressable style={styles.modalCancelBtn} onPress={() => setEditingKey(null)}>
+                <Text style={styles.modalCancelText}>İptal</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalSaveBtn, !editingValue.trim() && styles.modalSaveBtnDisabled]}
+                onPress={async () => {
+                  if (!editingValue.trim()) return;
+                  await saveEdit();
+                  if (editingKey === "home") setSelectedMode("home");
+                  else setSelectedMode("work");
+                }}
+                disabled={!editingValue.trim()}
+              >
+                <Text style={styles.modalSaveText}>Kaydet</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -335,6 +488,100 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   restaurantTagText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: C.tint },
+
+  // --- Address block ---
+  addressBlock: {
+    backgroundColor: C.card,
+    borderRadius: 18,
+    padding: 14,
+    gap: 12,
+    borderWidth: 1.5,
+    borderColor: `${C.tint}30`,
+    shadowColor: C.tint,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  addressBlockHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  addressBlockTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text },
+  requiredBadge: {
+    backgroundColor: `${C.tint}15`,
+    borderRadius: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginLeft: "auto",
+  },
+  requiredBadgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: C.tint },
+  addressCards: { flexDirection: "row", gap: 10 },
+  addressCard: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    backgroundColor: C.backgroundSecondary,
+    padding: 12,
+    gap: 6,
+  },
+  addressCardActive: {
+    borderColor: C.tint,
+    backgroundColor: `${C.tint}08`,
+  },
+  addressCardTop: { flexDirection: "row", alignItems: "center", gap: 6 },
+  addressIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: `${C.tint}15`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addressIconWrapActive: { backgroundColor: C.tint },
+  addressCardLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text, flex: 1 },
+  addressCardLabelActive: { color: C.tint },
+  editAddrBtn: { padding: 2 },
+  addressCardValue: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    lineHeight: 17,
+  },
+  addressCardValueActive: { color: C.text },
+  addressCardEmpty: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    fontStyle: "italic",
+  },
+  customAddrToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  customAddrToggleActive: {},
+  customAddrToggleText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: C.textSecondary,
+  },
+  customAddrToggleTextActive: { color: C.tint },
+
+  // --- Cart items ---
+  itemsLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: C.textSecondary,
+    marginTop: 4,
+    marginBottom: 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
   cartItem: {
     backgroundColor: C.card,
     borderRadius: 14,
@@ -368,40 +615,9 @@ const styles = StyleSheet.create({
     minWidth: 20,
     textAlign: "center",
   },
-  section: { gap: 8, marginTop: 8 },
-  addressSection: {
-    backgroundColor: `${C.tint}08`,
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1.5,
-    borderColor: `${C.tint}30`,
-    marginTop: 4,
-  },
-  addressLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 4,
-  },
-  requiredBadge: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    color: C.tint,
-    backgroundColor: `${C.tint}15`,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 20,
-    marginLeft: "auto",
-  },
-  itemsLabel: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-    color: C.textSecondary,
-    marginTop: 8,
-    marginBottom: 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
+
+  // --- Note & payment ---
+  section: { gap: 8, marginTop: 4 },
   sectionLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text },
   noteWrap: {
     backgroundColor: C.card,
@@ -410,15 +626,11 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     padding: 12,
   },
-  noteWrapFilled: {
-    borderColor: C.tint,
-    borderWidth: 1.5,
-  },
+  noteWrapFilled: { borderColor: C.tint, borderWidth: 1.5 },
   noteInput: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: C.text,
-    height: 80,
   },
   paymentRow: { flexDirection: "row", gap: 10 },
   paymentBtn: {
@@ -433,19 +645,13 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: C.border,
   },
-  paymentBtnActive: {
-    backgroundColor: C.tint,
-    borderColor: C.tint,
-  },
+  paymentBtnActive: { backgroundColor: C.tint, borderColor: C.tint },
   paymentBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: C.textSecondary },
   paymentBtnTextActive: { color: "#fff" },
-  phoneSummary: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 4,
-  },
+  phoneSummary: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   phoneSummaryText: { fontSize: 13, fontFamily: "Inter_400Regular", color: C.textMuted },
+
+  // --- Footer ---
   footer: {
     position: "absolute",
     bottom: 0,
@@ -458,11 +664,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     gap: 12,
   },
-  totalRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
+  totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   totalLabel: { fontSize: 15, fontFamily: "Inter_500Medium", color: C.textSecondary },
   totalPrice: { fontSize: 22, fontFamily: "Inter_700Bold", color: C.text },
   orderBtn: {
@@ -480,4 +682,64 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   orderBtnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+
+  // --- Address Edit Modal ---
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: C.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    gap: 12,
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: C.border,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 8,
+  },
+  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text },
+  modalSubtitle: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    lineHeight: 19,
+  },
+  modalInput: {
+    backgroundColor: C.backgroundSecondary,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: C.tint,
+    padding: 14,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: C.text,
+    minHeight: 100,
+  },
+  modalActions: { flexDirection: "row", gap: 10 },
+  modalCancelBtn: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  modalCancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: C.textSecondary },
+  modalSaveBtn: {
+    flex: 2,
+    borderRadius: 14,
+    backgroundColor: C.tint,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  modalSaveBtnDisabled: { opacity: 0.4 },
+  modalSaveText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#fff" },
 });
