@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck } from "lucide-react";
 
 const API = "/api";
 
@@ -63,6 +63,8 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [rejectingId, setRejectingId] = useState<number | null>(null);
   const [confirmRejectId, setConfirmRejectId] = useState<number | null>(null);
+  const [deliveringId, setDeliveringId] = useState<number | null>(null);
+  const [confirmDeliverId, setConfirmDeliverId] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [newOrderAlert, setNewOrderAlert] = useState(false);
@@ -119,6 +121,24 @@ export default function Dashboard({ courier, onLogout }: Props) {
       }
     } finally {
       setRejectingId(null);
+    }
+  };
+
+  const handleDeliver = async (orderId: number) => {
+    setDeliveringId(orderId);
+    try {
+      const res = await fetch(`${API}/orders/${orderId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "delivered" }),
+      });
+      if (res.ok) {
+        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: "delivered" } : o));
+        setConfirmDeliverId(null);
+        setExpandedId(null);
+      }
+    } finally {
+      setDeliveringId(null);
     }
   };
 
@@ -217,11 +237,13 @@ export default function Dashboard({ courier, onLogout }: Props) {
                   expanded={expandedId === order.id}
                   onToggle={() => setExpandedId(prev => prev === order.id ? null : order.id)}
                   onRejectRequest={() => setConfirmRejectId(order.id)}
+                  onDeliverRequest={() => setConfirmDeliverId(order.id)}
                   formatTime={formatTime}
                   formatCurrency={formatCurrency}
                   statusLabel={STATUS_LABELS}
                   statusColor={STATUS_COLORS}
                   showReject={order.status === "on-the-way"}
+                  showDeliver={order.status === "on-the-way"}
                 />
               ))}
             </div>
@@ -242,11 +264,13 @@ export default function Dashboard({ courier, onLogout }: Props) {
                   expanded={expandedId === order.id}
                   onToggle={() => setExpandedId(prev => prev === order.id ? null : order.id)}
                   onRejectRequest={() => {}}
+                  onDeliverRequest={() => {}}
                   formatTime={formatTime}
                   formatCurrency={formatCurrency}
                   statusLabel={STATUS_LABELS}
                   statusColor={STATUS_COLORS}
                   showReject={false}
+                  showDeliver={false}
                 />
               ))}
             </div>
@@ -257,6 +281,42 @@ export default function Dashboard({ courier, onLogout }: Props) {
           Son güncelleme: {lastUpdated.toLocaleTimeString("tr-TR")}
         </p>
       </div>
+
+      {/* Deliver Confirmation Modal */}
+      {confirmDeliverId !== null && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end justify-center p-4">
+          <div className="bg-card w-full max-w-sm rounded-3xl border border-border shadow-2xl p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-emerald-500/10 rounded-2xl flex items-center justify-center">
+                <CheckCheck className="w-5 h-5 text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="font-bold text-foreground">Teslim Edildi mi?</h3>
+                <p className="text-sm text-muted-foreground">#{confirmDeliverId} numaralı sipariş</p>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground mb-5">
+              Siparişi müşteriye teslim ettiğinizi onaylıyor musunuz? Bu işlem geri alınamaz.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmDeliverId(null)}
+                className="flex-1 py-3 font-bold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
+              >
+                Vazgeç
+              </button>
+              <button
+                onClick={() => handleDeliver(confirmDeliverId!)}
+                disabled={deliveringId !== null}
+                className="flex-2 flex-1 py-3 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-600 transition-colors disabled:opacity-70 flex items-center justify-center gap-2"
+              >
+                <CheckCheck className="w-4 h-4" />
+                {deliveringId !== null ? "Kaydediliyor..." : "Evet, Teslim Edildi"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Reject Confirmation Modal */}
       {confirmRejectId !== null && (
@@ -301,14 +361,16 @@ type OrderCardProps = {
   expanded: boolean;
   onToggle: () => void;
   onRejectRequest: () => void;
+  onDeliverRequest: () => void;
   formatTime: (s: string) => string;
   formatCurrency: (n: number) => string;
   statusLabel: Record<string, string>;
   statusColor: Record<string, string>;
   showReject: boolean;
+  showDeliver: boolean;
 };
 
-function OrderCard({ order, expanded, onToggle, onRejectRequest, formatTime, formatCurrency, statusLabel, statusColor, showReject }: OrderCardProps) {
+function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverRequest, formatTime, formatCurrency, statusLabel, statusColor, showReject, showDeliver }: OrderCardProps) {
   const items = (order.items ?? []) as OrderItem[];
 
   return (
@@ -388,14 +450,27 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, formatTime, for
             {order.note && <span className="text-amber-600 font-medium">Not: {order.note}</span>}
           </div>
 
-          {/* Reject button */}
-          {showReject && (
-            <button
-              onClick={onRejectRequest}
-              className="w-full py-3 border border-destructive/40 text-destructive font-bold rounded-xl hover:bg-destructive/10 transition-colors text-sm"
-            >
-              Siparişi Reddet
-            </button>
+          {/* Action buttons */}
+          {(showDeliver || showReject) && (
+            <div className="flex gap-2 pt-1">
+              {showDeliver && (
+                <button
+                  onClick={onDeliverRequest}
+                  className="flex-1 py-3 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-600 active:scale-95 transition-all text-sm flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <CheckCheck className="w-4 h-4" />
+                  Teslim Edildi
+                </button>
+              )}
+              {showReject && (
+                <button
+                  onClick={onRejectRequest}
+                  className="flex-1 py-3 border border-destructive/40 text-destructive font-bold rounded-xl hover:bg-destructive/10 transition-colors text-sm"
+                >
+                  Reddet
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
