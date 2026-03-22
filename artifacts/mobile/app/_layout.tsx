@@ -7,6 +7,7 @@ import {
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
@@ -58,14 +59,17 @@ const queryClient = new QueryClient();
 
 function RootLayoutNav() {
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="menu" options={{ headerShown: false }} />
-      <Stack.Screen name="cart" options={{ headerShown: false }} />
-      <Stack.Screen name="order-confirm" options={{ headerShown: false }} />
-      <Stack.Screen name="orders-history" options={{ headerShown: false }} />
-      <Stack.Screen name="campaigns" options={{ headerShown: false }} />
-    </Stack>
+    <>
+      <StatusBar style="dark" translucent={false} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="menu" />
+        <Stack.Screen name="cart" />
+        <Stack.Screen name="order-confirm" />
+        <Stack.Screen name="orders-history" />
+        <Stack.Screen name="campaigns" />
+      </Stack>
+    </>
   );
 }
 

@@ -164,7 +164,7 @@ export default function OrderConfirmScreen() {
       style={[
         styles.container,
         {
-          paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0),
+          paddingTop: insets.top + (Platform.OS === "web" && typeof window !== "undefined" && window.parent !== window ? 67 : 0),
           paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0),
         },
       ]}

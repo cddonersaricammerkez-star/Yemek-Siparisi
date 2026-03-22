@@ -259,7 +259,7 @@ export default function MenuScreen() {
 
   if (isLoading || restaurantOpen === null) {
     return (
-      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
+      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" && typeof window !== "undefined" && window.parent !== window ? 67 : 0) }]}>
         <ActivityIndicator size="large" color={C.tint} />
         <Text style={styles.loadingText}>Menü yükleniyor...</Text>
       </View>
@@ -274,7 +274,7 @@ export default function MenuScreen() {
     const isTemp = !!closedUntil;
 
     return (
-      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0), backgroundColor: "#fff", paddingHorizontal: 24 }]}>
+      <View style={[styles.center, { paddingTop: insets.top + (Platform.OS === "web" && typeof window !== "undefined" && window.parent !== window ? 67 : 0), backgroundColor: "#fff", paddingHorizontal: 24 }]}>
         <Image source={CD_DONER_LOGO} style={{ width: 80, height: 80, borderRadius: 20, marginBottom: 16 }} resizeMode="cover" />
         <Text style={{ fontSize: 24, fontWeight: "900", color: "#1a1a1a", textAlign: "center", marginBottom: 6 }}>
           Şu An Kapalıyız
@@ -370,7 +370,7 @@ export default function MenuScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
+    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" && typeof window !== "undefined" && window.parent !== window ? 67 : 0) }]}>
       {/* ── Yoğun Uyarı Modalı ── */}
       <Modal
         visible={isBusy && !busyDismissed}

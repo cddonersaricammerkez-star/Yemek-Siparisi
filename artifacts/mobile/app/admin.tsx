@@ -255,7 +255,7 @@ export default function AdminScreen() {
     <View
       style={[
         styles.container,
-        { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) },
+        { paddingTop: insets.top + (Platform.OS === "web" && typeof window !== "undefined" && window.parent !== window ? 67 : 0) },
       ]}
     >
       {/* Header */}
