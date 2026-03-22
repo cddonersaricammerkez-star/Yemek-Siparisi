@@ -51,7 +51,7 @@ function fmtDuration(totalSeconds: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function useElapsedSeconds(start: Date | null, end: Date | null): number | null {
+function useElapsedSeconds(start: Date | null, end: Date | null, freeze?: boolean): number | null {
   const [secs, setSecs] = useState<number | null>(() => {
     if (!start) return null;
     return Math.floor(((end ?? new Date()).getTime() - start.getTime()) / 1000);
@@ -59,18 +59,19 @@ function useElapsedSeconds(start: Date | null, end: Date | null): number | null 
   useEffect(() => {
     if (!start) { setSecs(null); return; }
     if (end) { setSecs(Math.floor((end.getTime() - start.getTime()) / 1000)); return; }
+    if (freeze) return;
     const tick = () => setSecs(Math.floor((Date.now() - start.getTime()) / 1000));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [start?.getTime(), end?.getTime()]);
+  }, [start?.getTime(), end?.getTime(), freeze]);
   return secs;
 }
 
-function ElapsedSince({ createdAt, stoppedAt }: { createdAt: string; stoppedAt?: string | null }) {
+function ElapsedSince({ createdAt, stoppedAt, freeze }: { createdAt: string; stoppedAt?: string | null; freeze?: boolean }) {
   const start = new Date(createdAt);
   const end = stoppedAt ? new Date(stoppedAt) : null;
-  const secs = useElapsedSeconds(start, end);
+  const secs = useElapsedSeconds(start, end, freeze);
   if (secs === null) return null;
   return (
     <span className="text-muted-foreground text-xs whitespace-nowrap font-mono tabular-nums">
@@ -907,7 +908,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                             <span className="truncate max-w-[120px]">{(order as any).courierFirstName} {(order as any).courierLastName}</span>
                           </p>
                         )}
-                        <ElapsedSince createdAt={order.createdAt} stoppedAt={(order as any).deliveredAt} />
+                        <ElapsedSince createdAt={order.createdAt} stoppedAt={(order as any).deliveredAt} freeze={order.status === "delivered"} />
                       </td>
                       <td className="px-3 py-3.5 align-middle w-36">
                         <StatusBadge status={order.status} />
