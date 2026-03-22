@@ -5,7 +5,7 @@ const router = Router();
 
 router.post("/ai/cost-analysis", async (req, res) => {
   try {
-    const { items, scheduleRows, period } = req.body as {
+    const { items, scheduleRows } = req.body as {
       items: Array<{
         name: string;
         category: string;
@@ -22,52 +22,46 @@ router.post("/ai/cost-analysis", async (req, res) => {
         total_cost: number | null;
         total_profit: number | null;
       }>;
-      period: string;
     };
 
-    const itemsWithCost = items.filter((i) => i.cost !== null && i.margin !== null);
+    const itemsWithCost = items.filter((i) => i.cost !== null);
 
-    const periodLabel =
-      period === "daily" ? "Günlük"
-      : period === "weekly" ? "Haftalık"
-      : period === "monthly" ? "Aylık"
-      : "Yıllık";
-
-    const itemSummary = itemsWithCost
-      .sort((a, b) => (a.margin ?? 0) - (b.margin ?? 0))
+    const productLines = itemsWithCost
+      .sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0))
       .map(
         (i) =>
-          `- ${i.name} (${i.category}): Satış ₺${i.price.toFixed(2)}, Maliyet ₺${i.cost!.toFixed(2)}, Kâr ₺${i.profit!.toFixed(2)}, Marj %${i.margin!.toFixed(1)}`
+          `• ${i.name} (${i.category}): Mevcut fiyat ₺${i.price.toFixed(2)}, Maliyet ₺${i.cost!.toFixed(2)}, Kâr marjı %${i.margin!.toFixed(1)}`
       )
       .join("\n");
 
-    const scheduleSummary = scheduleRows.length > 0
+    const salesLines = scheduleRows.length > 0
       ? scheduleRows
-          .sort((a, b) => (b.total_revenue ?? 0) - (a.total_revenue ?? 0))
-          .slice(0, 15)
+          .sort((a, b) => b.total_qty - a.total_qty)
           .map(
             (r) =>
-              `- ${r.name}: ${r.total_qty} adet, Satış ₺${r.total_revenue.toFixed(2)}${r.total_profit != null ? `, Kâr ₺${r.total_profit.toFixed(2)}` : ""}`
+              `• ${r.name}: ${r.total_qty} adet satış, ₺${r.total_revenue.toFixed(2)} ciro${r.total_profit != null ? `, ₺${r.total_profit.toFixed(2)} kâr` : ""}`
           )
           .join("\n")
-      : "Satış verisi yok";
+      : "Henüz satış verisi yok.";
 
-    const systemPrompt = `Sen ÇD Döner restoranının kâr-zarar danışmanı yapay zekasısın. Türkçe konuşuyorsun. Verilen ürün maliyet ve satış verilerini analiz ederek kısa, değerli ve uygulanabilir öneriler sunuyorsun. Her öneriyi madde madde, net ve anlaşılır biçimde yaz. Emoji kullanabilirsin. Öneriler gerçekçi ve döner restoranı bağlamına uygun olmalı.`;
+    const systemPrompt = `Sen ÇD Döner restoranının fiyatlandırma danışmanısın. Türkçe yazıyorsun. Ürün satış verileri ve maliyetlere göre her ürün için SOMUT fiyat önerileri sunuyorsun. Amacın: maksimum satış adedi ile maksimum kârlılığı dengelemek. Her öneride mutlaka rakam ver (₺ cinsinden fiyat önerisi). Kısa, net, uygulanabilir yaz.`;
 
-    const userPrompt = `Aşağıdaki veriler için analiz yap ve 4-6 somut öneri sun:
+    const userPrompt = `Restoran: ÇD Döner
 
-**${periodLabel} Satış Performansı:**
-${scheduleSummary}
+**Aylık Satış Performansı (çok satandan az satana):**
+${salesLines}
 
-**Ürün Maliyet Tablosu (düşükten yükseğe marj):**
-${itemSummary || "Henüz maliyet girilmemiş ürünler var."}
+**Ürün Maliyet & Fiyat Tablosu:**
+${productLines || "Maliyet girilmemiş ürünler var."}
 
-Şunlara odaklan:
-- En yüksek ve en düşük marjlı ürünler
-- Çok satılan ama az kâr getiren ürünler
-- Fiyat veya maliyet ayarı önerileri
-- Dikkat edilmesi gereken riskler
-- Kârlılığı artırmak için somut adımlar`;
+Görevin:
+1. En çok satılan ürünlerin fiyatlarını değerlendir — doğru fiyatlanmış mı?
+2. Az satılan ürünler için fiyat indirimi veya promosyon öner
+3. Düşük marjlı ürünler için ya fiyat artışı ya da maliyet düşürme öner
+4. Her ürün için NET bir fiyat önerisi ver (mevcut fiyat → önerilen fiyat)
+5. Hangi ürünleri öne çıkarmak gerektiğini söyle
+
+ÖNEMLİ: Sadece maliyeti girilen ürünler için öneri yap. Her madde kısa ve somut olsun.`;
 
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -75,7 +69,7 @@ ${itemSummary || "Henüz maliyet girilmemiş ürünler var."}
 
     const stream = await openai.chat.completions.create({
       model: "gpt-5-mini",
-      max_completion_tokens: 1024,
+      max_completion_tokens: 1200,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
