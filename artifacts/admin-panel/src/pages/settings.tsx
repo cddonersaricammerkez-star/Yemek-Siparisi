@@ -20,6 +20,7 @@ export type PrinterSettings = {
   footer: string;
   paperWidth: "58mm" | "80mm";
   fontSize: "small" | "medium" | "large";
+  printerEnabled: boolean;
 };
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   title: "ÇD DÖNER",
@@ -30,6 +31,7 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   footer: "Afiyet olsun!",
   paperWidth: "80mm",
   fontSize: "medium",
+  printerEnabled: true,
 };
 export function loadPrinterSettings(): PrinterSettings {
   try {
@@ -834,6 +836,14 @@ function YaziciTab() {
     toast({ title: "Yazıcı ayarları kaydedildi" });
   };
 
+  const togglePrinter = () => {
+    const next = !s.printerEnabled;
+    const updated = { ...s, printerEnabled: next };
+    setS(updated);
+    localStorage.setItem(PRINTER_SETTINGS_KEY, JSON.stringify(updated));
+    toast({ title: next ? "Yazıcı aktif" : "Yazıcı devre dışı bırakıldı" });
+  };
+
   const reset = () => {
     setS({ ...DEFAULT_PRINTER_SETTINGS });
     localStorage.removeItem(PRINTER_SETTINGS_KEY);
@@ -981,6 +991,28 @@ function YaziciTab() {
         </div>
       </div>
 
+      {/* Yazıcı Durumu */}
+      <div className={`flex items-center justify-between gap-4 rounded-2xl border px-5 py-4 transition-colors ${s.printerEnabled ? "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800/40" : "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800/40"}`}>
+        <div className="flex items-center gap-3">
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.printerEnabled ? "bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-400" : "bg-red-100 text-red-500 dark:bg-red-900/40 dark:text-red-400"}`}>
+            <Printer className="w-4 h-4" />
+          </div>
+          <div>
+            <p className={`text-sm font-bold ${s.printerEnabled ? "text-green-800 dark:text-green-300" : "text-red-700 dark:text-red-300"}`}>
+              {s.printerEnabled ? "Yazıcı Aktif" : "Yazıcı Devre Dışı"}
+            </p>
+            <p className={`text-xs mt-0.5 ${s.printerEnabled ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
+              {s.printerEnabled ? "Siparişler otomatik yazdırılır" : "Hiçbir sipariş yazdırılmaz"}
+            </p>
+          </div>
+        </div>
+        <button onClick={togglePrinter}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${s.printerEnabled ? "bg-red-100 text-red-600 hover:bg-red-200 dark:bg-red-900/40 dark:text-red-300 dark:hover:bg-red-900/60" : "bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/40 dark:text-green-300 dark:hover:bg-green-900/60"}`}>
+          <Printer className="w-3.5 h-3.5" />
+          {s.printerEnabled ? "Yazıcıyı Kapat" : "Yazıcıyı Aç"}
+        </button>
+      </div>
+
       {/* Aksiyonlar */}
       <div className="flex items-center gap-3">
         <button onClick={save} disabled={!dirty}
@@ -988,8 +1020,8 @@ function YaziciTab() {
           <Save className="w-4 h-4" />
           Kaydet
         </button>
-        <button onClick={testPrint}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border bg-secondary/50 text-sm font-semibold text-foreground hover:bg-secondary transition-all">
+        <button onClick={testPrint} disabled={!s.printerEnabled}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border bg-secondary/50 text-sm font-semibold text-foreground hover:bg-secondary transition-all disabled:opacity-40 disabled:cursor-not-allowed">
           <Printer className="w-4 h-4" />
           Test Yazdır
         </button>

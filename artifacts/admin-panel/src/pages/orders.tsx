@@ -527,6 +527,7 @@ export default function Orders() {
 
   const printOrder = (order: any) => {
     const ps = loadPrinterSettings();
+    if (!ps.printerEnabled) return;
     const fs = { small: 11, medium: 13, large: 15 }[ps.fontSize] ?? 13;
     const items: { name: string; quantity: number; price: number }[] = order.items ?? [];
     const date = new Date(order.createdAt);
