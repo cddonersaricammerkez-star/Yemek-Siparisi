@@ -14,6 +14,7 @@ import personnelRouter from "./personnel";
 import messagesRouter from "./messages";
 import ratingsRouter from "./ratings";
 import courierNotificationsRouter from "./courier-notifications";
+import aiCostRouter from "./ai-cost";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(personnelRouter);
 router.use(messagesRouter);
 router.use(ratingsRouter);
 router.use(courierNotificationsRouter);
+router.use(aiCostRouter);
 
 export default router;

@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
-import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, CalendarDays } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, CalendarDays, Sparkles, Bot, RotateCcw, ChevronDown, ChevronUp } from "lucide-react";
 import { PinProtected } from "@/components/pin-screen";
 
 const API = "/api";
@@ -308,6 +308,245 @@ function CostSchedule() {
   );
 }
 
+function renderAiText(text: string) {
+  if (!text) return null;
+  const lines = text.split("\n");
+  return lines.map((line, i) => {
+    const trimmed = line.trim();
+    if (!trimmed) return <div key={i} className="h-2" />;
+    const isBullet = trimmed.startsWith("- ") || trimmed.startsWith("• ");
+    const content = isBullet ? trimmed.slice(2) : trimmed;
+    const formatted = content.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+      part.startsWith("**") && part.endsWith("**")
+        ? <strong key={j} className="font-bold text-foreground">{part.slice(2, -2)}</strong>
+        : <span key={j}>{part}</span>
+    );
+    if (isBullet) {
+      return (
+        <div key={i} className="flex gap-2.5 items-start py-1.5 animate-in fade-in slide-in-from-left-2 duration-300">
+          <span className="mt-1 w-2 h-2 rounded-full bg-violet-500 flex-shrink-0" />
+          <p className="text-sm text-foreground/90 leading-relaxed">{formatted}</p>
+        </div>
+      );
+    }
+    const isHeader = trimmed.startsWith("#");
+    if (isHeader) {
+      const headerText = trimmed.replace(/^#+\s*/, "");
+      return <p key={i} className="text-sm font-bold text-violet-700 dark:text-violet-300 mt-3 mb-1">{headerText}</p>;
+    }
+    return <p key={i} className="text-sm text-foreground/80 leading-relaxed py-0.5 animate-in fade-in duration-300">{formatted}</p>;
+  });
+}
+
+function AiCostInsights({ items, costs }: {
+  items: MenuItem[];
+  costs: Record<number, string>;
+}) {
+  const [status, setStatus] = useState<"idle" | "loading" | "streaming" | "done">("idle");
+  const [text, setText] = useState("");
+  const [expanded, setExpanded] = useState(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (status === "streaming") {
+      endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [text, status]);
+
+  const analyze = useCallback(async () => {
+    if (abortRef.current) abortRef.current.abort();
+    abortRef.current = new AbortController();
+    setText("");
+    setStatus("loading");
+    setExpanded(true);
+
+    const itemsPayload = items.map(item => {
+      const costStr = costs[item.id] ?? (item.cost != null ? String(item.cost) : "");
+      const costNum = parseFloat(costStr.replace(",", "."));
+      const validCost = !isNaN(costNum) && costNum >= 0;
+      const profit = validCost ? item.price - costNum : null;
+      const margin = validCost && item.price > 0 ? ((item.price - costNum) / item.price) * 100 : null;
+      return { name: item.name, category: item.category, price: item.price, cost: validCost ? costNum : null, profit, margin };
+    });
+
+    try {
+      // Fetch monthly schedule data for richer analysis
+      const schedRes = await fetch(`${API}/admin/cost-schedule?period=monthly`);
+      const scheduleRows: ScheduleRow[] = schedRes.ok ? await schedRes.json() : [];
+
+      const res = await fetch(`${API}/ai/cost-analysis`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: itemsPayload, scheduleRows, period: "monthly" }),
+        signal: abortRef.current.signal,
+      });
+      if (!res.ok || !res.body) throw new Error("API hatası");
+      setStatus("streaming");
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.content) setText(prev => prev + data.content);
+            if (data.done) setStatus("done");
+          } catch { /* skip */ }
+        }
+      }
+      setStatus("done");
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      setStatus("idle");
+    }
+  }, [items, costs]);
+
+  const hasData = items.some(it => {
+    const c = costs[it.id] ?? (it.cost != null ? String(it.cost) : "");
+    return c !== "" && !isNaN(parseFloat(c));
+  });
+
+  return (
+    <div className="rounded-3xl overflow-hidden border border-violet-200/60 dark:border-violet-800/40 shadow-lg">
+      {/* Gradient Header */}
+      <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center">
+            <Bot className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <p className="text-white font-black text-base tracking-tight">Yapay Zeka Analizi</p>
+            <p className="text-violet-200 text-xs">Maliyet & kârlılık önerileri</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {status === "done" && (
+            <button
+              onClick={analyze}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-all"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Yenile
+            </button>
+          )}
+          {status === "idle" && (
+            <button
+              onClick={analyze}
+              disabled={!hasData}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-violet-700 font-bold text-sm hover:bg-violet-50 transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Sparkles className="w-4 h-4" />
+              Analiz Et
+            </button>
+          )}
+          {(status === "streaming" || status === "loading") && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/15 text-white text-xs font-semibold">
+              <span className="flex gap-1">
+                {[0, 0.15, 0.3].map((delay, i) => (
+                  <span
+                    key={i}
+                    className="w-1.5 h-1.5 bg-white rounded-full animate-bounce"
+                    style={{ animationDelay: `${delay}s` }}
+                  />
+                ))}
+              </span>
+              Analiz ediliyor…
+            </div>
+          )}
+          {(status === "streaming" || status === "done") && (
+            <button
+              onClick={() => setExpanded(e => !e)}
+              className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white transition-all"
+            >
+              {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Content Area */}
+      {status === "loading" && (
+        <div className="bg-card px-6 py-10 flex flex-col items-center gap-4">
+          <div className="relative w-14 h-14">
+            <div className="absolute inset-0 rounded-full border-4 border-violet-200 dark:border-violet-800" />
+            <div className="absolute inset-0 rounded-full border-4 border-t-violet-600 animate-spin" />
+            <Bot className="absolute inset-0 m-auto w-6 h-6 text-violet-500" />
+          </div>
+          <p className="text-sm text-muted-foreground font-medium">Veriler analiz ediliyor, öneriler hazırlanıyor…</p>
+          <div className="flex gap-2">
+            {["Satışlar inceleniyor", "Marjlar hesaplanıyor", "Öneriler oluşturuluyor"].map((label, i) => (
+              <span
+                key={label}
+                className="text-xs bg-violet-50 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-800 rounded-full px-3 py-1 font-medium animate-pulse"
+                style={{ animationDelay: `${i * 0.3}s` }}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(status === "streaming" || status === "done") && expanded && (
+        <div className="bg-card">
+          {/* AI label bar */}
+          <div className="px-6 pt-4 pb-2 border-b border-border/50 flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
+              {status === "streaming" ? "Yanıt yazılıyor…" : "Analiz tamamlandı"}
+            </span>
+          </div>
+          <div className="px-6 py-5 space-y-1">
+            {renderAiText(text)}
+            {status === "streaming" && (
+              <span className="inline-block w-0.5 h-4 bg-violet-500 animate-pulse ml-0.5" />
+            )}
+            <div ref={endRef} />
+          </div>
+          {status === "done" && (
+            <div className="px-6 pb-5 flex justify-end">
+              <button
+                onClick={analyze}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl border border-violet-300 dark:border-violet-700 text-violet-600 dark:text-violet-400 text-sm font-semibold hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-all"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Yeniden Analiz Et
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {status === "idle" && !hasData && (
+        <div className="bg-card px-6 py-6 flex flex-col items-center gap-2 text-center">
+          <Bot className="w-8 h-8 text-violet-300" />
+          <p className="text-sm text-muted-foreground">Analiz için önce ürünlerin maliyetlerini girin.</p>
+        </div>
+      )}
+
+      {status === "idle" && hasData && (
+        <div className="bg-gradient-to-b from-violet-50/50 to-card dark:from-violet-900/10 px-6 py-6 flex flex-col items-center gap-3">
+          <div className="flex gap-1">
+            {["📊", "💰", "📈"].map((e, i) => (
+              <span key={i} className="text-2xl animate-bounce" style={{ animationDelay: `${i * 0.2}s` }}>{e}</span>
+            ))}
+          </div>
+          <p className="text-sm text-muted-foreground text-center max-w-xs">
+            Ürün maliyetleri ve satış verileriniz hazır. <strong className="text-violet-600">Analiz Et</strong> butonuna basarak kâr-zarar ve fiyatlandırma önerilerini alın.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CostTableContent() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [costs, setCosts] = useState<Record<number, string>>({});
@@ -443,6 +682,8 @@ function CostTableContent() {
           ))}
         </div>
       )}
+
+      <AiCostInsights items={items} costs={costs} />
 
       <div className="border-t border-border pt-6">
         <CostSchedule />
