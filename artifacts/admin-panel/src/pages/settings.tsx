@@ -2,13 +2,44 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
-  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle,
+  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici";
+
+export const PRINTER_SETTINGS_KEY = "cdDoner_printerSettings";
+export type PrinterSettings = {
+  title: string;
+  subtitle: string;
+  address1: string;
+  address2: string;
+  phone: string;
+  footer: string;
+  paperWidth: "58mm" | "80mm";
+  fontSize: "small" | "medium" | "large";
+};
+export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
+  title: "ÇD DÖNER",
+  subtitle: "SARIÇAM MERKEZ",
+  address1: "Gültepe Mah. Elifsu Uludağ Cad. No:128",
+  address2: "Sarıçam / ADANA",
+  phone: "0322 351 90 00 · 0537 458 90 00",
+  footer: "Afiyet olsun!",
+  paperWidth: "80mm",
+  fontSize: "medium",
+};
+export function loadPrinterSettings(): PrinterSettings {
+  try {
+    const raw = localStorage.getItem(PRINTER_SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_PRINTER_SETTINGS };
+    return { ...DEFAULT_PRINTER_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_PRINTER_SETTINGS };
+  }
+}
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 type RatingStats = {
@@ -782,12 +813,204 @@ function OtomasyonTab() {
   );
 }
 
+// ─── Tab: Yazıcı ─────────────────────────────────────────────────────────────
+const FONT_SIZE_LABELS: Record<string, string> = { small: "Küçük (11px)", medium: "Orta (13px)", large: "Büyük (15px)" };
+const FONT_SIZE_PX: Record<string, number> = { small: 11, medium: 13, large: 15 };
+
+function YaziciTab() {
+  const { toast } = useToast();
+  const [s, setS] = useState<PrinterSettings>(loadPrinterSettings);
+  const [dirty, setDirty] = useState(false);
+  const [testMode, setTestMode] = useState(false);
+
+  const update = (field: keyof PrinterSettings, value: string) => {
+    setS(prev => ({ ...prev, [field]: value }));
+    setDirty(true);
+  };
+
+  const save = () => {
+    localStorage.setItem(PRINTER_SETTINGS_KEY, JSON.stringify(s));
+    setDirty(false);
+    toast({ title: "Yazıcı ayarları kaydedildi" });
+  };
+
+  const reset = () => {
+    setS({ ...DEFAULT_PRINTER_SETTINGS });
+    localStorage.removeItem(PRINTER_SETTINGS_KEY);
+    setDirty(false);
+    toast({ title: "Varsayılanlara sıfırlandı" });
+  };
+
+  const testPrint = () => {
+    const fs = FONT_SIZE_PX[s.fontSize] ?? 13;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Test Adisyon</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;width:${s.paperWidth};padding:6mm;color:#000}
+  .center{text-align:center}
+  .title{font-size:${fs + 9}px;font-weight:900;letter-spacing:2px}
+  .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
+  .header-addr{font-size:${fs - 2}px;margin-top:2px}
+  .header-phone{font-size:${fs - 1}px;font-weight:700;margin-top:3px}
+  .divider{border-top:1px dashed #000;margin:6px 0}
+  .info{font-size:${fs - 2}px;margin:4px 0}
+  table{width:100%;border-collapse:collapse;margin:4px 0}
+  td{padding:2px 0;font-size:${fs - 1}px;vertical-align:top}
+  .total-row td{font-size:${fs + 1}px;font-weight:900;padding-top:6px}
+  @media print{@page{margin:0;size:${s.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
+</style></head><body>
+<div class="center">
+  <div class="title">${s.title}</div>
+  <div class="subtitle">${s.subtitle}</div>
+  <div class="header-addr">${s.address1}</div>
+  <div class="header-addr">${s.address2}</div>
+  <div class="header-phone">${s.phone}</div>
+</div>
+<div class="divider"></div>
+<div class="info">Sipariş No : #TEST</div>
+<div class="info">Tarih      : ${new Date().toLocaleDateString("tr-TR")} ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>
+<div class="info">Telefon    : 0555 000 00 00</div>
+<div class="divider"></div>
+<table>
+  <thead><tr>
+    <td style="width:38%"><b>Ürün</b></td>
+    <td style="text-align:center;width:12%"><b>Adet</b></td>
+    <td style="text-align:right;width:25%"><b>Fiyat</b></td>
+    <td style="text-align:right;width:25%"><b>Toplam</b></td>
+  </tr></thead>
+  <tbody>
+    <tr><td>Adana Döner</td><td style="text-align:center">2</td><td style="text-align:right">180,00</td><td style="text-align:right">360,00</td></tr>
+    <tr><td>Ayran</td><td style="text-align:center">1</td><td style="text-align:right">40,00</td><td style="text-align:right">40,00</td></tr>
+  </tbody>
+</table>
+<div class="divider"></div>
+<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">400,00 TL</td></tr></table>
+<div class="divider"></div>
+<div style="font-size:${fs - 2}px;margin:4px 0;word-break:break-word">Adres: Örnek Mah. Test Sok. No:1</div>
+<div style="font-size:${fs - 2}px;margin-top:2px">Ödeme: Kapıda Nakit</div>
+<div class="divider"></div>
+<div class="center" style="font-size:${fs - 2}px;margin-top:4px">${s.footer}</div>
+</body></html>`;
+    const old = document.getElementById("__cd-print-test");
+    if (old) old.remove();
+    const iframe = document.createElement("iframe");
+    iframe.id = "__cd-print-test";
+    iframe.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:none;opacity:0;";
+    document.body.appendChild(iframe);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    iframe.src = url;
+    iframe.onload = () => {
+      try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch {}
+      URL.revokeObjectURL(url);
+      setTimeout(() => iframe.remove(), 3000);
+    };
+    setTestMode(false);
+  };
+
+  const field = (label: string, key: keyof PrinterSettings, placeholder?: string) => (
+    <div>
+      <label className="block text-sm font-semibold text-foreground mb-1.5">{label}</label>
+      <input
+        type="text"
+        value={s[key] as string}
+        onChange={e => update(key, e.target.value)}
+        placeholder={placeholder}
+        className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/50 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition"
+      />
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Başlık bilgileri */}
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+            <Printer className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="font-bold text-foreground">Adisyon Başlık Bilgileri</h3>
+            <p className="text-xs text-muted-foreground">Fişin üst kısmında görünecek restoran bilgileri</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3">
+          {field("Restoran Adı", "title", "ÇD DÖNER")}
+          {field("Şube / Alt Başlık", "subtitle", "SARIÇAM MERKEZ")}
+          {field("Adres Satırı 1", "address1", "Gültepe Mah. Elifsu Uludağ Cad. No:128")}
+          {field("Adres Satırı 2", "address2", "Sarıçam / ADANA")}
+          {field("Telefon", "phone", "0322 351 90 00 · 0537 458 90 00")}
+          {field("Alt Yazı (Footer)", "footer", "Afiyet olsun!")}
+        </div>
+      </div>
+
+      {/* Yazıcı formatı */}
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-10 h-10 rounded-xl bg-secondary text-muted-foreground flex items-center justify-center flex-shrink-0">
+            <Printer className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="font-bold text-foreground">Yazıcı Formatı</h3>
+            <p className="text-xs text-muted-foreground">Kağıt genişliği ve yazı boyutu</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-semibold text-foreground mb-1.5">Kağıt Genişliği</label>
+            <div className="flex gap-2">
+              {(["58mm", "80mm"] as const).map(w => (
+                <button key={w} onClick={() => update("paperWidth", w)}
+                  className={`flex-1 py-2 rounded-xl border text-sm font-semibold transition-all ${s.paperWidth === w ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:border-primary/40"}`}>
+                  {w}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-foreground mb-1.5">Yazı Boyutu</label>
+            <div className="flex gap-2">
+              {(["small", "medium", "large"] as const).map(sz => (
+                <button key={sz} onClick={() => update("fontSize", sz)}
+                  className={`flex-1 py-2 rounded-xl border text-xs font-semibold transition-all ${s.fontSize === sz ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:border-primary/40"}`}>
+                  {sz === "small" ? "Küçük" : sz === "medium" ? "Orta" : "Büyük"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Aksiyonlar */}
+      <div className="flex items-center gap-3">
+        <button onClick={save} disabled={!dirty}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40 hover:bg-primary/90 transition-all">
+          <Save className="w-4 h-4" />
+          Kaydet
+        </button>
+        <button onClick={testPrint}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border bg-secondary/50 text-sm font-semibold text-foreground hover:bg-secondary transition-all">
+          <Printer className="w-4 h-4" />
+          Test Yazdır
+        </button>
+        <button onClick={reset}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border bg-secondary/50 text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary transition-all ml-auto">
+          <RefreshCw className="w-3.5 h-3.5" />
+          Varsayılanlara Sıfırla
+        </button>
+      </div>
+      {testMode && <p className="text-xs text-muted-foreground">Test baskısı gönderildi.</p>}
+    </div>
+  );
+}
+
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "puanlama", label: "Puanlama", icon: Star },
   { id: "kayan-yazi", label: "Kayan Yazı", icon: Megaphone },
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
   { id: "otomasyon", label: "Otomasyon", icon: Zap },
+  { id: "yazici", label: "Yazıcı", icon: Printer },
 ];
 
 export default function Settings({ currentUserId }: { currentUserId: number }) {
@@ -823,6 +1046,7 @@ export default function Settings({ currentUserId }: { currentUserId: number }) {
       {activeTab === "kayan-yazi" && <KayanYaziTab />}
       {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} />}
       {activeTab === "otomasyon" && <OtomasyonTab />}
+      {activeTab === "yazici" && <YaziciTab />}
     </div>
   );
 }

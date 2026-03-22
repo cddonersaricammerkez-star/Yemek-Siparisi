@@ -4,6 +4,7 @@ import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { loadPrinterSettings } from "./settings";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function todayStr() {
@@ -525,6 +526,8 @@ export default function Orders() {
   };
 
   const printOrder = (order: any) => {
+    const ps = loadPrinterSettings();
+    const fs = { small: 11, medium: 13, large: 15 }[ps.fontSize] ?? 13;
     const items: { name: string; quantity: number; price: number }[] = order.items ?? [];
     const date = new Date(order.createdAt);
     const dateStr = date.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -542,28 +545,28 @@ export default function Orders() {
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Courier New',monospace;font-size:13px;width:80mm;padding:6mm;color:#000}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;width:${ps.paperWidth};padding:6mm;color:#000}
   .center{text-align:center}
-  .title{font-size:22px;font-weight:900;letter-spacing:2px}
-  .subtitle{font-size:13px;font-weight:700;letter-spacing:1px;margin-top:2px}
-  .header-addr{font-size:11px;margin-top:2px}
-  .header-phone{font-size:12px;font-weight:700;margin-top:3px}
+  .title{font-size:${fs + 9}px;font-weight:900;letter-spacing:2px}
+  .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
+  .header-addr{font-size:${fs - 2}px;margin-top:2px}
+  .header-phone{font-size:${fs - 1}px;font-weight:700;margin-top:3px}
   .divider{border-top:1px dashed #000;margin:6px 0}
-  .info{font-size:11px;margin:4px 0}
+  .info{font-size:${fs - 2}px;margin:4px 0}
   table{width:100%;border-collapse:collapse;margin:4px 0}
-  td{padding:2px 0;font-size:12px;vertical-align:top}
-  .total-row td{font-size:14px;font-weight:900;padding-top:6px}
-  .address{font-size:11px;margin:4px 0;word-break:break-word}
-  .note{font-size:11px;font-style:italic;margin-top:2px;color:#333}
-  .payment{font-size:11px;margin-top:2px}
-  @media print{@page{margin:0;size:80mm auto}html,body{height:fit-content!important;overflow:hidden!important}}
+  td{padding:2px 0;font-size:${fs - 1}px;vertical-align:top}
+  .total-row td{font-size:${fs + 1}px;font-weight:900;padding-top:6px}
+  .address{font-size:${fs - 2}px;margin:4px 0;word-break:break-word}
+  .note{font-size:${fs - 2}px;font-style:italic;margin-top:2px;color:#333}
+  .payment{font-size:${fs - 2}px;margin-top:2px}
+  @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
 <div class="center">
-  <div class="title">ÇD DÖNER</div>
-  <div class="subtitle">SARIÇAM MERKEZ</div>
-  <div class="header-addr">Gültepe Mah. Elifsu Uludağ Cad. No:128</div>
-  <div class="header-addr">Sarıçam / ADANA</div>
-  <div class="header-phone">0322 351 90 00 · 0537 458 90 00</div>
+  <div class="title">${ps.title}</div>
+  <div class="subtitle">${ps.subtitle}</div>
+  <div class="header-addr">${ps.address1}</div>
+  <div class="header-addr">${ps.address2}</div>
+  <div class="header-phone">${ps.phone}</div>
 </div>
 <div class="divider"></div>
 <div class="info">Sipariş No : #${(order as any).dailyNumber ?? order.id}</div>
@@ -586,7 +589,7 @@ export default function Orders() {
 <div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
 ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 <div class="divider"></div>
-<div class="center" style="font-size:11px;margin-top:4px;margin-bottom:0;padding-bottom:0">Afiyet olsun!</div>
+<div class="center" style="font-size:${fs - 2}px;margin-top:4px;margin-bottom:0;padding-bottom:0">${ps.footer}</div>
 </body></html>`;
 
     // Remove any leftover print iframe
