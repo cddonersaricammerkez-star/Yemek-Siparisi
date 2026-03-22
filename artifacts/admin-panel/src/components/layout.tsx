@@ -20,7 +20,7 @@ const NAV_ITEMS = [
   { href: "/accounting", label: "Raporlar", icon: PieChart },
   { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
   { href: "/personnel", label: "Muhasebe", icon: UserCog },
-  { href: "/couriers", label: "Kuryeler", icon: Bike },
+  { href: "/couriers", label: "Kurye Muhasebe", icon: Bike },
   { href: "/messages", label: "Mesajlar", icon: MessageSquare },
   { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
   { href: "/working-hours", label: "Çalışma Saatleri", icon: Clock },
