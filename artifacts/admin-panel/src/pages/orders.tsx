@@ -42,6 +42,18 @@ function useCouriers() {
   return couriers;
 }
 
+const ORDER_DELETE_KEY = "cd_order_delete_enabled";
+
+function useOrderDeleteEnabled() {
+  const [enabled, setEnabled] = useState(() => localStorage.getItem(ORDER_DELETE_KEY) === "1");
+  useEffect(() => {
+    const handler = () => setEnabled(localStorage.getItem(ORDER_DELETE_KEY) === "1");
+    window.addEventListener("storage", handler);
+    return () => window.removeEventListener("storage", handler);
+  }, []);
+  return enabled;
+}
+
 function fmtDuration(totalSeconds: number): string {
   if (totalSeconds < 0) totalSeconds = 0;
   const h = Math.floor(totalSeconds / 3600);
@@ -316,6 +328,7 @@ export default function Orders() {
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const orderDeleteEnabled = useOrderDeleteEnabled();
   const [editMode, setEditMode] = useState(false);
   const [editAddress, setEditAddress] = useState("");
   const [editPrice, setEditPrice] = useState("");
@@ -971,7 +984,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           >
                             <Printer className="w-3.5 h-3.5" />
                           </button>
-                          {confirmDeleteId === order.id ? (
+                          {orderDeleteEnabled && (confirmDeleteId === order.id ? (
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={() => handleDeleteOrder(order.id)}
@@ -995,7 +1008,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          )}
+                          ))}
                         </div>
                       </td>
                     </motion.tr>

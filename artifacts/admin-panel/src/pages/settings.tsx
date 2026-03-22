@@ -689,6 +689,8 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
   );
 }
 
+const ORDER_DELETE_KEY = "cd_order_delete_enabled";
+
 function OtomasyonTab() {
   const { toast } = useToast();
   const [autoApprove, setAutoApprove] = useState(false);
@@ -696,6 +698,12 @@ function OtomasyonTab() {
   const [loading, setLoading] = useState(true);
   const [savingAuto, setSavingAuto] = useState(false);
   const [savingMsg, setSavingMsg] = useState(false);
+
+  const [deleteEnabled, setDeleteEnabled] = useState(() => localStorage.getItem(ORDER_DELETE_KEY) === "1");
+  const [showDeletePwModal, setShowDeletePwModal] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deletePwError, setDeletePwError] = useState("");
+  const [deletePwSaving, setDeletePwSaving] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/restaurant-status`)
@@ -724,6 +732,42 @@ function OtomasyonTab() {
       toast({ title: "Kaydedilemedi", variant: "destructive" });
     } finally {
       setSavingAuto(false);
+    }
+  };
+
+  const handleDeleteToggle = () => {
+    if (deleteEnabled) {
+      localStorage.removeItem(ORDER_DELETE_KEY);
+      setDeleteEnabled(false);
+      toast({ title: "Sipariş silme devre dışı bırakıldı" });
+    } else {
+      setDeletePassword("");
+      setDeletePwError("");
+      setShowDeletePwModal(true);
+    }
+  };
+
+  const handleDeletePwConfirm = async () => {
+    if (!deletePassword.trim()) { setDeletePwError("Şifre boş olamaz."); return; }
+    setDeletePwSaving(true);
+    setDeletePwError("");
+    try {
+      const stored = localStorage.getItem("cd_admin_user");
+      const user = stored ? JSON.parse(stored) : null;
+      const res = await fetch(`${API}/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: user?.username ?? "", password: deletePassword }),
+      });
+      if (!res.ok) { setDeletePwError("Şifre hatalı."); return; }
+      localStorage.setItem(ORDER_DELETE_KEY, "1");
+      setDeleteEnabled(true);
+      setShowDeletePwModal(false);
+      toast({ title: "Sipariş silme aktif" });
+    } catch {
+      setDeletePwError("Bağlantı hatası. Tekrar deneyin.");
+    } finally {
+      setDeletePwSaving(false);
     }
   };
 
@@ -807,6 +851,64 @@ function OtomasyonTab() {
                 <p className="font-semibold">Otomatik onay çalışıyor</p>
                 <p className="mt-0.5 text-amber-700 dark:text-amber-400">Admin paneli açık olduğunda gelen siparişler otomatik olarak yazdırılır. Kurye atama ve teslimat takibi manuel olarak yapılmalıdır.</p>
               </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Sipariş Silme */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${deleteEnabled ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400" : "bg-secondary text-muted-foreground"}`}>
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Sipariş Silme</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Aktif olduğunda sipariş ekranında her siparişin yanında <strong>kalıcı silme</strong> butonu görünür. Aktifleştirmek için yönetici şifresi gereklidir.
+              </p>
+              <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${deleteEnabled ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300" : "bg-secondary text-muted-foreground"}`}>
+                <span className={`w-2 h-2 rounded-full ${deleteEnabled ? "bg-red-500" : "bg-muted-foreground/40"}`} />
+                {deleteEnabled ? "Aktif — Silme butonu görünür" : "Devre dışı"}
+              </div>
+            </div>
+          </div>
+          <ToggleSwitch checked={deleteEnabled} onChange={handleDeleteToggle} />
+        </div>
+
+        {showDeletePwModal && (
+          <div className="mt-5 pt-5 border-t border-border">
+            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-xl p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Lock className="w-4 h-4 text-red-600 dark:text-red-400" />
+                <p className="text-sm font-semibold text-red-800 dark:text-red-300">Aktifleştirmek için yönetici şifrenizi girin</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="password"
+                  value={deletePassword}
+                  onChange={e => { setDeletePassword(e.target.value); setDeletePwError(""); }}
+                  onKeyDown={e => e.key === "Enter" && handleDeletePwConfirm()}
+                  placeholder="Şifreniz"
+                  className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  autoFocus
+                />
+                <button
+                  onClick={handleDeletePwConfirm}
+                  disabled={deletePwSaving}
+                  className="h-9 px-4 rounded-lg bg-red-500 hover:bg-red-600 text-white text-sm font-semibold transition-colors disabled:opacity-60 flex items-center gap-1.5"
+                >
+                  {deletePwSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <><Lock className="w-3.5 h-3.5" /> Onayla</>}
+                </button>
+                <button
+                  onClick={() => setShowDeletePwModal(false)}
+                  className="h-9 w-9 rounded-lg border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors"
+                >
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+              {deletePwError && <p className="mt-2 text-xs text-red-600 dark:text-red-400 font-medium">{deletePwError}</p>}
             </div>
           </div>
         )}
