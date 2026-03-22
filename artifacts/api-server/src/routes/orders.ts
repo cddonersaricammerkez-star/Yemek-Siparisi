@@ -41,6 +41,9 @@ const orderWithItemsSelect = {
   courierRejectedAt: ordersTable.courierRejectedAt,
   pendingCourierRejection: ordersTable.pendingCourierRejection,
   estimatedDeliveryMinutes: ordersTable.estimatedDeliveryMinutes,
+  acceptedAt: ordersTable.acceptedAt,
+  departedAt: ordersTable.departedAt,
+  deliveredAt: ordersTable.deliveredAt,
   createdAt: ordersTable.createdAt,
 };
 
@@ -270,11 +273,18 @@ router.patch("/orders/:id/status", async (req, res) => {
       res.status(400).json({ error: "Geçersiz durum" });
       return;
     }
+    const now = new Date();
+    const timestampFields: Record<string, Date | null> = {};
+    if (parsed.data.status === "preparing") timestampFields.acceptedAt = now;
+    if (parsed.data.status === "on-the-way") timestampFields.departedAt = now;
+    if (parsed.data.status === "delivered") timestampFields.deliveredAt = now;
+
     const [order] = await db
       .update(ordersTable)
       .set({
         status: parsed.data.status,
         rejectionReason: parsed.data.rejectionReason ?? null,
+        ...timestampFields,
         ...(parsed.data.status === "delivered" && parsed.data.paymentMethod
           ? { paymentMethod: parsed.data.paymentMethod }
           : {}),

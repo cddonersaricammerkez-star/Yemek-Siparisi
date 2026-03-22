@@ -77,6 +77,9 @@ export const ordersTable = pgTable("orders", {
   estimatedDeliveryMinutes: integer("estimated_delivery_minutes"),
   priceEdited: boolean("price_edited").notNull().default(false),
   autoApproved: boolean("auto_approved").notNull().default(false),
+  acceptedAt: timestamp("accepted_at"),
+  departedAt: timestamp("departed_at"),
+  deliveredAt: timestamp("delivered_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

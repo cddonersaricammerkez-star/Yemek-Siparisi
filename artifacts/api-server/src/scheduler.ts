@@ -166,6 +166,7 @@ async function autoApproveTick() {
           estimatedDeliveryMinutes: 30,
           adminUpdated: true,
           autoApproved: true,
+          acceptedAt: new Date(),
         })
         .where(eq(ordersTable.id, order.id));
       logger.info({ orderId: order.id }, "[Scheduler] Otomatik onay: sipariş onaylandı");

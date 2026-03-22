@@ -42,6 +42,71 @@ function useCouriers() {
   return couriers;
 }
 
+function fmtDuration(totalSeconds: number): string {
+  if (totalSeconds < 0) totalSeconds = 0;
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function useElapsedSeconds(start: Date | null, end: Date | null): number | null {
+  const [secs, setSecs] = useState<number | null>(() => {
+    if (!start) return null;
+    return Math.floor(((end ?? new Date()).getTime() - start.getTime()) / 1000);
+  });
+  useEffect(() => {
+    if (!start) { setSecs(null); return; }
+    if (end) { setSecs(Math.floor((end.getTime() - start.getTime()) / 1000)); return; }
+    const tick = () => setSecs(Math.floor((Date.now() - start.getTime()) / 1000));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [start?.getTime(), end?.getTime()]);
+  return secs;
+}
+
+function OrderTimers({ order }: { order: any }) {
+  const acceptedAt = order.acceptedAt ? new Date(order.acceptedAt) : null;
+  const departedAt = order.departedAt ? new Date(order.departedAt) : null;
+  const deliveredAt = order.deliveredAt ? new Date(order.deliveredAt) : null;
+
+  const prepSecs = useElapsedSeconds(acceptedAt, departedAt);
+  const delivSecs = useElapsedSeconds(departedAt, deliveredAt);
+
+  if (!acceptedAt) return null;
+
+  const prepDone = !!departedAt;
+  const delivDone = !!deliveredAt;
+  const delivStarted = !!departedAt;
+
+  return (
+    <div className="flex items-center gap-1">
+      <div className={`flex flex-col items-center px-1.5 py-0.5 rounded-md min-w-[46px] ${
+        prepDone ? "bg-blue-50 dark:bg-blue-950/40" : "bg-amber-50 dark:bg-amber-950/30"
+      }`}>
+        <span className="text-[8px] font-bold uppercase tracking-wide leading-none mb-0.5 text-muted-foreground">Haz.</span>
+        <span className={`text-[11px] font-mono font-bold tabular-nums leading-none ${
+          prepDone ? "text-blue-600 dark:text-blue-400" : "text-amber-600 dark:text-amber-400"
+        }`}>
+          {prepSecs !== null ? fmtDuration(prepSecs) : "--:--"}
+        </span>
+      </div>
+      <div className={`flex flex-col items-center px-1.5 py-0.5 rounded-md min-w-[46px] ${
+        !delivStarted ? "bg-muted/40" : delivDone ? "bg-emerald-50 dark:bg-emerald-950/40" : "bg-orange-50 dark:bg-orange-950/30"
+      }`}>
+        <span className="text-[8px] font-bold uppercase tracking-wide leading-none mb-0.5 text-muted-foreground">Tes.</span>
+        <span className={`text-[11px] font-mono font-bold tabular-nums leading-none ${
+          !delivStarted ? "text-muted-foreground/40" : delivDone ? "text-emerald-600 dark:text-emerald-400" : "text-orange-600 dark:text-orange-400"
+        }`}>
+          {!delivStarted ? "--:--" : delivSecs !== null ? fmtDuration(delivSecs) : "--:--"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 type FilterStatus = "all" | "pending" | "preparing" | "on-the-way" | "delivered" | "rejected";
 
 const FILTERS: { value: FilterStatus; label: string }[] = [
@@ -791,6 +856,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3">Müşteri / Adres</th>
                 <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-44">Kurye / Tarih</th>
                 <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-36">Durum</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-28">Süre</th>
                 <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-3 py-3 w-28">Toplam</th>
                 <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 w-16">İşlem</th>
               </tr>
@@ -838,6 +904,9 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                             ⚠ Red Bekl.
                           </span>
                         )}
+                      </td>
+                      <td className="px-3 py-3.5 align-middle w-28">
+                        <OrderTimers order={order} />
                       </td>
                       <td className="px-3 py-3.5 align-middle w-28 text-right">
                         <span className="font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
