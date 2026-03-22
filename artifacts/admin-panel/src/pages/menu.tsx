@@ -95,20 +95,35 @@ export default function Menu() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey({ restaurantId: 3 }) });
 
   const { mutate: createItem, isPending: isCreating } = useCreateMenuItem({
-    mutation: { onSuccess: () => { invalidate(); closeAndReset(); toast({ title: "Ürün eklendi" }); } }
+    mutation: {
+      onSuccess: () => { invalidate(); closeAndReset(); toast({ title: "Ürün eklendi" }); },
+      onError: (err: any) => {
+        toast({ title: "Ürün eklenemedi", description: err?.message ?? "Sunucu hatası", variant: "destructive" });
+      }
+    }
   });
   
   const { mutate: updateItem, isPending: isUpdating } = useUpdateMenuItem({
-    mutation: { onSuccess: () => { invalidate(); closeAndReset(); toast({ title: "Ürün güncellendi" }); } }
+    mutation: {
+      onSuccess: () => { invalidate(); closeAndReset(); toast({ title: "Ürün güncellendi" }); },
+      onError: (err: any) => {
+        toast({ title: "Ürün güncellenemedi", description: err?.message ?? "Sunucu hatası", variant: "destructive" });
+      }
+    }
   });
 
   const { mutate: deleteItem } = useDeleteMenuItem({
-    mutation: { onSuccess: () => { invalidate(); toast({ title: "Ürün silindi" }); } }
+    mutation: {
+      onSuccess: () => { invalidate(); toast({ title: "Ürün silindi" }); },
+      onError: (err: any) => {
+        toast({ title: "Ürün silinemedi", description: err?.message ?? "Sunucu hatası", variant: "destructive" });
+      }
+    }
   });
 
   const form = useForm<FormValues>({
     resolver: zodResolver(menuItemSchema),
-    defaultValues: { name: "", description: "", price: 0, discountPrice: "", campaignLabel: "", category: "", available: true }
+    defaultValues: { name: "", description: "", price: undefined, discountPrice: "", campaignLabel: "", category: "", available: true }
   });
 
   const closeAndReset = () => {
@@ -116,7 +131,7 @@ export default function Menu() {
     setEditingId(null);
     setCurrentImageUrl(null);
     setPreviewSrc(null);
-    form.reset({ name: "", description: "", price: 0, discountPrice: "", campaignLabel: "", category: "", available: true });
+    form.reset({ name: "", description: "", price: undefined, discountPrice: "", campaignLabel: "", category: "", available: true });
   };
 
   const handleEdit = (item: any) => {
