@@ -243,6 +243,7 @@ export default function OrdersHistoryScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [messagingEnabled, setMessagingEnabled] = useState(true);
 
   const fetchOrders = useCallback(async (isRefresh = false) => {
     if (!phoneNumber) return;
@@ -266,6 +267,18 @@ export default function OrdersHistoryScreen() {
     const id = setInterval(() => fetchOrders(), 5000);
     return () => clearInterval(id);
   }, [fetchOrders]);
+
+  useEffect(() => {
+    const fetchStatus = () => {
+      fetch(`${API}/api/restaurant-status`)
+        .then(r => r.json())
+        .then(d => setMessagingEnabled(d.messagingEnabled ?? true))
+        .catch(() => {});
+    };
+    fetchStatus();
+    const id = setInterval(fetchStatus, 15000);
+    return () => clearInterval(id);
+  }, []);
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -421,7 +434,7 @@ export default function OrdersHistoryScreen() {
                   )}
 
                   {/* Chat Section */}
-                  {canMessage && (
+                  {canMessage && messagingEnabled && (
                     <ChatSection orderId={order.id} />
                   )}
 
