@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, CalendarDays, Sparkles, Bot, RotateCcw, ChevronDown, ChevronUp } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, CalendarDays } from "lucide-react";
 import { PinProtected } from "@/components/pin-screen";
 
 const API = "/api";
