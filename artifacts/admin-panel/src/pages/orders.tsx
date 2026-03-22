@@ -67,6 +67,17 @@ function useElapsedSeconds(start: Date | null, end: Date | null): number | null 
   return secs;
 }
 
+function ElapsedSince({ createdAt }: { createdAt: string }) {
+  const start = new Date(createdAt);
+  const secs = useElapsedSeconds(start, null);
+  if (secs === null) return null;
+  return (
+    <span className="text-muted-foreground text-xs whitespace-nowrap font-mono tabular-nums">
+      {fmtDuration(secs)} önce
+    </span>
+  );
+}
+
 function OrderTimers({ order }: { order: any }) {
   const acceptedAt = order.acceptedAt ? new Date(order.acceptedAt) : null;
   const departedAt = order.departedAt ? new Date(order.departedAt) : null;
@@ -895,7 +906,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                             <span className="truncate max-w-[120px]">{(order as any).courierFirstName} {(order as any).courierLastName}</span>
                           </p>
                         )}
-                        <span className="text-muted-foreground text-xs whitespace-nowrap">{formatDate(order.createdAt)}</span>
+                        <ElapsedSince createdAt={order.createdAt} />
                       </td>
                       <td className="px-3 py-3.5 align-middle w-36">
                         <StatusBadge status={order.status} />
