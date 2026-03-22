@@ -264,17 +264,22 @@ router.patch("/orders/:id/status", async (req, res) => {
     const parsed = z.object({
       status: z.enum(["pending", "preparing", "on-the-way", "delivered", "rejected"]),
       rejectionReason: z.string().optional(),
+      paymentMethod: z.enum(["cash", "card"]).optional(),
     }).safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz durum" });
       return;
     }
+    const updateData: Record<string, unknown> = {
+      status: parsed.data.status,
+      rejectionReason: parsed.data.rejectionReason ?? null,
+    };
+    if (parsed.data.status === "delivered" && parsed.data.paymentMethod) {
+      updateData.paymentMethod = parsed.data.paymentMethod;
+    }
     const [order] = await db
       .update(ordersTable)
-      .set({
-        status: parsed.data.status,
-        rejectionReason: parsed.data.rejectionReason ?? null,
-      })
+      .set(updateData)
       .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {

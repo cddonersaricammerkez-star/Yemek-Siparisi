@@ -264,16 +264,16 @@ export default function Dashboard({ courier, onLogout }: Props) {
     }
   };
 
-  const handleDeliver = async (orderId: number) => {
+  const handleDeliver = async (orderId: number, paymentMethod: "cash" | "card") => {
     setDeliveringId(orderId);
     try {
       const res = await fetch(`${API}/orders/${orderId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "delivered" }),
+        body: JSON.stringify({ status: "delivered", paymentMethod }),
       });
       if (res.ok) {
-        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: "delivered" } : o));
+        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: "delivered", paymentMethod } : o));
         setConfirmDeliverId(null);
         setExpandedId(null);
       }
@@ -706,38 +706,49 @@ export default function Dashboard({ courier, onLogout }: Props) {
         </div>
       )}
 
-      {/* Deliver Confirmation Modal */}
+      {/* Deliver Payment Method Modal */}
       {confirmDeliverId !== null && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end justify-center p-4">
           <div className="bg-card w-full max-w-sm rounded-3xl border border-border shadow-2xl p-6">
-            <div className="flex items-center gap-3 mb-4">
+            <div className="flex items-center gap-3 mb-2">
               <div className="w-10 h-10 bg-emerald-500/10 rounded-2xl flex items-center justify-center">
                 <CheckCheck className="w-5 h-5 text-emerald-600" />
               </div>
               <div>
-                <h3 className="font-bold text-foreground">Teslim Edildi mi?</h3>
+                <h3 className="font-bold text-foreground">Ödeme nasıl yapıldı?</h3>
                 <p className="text-sm text-muted-foreground">#{confirmDeliverId} numaralı sipariş</p>
               </div>
             </div>
             <p className="text-sm text-muted-foreground mb-5">
-              Siparişi müşteriye teslim ettiğinizi onaylıyor musunuz? Bu işlem geri alınamaz.
+              Teslim etmeden önce müşterinin nasıl ödeme yaptığını seçin.
             </p>
-            <div className="flex gap-3">
+            <div className="grid grid-cols-2 gap-3 mb-4">
               <button
-                onClick={() => setConfirmDeliverId(null)}
-                className="flex-1 py-3 font-bold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
+                onClick={() => handleDeliver(confirmDeliverId!, "cash")}
+                disabled={deliveringId !== null}
+                className="flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/40 active:scale-95 transition-all disabled:opacity-60"
               >
-                Vazgeç
+                <span className="text-3xl">💵</span>
+                <span className="font-extrabold text-amber-700 dark:text-amber-400 text-base">Nakit</span>
+                {deliveringId !== null && <span className="text-xs text-muted-foreground">Kaydediliyor…</span>}
               </button>
               <button
-                onClick={() => handleDeliver(confirmDeliverId!)}
+                onClick={() => handleDeliver(confirmDeliverId!, "card")}
                 disabled={deliveringId !== null}
-                className="flex-2 flex-1 py-3 bg-emerald-500 text-white font-bold rounded-xl hover:bg-emerald-600 transition-colors disabled:opacity-70 flex items-center justify-center gap-2"
+                className="flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-blue-50 dark:bg-blue-900/20 border-2 border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900/40 active:scale-95 transition-all disabled:opacity-60"
               >
-                <CheckCheck className="w-4 h-4" />
-                {deliveringId !== null ? "Kaydediliyor..." : "Evet, Teslim Edildi"}
+                <span className="text-3xl">💳</span>
+                <span className="font-extrabold text-blue-700 dark:text-blue-400 text-base">Kredi Kartı</span>
+                {deliveringId !== null && <span className="text-xs text-muted-foreground">Kaydediliyor…</span>}
               </button>
             </div>
+            <button
+              onClick={() => setConfirmDeliverId(null)}
+              disabled={deliveringId !== null}
+              className="w-full py-3 font-bold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors text-sm disabled:opacity-50"
+            >
+              Vazgeç
+            </button>
           </div>
         </div>
       )}
