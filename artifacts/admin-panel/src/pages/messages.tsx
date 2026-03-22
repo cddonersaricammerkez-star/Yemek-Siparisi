@@ -46,7 +46,11 @@ export default function Messages() {
     }
   }, []);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  useEffect(() => {
+    fetchAll();
+    const interval = setInterval(fetchAll, 5000);
+    return () => clearInterval(interval);
+  }, [fetchAll]);
 
   const handleSend = async () => {
     if (!message.trim()) return;
