@@ -67,9 +67,10 @@ function useElapsedSeconds(start: Date | null, end: Date | null): number | null 
   return secs;
 }
 
-function ElapsedSince({ createdAt }: { createdAt: string }) {
+function ElapsedSince({ createdAt, stoppedAt }: { createdAt: string; stoppedAt?: string | null }) {
   const start = new Date(createdAt);
-  const secs = useElapsedSeconds(start, null);
+  const end = stoppedAt ? new Date(stoppedAt) : null;
+  const secs = useElapsedSeconds(start, end);
   if (secs === null) return null;
   return (
     <span className="text-muted-foreground text-xs whitespace-nowrap font-mono tabular-nums">
@@ -906,7 +907,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                             <span className="truncate max-w-[120px]">{(order as any).courierFirstName} {(order as any).courierLastName}</span>
                           </p>
                         )}
-                        <ElapsedSince createdAt={order.createdAt} />
+                        <ElapsedSince createdAt={order.createdAt} stoppedAt={(order as any).deliveredAt} />
                       </td>
                       <td className="px-3 py-3.5 align-middle w-36">
                         <StatusBadge status={order.status} />
