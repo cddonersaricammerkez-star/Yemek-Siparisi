@@ -18,6 +18,7 @@ export const restaurantsTable = pgTable("restaurants", {
   marqueeText: text("marquee_text").notNull().default("📱 WhatsApp üzerinden bize sipariş verin!"),
   collectionPin: text("collection_pin"),
   costTablePin: text("cost_table_pin"),
+  autoApprove: boolean("auto_approve").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -74,6 +75,7 @@ export const ordersTable = pgTable("orders", {
   messagingClosed: boolean("messaging_closed").notNull().default(false),
   estimatedDeliveryMinutes: integer("estimated_delivery_minutes"),
   priceEdited: boolean("price_edited").notNull().default(false),
+  autoApproved: boolean("auto_approved").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

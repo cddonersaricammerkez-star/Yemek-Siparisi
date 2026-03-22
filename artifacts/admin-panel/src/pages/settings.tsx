@@ -2,13 +2,13 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
-  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike,
+  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 type RatingStats = {
@@ -641,11 +641,99 @@ function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
   );
 }
 
+// ─── Tab: Otomasyon ───────────────────────────────────────────────────────────
+function OtomasyonTab() {
+  const { toast } = useToast();
+  const [autoApprove, setAutoApprove] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API}/restaurant-status`)
+      .then(r => r.json())
+      .then(d => { setAutoApprove(d.autoApprove ?? false); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, []);
+
+  const toggle = async () => {
+    const next = !autoApprove;
+    setSaving(true);
+    try {
+      const res = await fetch(`${API}/restaurant-status/auto-approve`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoApprove: next }),
+      });
+      if (!res.ok) throw new Error();
+      setAutoApprove(next);
+      toast({ title: next ? "Otomatik onay aktif" : "Otomatik onay devre dışı" });
+    } catch {
+      toast({ title: "Kaydedilemedi", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${autoApprove ? "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400" : "bg-secondary text-muted-foreground"}`}>
+              <Zap className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Otomatik Sipariş Onayı</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Açık olduğunda yeni siparişler <strong>3 saniye</strong> sonra otomatik onaylanır, <strong>30 dakika</strong> teslimat süresi atanır ve yazıcıya gönderilir. Kurye ataması yapılmaz.
+              </p>
+              <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${autoApprove ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300" : "bg-secondary text-muted-foreground"}`}>
+                <span className={`w-2 h-2 rounded-full ${autoApprove ? "bg-green-500" : "bg-muted-foreground/40"}`} />
+                {autoApprove ? "Aktif — Otomatik onaylıyor" : "Devre dışı"}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={toggle}
+            disabled={saving}
+            className={`relative inline-flex h-8 w-14 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-60 ${autoApprove ? "bg-green-500" : "bg-secondary"}`}
+            role="switch"
+            aria-checked={autoApprove}
+          >
+            <span className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${autoApprove ? "translate-x-6" : "translate-x-0"}`} />
+          </button>
+        </div>
+
+        {autoApprove && (
+          <div className="mt-5 pt-5 border-t border-border">
+            <div className="flex items-start gap-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 rounded-xl p-4">
+              <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-amber-800 dark:text-amber-300">
+                <p className="font-semibold">Otomatik onay çalışıyor</p>
+                <p className="mt-0.5 text-amber-700 dark:text-amber-400">Admin paneli açık olduğunda gelen siparişler otomatik olarak yazdırılır. Kurye atama ve teslimat takibi manuel olarak yapılmalıdır.</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "puanlama", label: "Puanlama", icon: Star },
   { id: "kayan-yazi", label: "Kayan Yazı", icon: Megaphone },
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
+  { id: "otomasyon", label: "Otomasyon", icon: Zap },
 ];
 
 export default function Settings({ currentUserId }: { currentUserId: number }) {
@@ -659,7 +747,7 @@ export default function Settings({ currentUserId }: { currentUserId: number }) {
       </div>
 
       {/* Tab bar */}
-      <div className="flex gap-1 bg-secondary/50 p-1 rounded-2xl mb-6 w-fit">
+      <div className="flex flex-wrap gap-1 bg-secondary/50 p-1 rounded-2xl mb-6 w-fit">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -680,6 +768,7 @@ export default function Settings({ currentUserId }: { currentUserId: number }) {
       {activeTab === "puanlama" && <PuanlamaTab />}
       {activeTab === "kayan-yazi" && <KayanYaziTab />}
       {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} />}
+      {activeTab === "otomasyon" && <OtomasyonTab />}
     </div>
   );
 }

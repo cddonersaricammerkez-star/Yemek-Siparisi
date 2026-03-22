@@ -1,5 +1,5 @@
-import { db, restaurantsTable, workingHoursTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, restaurantsTable, workingHoursTable, ordersTable } from "@workspace/db";
+import { eq, and, lt } from "drizzle-orm";
 import { logger } from "./lib/logger";
 
 const RESTAURANT_ID = 3;
@@ -119,8 +119,51 @@ async function tick() {
   }
 }
 
+async function autoApproveTick() {
+  try {
+    const [restaurant] = await db
+      .select({ autoApprove: restaurantsTable.autoApprove })
+      .from(restaurantsTable)
+      .where(eq(restaurantsTable.id, RESTAURANT_ID));
+
+    if (!restaurant?.autoApprove) return;
+
+    const threshold = new Date(Date.now() - 3000);
+
+    const pending = await db
+      .select({ id: ordersTable.id })
+      .from(ordersTable)
+      .where(
+        and(
+          eq(ordersTable.restaurantId, RESTAURANT_ID),
+          eq(ordersTable.status, "pending"),
+          lt(ordersTable.createdAt, threshold)
+        )
+      );
+
+    if (pending.length === 0) return;
+
+    for (const order of pending) {
+      await db
+        .update(ordersTable)
+        .set({
+          status: "preparing",
+          estimatedDeliveryMinutes: 30,
+          adminUpdated: true,
+          autoApproved: true,
+        })
+        .where(eq(ordersTable.id, order.id));
+      logger.info({ orderId: order.id }, "[Scheduler] Otomatik onay: sipariş onaylandı");
+    }
+  } catch (err) {
+    logger.error({ err }, "[Scheduler] Otomatik onay hatası");
+  }
+}
+
 export function startScheduler() {
   tick();
   setInterval(tick, 60 * 1000);
+  autoApproveTick();
+  setInterval(autoApproveTick, 5000);
   logger.info("[Scheduler] Çalışma saati takibi başlatıldı (UTC+3 İstanbul, her dakika kontrol)");
 }

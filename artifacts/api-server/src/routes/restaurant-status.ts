@@ -70,12 +70,15 @@ router.get("/restaurant-status", async (_req, res) => {
 
     const isBusy = busyUntil !== null && new Date(busyUntil) > now;
 
+    const autoApprove = rows[0]?.autoApprove ?? false;
+
     res.json({
       isOpen,
       closedUntil: closedUntil ? closedUntil.toISOString() : null,
       schedulerOverride,
       isBusy,
       busyUntil: busyUntil ? busyUntil.toISOString() : null,
+      autoApprove,
     });
   } catch {
     res.status(500).json({ error: "DB hatası" });
@@ -97,6 +100,20 @@ router.put("/restaurant-status/busy", async (req, res) => {
       isBusy: busyUntil !== null,
       busyUntil: busyUntil ? busyUntil.toISOString() : null,
     });
+  } catch {
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
+router.put("/restaurant-status/auto-approve", async (req, res) => {
+  try {
+    const { autoApprove } = req.body;
+    if (typeof autoApprove !== "boolean") return res.status(400).json({ error: "autoApprove boolean olmalı" });
+    await db
+      .update(restaurantsTable)
+      .set({ autoApprove })
+      .where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ autoApprove });
   } catch {
     res.status(500).json({ error: "DB hatası" });
   }

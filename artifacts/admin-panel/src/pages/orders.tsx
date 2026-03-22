@@ -251,6 +251,7 @@ export default function Orders() {
   const [settingDeliveryId, setSettingDeliveryId] = useState<number | null>(null);
   const seenRejectedIds = useRef<Set<number>>(new Set());
   const seenMsgOrderIds = useRef<Set<number>>(new Set());
+  const seenAutoApprovedIds = useRef<Set<number>>(new Set());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
   const couriers = useCouriers();
@@ -336,6 +337,20 @@ export default function Orders() {
     const id = setInterval(fetch_, 5000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    for (const order of orders) {
+      if (
+        (order as any).autoApproved &&
+        order.status === "preparing" &&
+        !seenAutoApprovedIds.current.has(order.id)
+      ) {
+        seenAutoApprovedIds.current.add(order.id);
+        setTimeout(() => printOrder(order), 300);
+        toast({ title: `#${order.dailyNumber ?? order.id} otomatik onaylandı`, description: "Yazıcıya gönderildi" });
+      }
+    }
+  }, [orders]);
 
   useEffect(() => {
     for (const order of orders) {
