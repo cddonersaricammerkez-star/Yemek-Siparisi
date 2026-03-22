@@ -263,6 +263,8 @@ export default function OrdersHistoryScreen() {
 
   useEffect(() => {
     fetchOrders();
+    const id = setInterval(() => fetchOrders(), 5000);
+    return () => clearInterval(id);
   }, [fetchOrders]);
 
   const formatDate = (dateStr: string) => {
