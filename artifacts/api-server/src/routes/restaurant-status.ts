@@ -42,6 +42,7 @@ router.get("/restaurant-status", async (_req, res) => {
         schedulerOverride: restaurantsTable.schedulerOverride,
         busyUntil: restaurantsTable.busyUntil,
         autoApprove: restaurantsTable.autoApprove,
+        messagingEnabled: restaurantsTable.messagingEnabled,
       })
       .from(restaurantsTable)
       .where(eq(restaurantsTable.id, RESTAURANT_ID));
@@ -72,6 +73,7 @@ router.get("/restaurant-status", async (_req, res) => {
     const isBusy = busyUntil !== null && new Date(busyUntil) > now;
 
     const autoApprove = rows[0]?.autoApprove ?? false;
+    const messagingEnabled = rows[0]?.messagingEnabled ?? true;
 
     res.json({
       isOpen,
@@ -80,6 +82,7 @@ router.get("/restaurant-status", async (_req, res) => {
       isBusy,
       busyUntil: busyUntil ? busyUntil.toISOString() : null,
       autoApprove,
+      messagingEnabled,
     });
   } catch {
     res.status(500).json({ error: "DB hatası" });
@@ -101,6 +104,20 @@ router.put("/restaurant-status/busy", async (req, res) => {
       isBusy: busyUntil !== null,
       busyUntil: busyUntil ? busyUntil.toISOString() : null,
     });
+  } catch {
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
+router.put("/restaurant-status/messaging", async (req, res) => {
+  try {
+    const { messagingEnabled } = req.body;
+    if (typeof messagingEnabled !== "boolean") return res.status(400).json({ error: "messagingEnabled boolean olmalı" });
+    await db
+      .update(restaurantsTable)
+      .set({ messagingEnabled })
+      .where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ messagingEnabled });
   } catch {
     res.status(500).json({ error: "DB hatası" });
   }

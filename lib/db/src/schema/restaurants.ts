@@ -19,6 +19,7 @@ export const restaurantsTable = pgTable("restaurants", {
   collectionPin: text("collection_pin"),
   costTablePin: text("cost_table_pin"),
   autoApprove: boolean("auto_approve").notNull().default(false),
+  messagingEnabled: boolean("messaging_enabled").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

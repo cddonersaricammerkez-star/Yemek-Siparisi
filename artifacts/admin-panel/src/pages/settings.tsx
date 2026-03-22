@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
-  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap,
+  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -642,22 +642,42 @@ function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
 }
 
 // ─── Tab: Otomasyon ───────────────────────────────────────────────────────────
+function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
+  return (
+    <button
+      onClick={onChange}
+      disabled={disabled}
+      className={`relative inline-flex h-8 w-14 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-60 ${checked ? "bg-green-500" : "bg-secondary"}`}
+      role="switch"
+      aria-checked={checked}
+    >
+      <span className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${checked ? "translate-x-6" : "translate-x-0"}`} />
+    </button>
+  );
+}
+
 function OtomasyonTab() {
   const { toast } = useToast();
   const [autoApprove, setAutoApprove] = useState(false);
+  const [messagingEnabled, setMessagingEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingAuto, setSavingAuto] = useState(false);
+  const [savingMsg, setSavingMsg] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/restaurant-status`)
       .then(r => r.json())
-      .then(d => { setAutoApprove(d.autoApprove ?? false); setLoading(false); })
+      .then(d => {
+        setAutoApprove(d.autoApprove ?? false);
+        setMessagingEnabled(d.messagingEnabled ?? true);
+        setLoading(false);
+      })
       .catch(() => setLoading(false));
   }, []);
 
-  const toggle = async () => {
+  const toggleAutoApprove = async () => {
     const next = !autoApprove;
-    setSaving(true);
+    setSavingAuto(true);
     try {
       const res = await fetch(`${API}/restaurant-status/auto-approve`, {
         method: "PUT",
@@ -670,7 +690,26 @@ function OtomasyonTab() {
     } catch {
       toast({ title: "Kaydedilemedi", variant: "destructive" });
     } finally {
-      setSaving(false);
+      setSavingAuto(false);
+    }
+  };
+
+  const toggleMessaging = async () => {
+    const next = !messagingEnabled;
+    setSavingMsg(true);
+    try {
+      const res = await fetch(`${API}/restaurant-status/messaging`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messagingEnabled: next }),
+      });
+      if (!res.ok) throw new Error();
+      setMessagingEnabled(next);
+      toast({ title: next ? "Müşteri mesajlaşması aktif" : "Müşteri mesajlaşması devre dışı" });
+    } catch {
+      toast({ title: "Kaydedilemedi", variant: "destructive" });
+    } finally {
+      setSavingMsg(false);
     }
   };
 
@@ -683,7 +722,30 @@ function OtomasyonTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* Müşteri Mesajlaşması */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${messagingEnabled ? "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400" : "bg-secondary text-muted-foreground"}`}>
+              <MessageCircle className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Müşteri Mesajlaşması</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Açık olduğunda sipariş kartlarında mesaj ikonu görünür. Admin ve müşteri sipariş bazlı yazışabilir.
+              </p>
+              <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${messagingEnabled ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" : "bg-secondary text-muted-foreground"}`}>
+                <span className={`w-2 h-2 rounded-full ${messagingEnabled ? "bg-blue-500" : "bg-muted-foreground/40"}`} />
+                {messagingEnabled ? "Aktif — Mesajlaşma açık" : "Devre dışı"}
+              </div>
+            </div>
+          </div>
+          <ToggleSwitch checked={messagingEnabled} onChange={toggleMessaging} disabled={savingMsg} />
+        </div>
+      </div>
+
+      {/* Otomatik Sipariş Onayı */}
       <div className="bg-card border border-border rounded-2xl p-6">
         <div className="flex items-start justify-between gap-6">
           <div className="flex items-start gap-4">
@@ -701,15 +763,7 @@ function OtomasyonTab() {
               </div>
             </div>
           </div>
-          <button
-            onClick={toggle}
-            disabled={saving}
-            className={`relative inline-flex h-8 w-14 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-60 ${autoApprove ? "bg-green-500" : "bg-secondary"}`}
-            role="switch"
-            aria-checked={autoApprove}
-          >
-            <span className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${autoApprove ? "translate-x-6" : "translate-x-0"}`} />
-          </button>
+          <ToggleSwitch checked={autoApprove} onChange={toggleAutoApprove} disabled={savingAuto} />
         </div>
 
         {autoApprove && (

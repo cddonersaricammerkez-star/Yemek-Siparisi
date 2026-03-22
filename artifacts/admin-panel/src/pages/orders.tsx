@@ -249,6 +249,7 @@ export default function Orders() {
   const [chatOrder, setChatOrder] = useState<{ id: number; phoneNumber: string } | null>(null);
   const [unreadMsgOrderIds, setUnreadMsgOrderIds] = useState<Set<number>>(new Set());
   const [settingDeliveryId, setSettingDeliveryId] = useState<number | null>(null);
+  const [messagingEnabled, setMessagingEnabled] = useState(true);
   const seenRejectedIds = useRef<Set<number>>(new Set());
   const seenMsgOrderIds = useRef<Set<number>>(new Set());
   const seenAutoApprovedIds = useRef<Set<number>>(new Set());
@@ -317,6 +318,20 @@ export default function Orders() {
       play(1047, 0.3, 0.2);
     } catch {}
   };
+
+  useEffect(() => {
+    fetch("/api/restaurant-status")
+      .then(r => r.json())
+      .then(d => setMessagingEnabled(d.messagingEnabled ?? true))
+      .catch(() => {});
+    const id = setInterval(() => {
+      fetch("/api/restaurant-status")
+        .then(r => r.json())
+        .then(d => setMessagingEnabled(d.messagingEnabled ?? true))
+        .catch(() => {});
+    }, 10000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const fetch_ = async () => {
@@ -825,16 +840,27 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       </td>
                       <td className="px-4 py-3.5 align-middle w-24" onClick={e => e.stopPropagation()}>
                         <div className="flex justify-end items-center gap-1.5">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setChatOrder({ id: order.id, phoneNumber: order.phoneNumber }); seenMsgOrderIds.current.add(order.id); setUnreadMsgOrderIds(prev => { const n = new Set(prev); n.delete(order.id); return n; }); }}
-                            title="Mesajlar"
-                            className={`relative w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${unreadMsgOrderIds.has(order.id) ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600"}`}
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            {unreadMsgOrderIds.has(order.id) && (
-                              <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-primary text-[8px] text-primary-foreground font-bold flex items-center justify-center animate-pulse">!</span>
-                            )}
-                          </button>
+                          {messagingEnabled && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (chatOrder?.id === order.id) {
+                                  setChatOrder(null);
+                                } else {
+                                  setChatOrder({ id: order.id, phoneNumber: order.phoneNumber });
+                                  seenMsgOrderIds.current.add(order.id);
+                                  setUnreadMsgOrderIds(prev => { const n = new Set(prev); n.delete(order.id); return n; });
+                                }
+                              }}
+                              title={chatOrder?.id === order.id ? "Mesajları Kapat" : "Mesajlar"}
+                              className={`relative w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${chatOrder?.id === order.id ? "border-primary bg-primary/10 text-primary" : unreadMsgOrderIds.has(order.id) ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600"}`}
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              {unreadMsgOrderIds.has(order.id) && chatOrder?.id !== order.id && (
+                                <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-primary text-[8px] text-primary-foreground font-bold flex items-center justify-center animate-pulse">!</span>
+                              )}
+                            </button>
+                          )}
                           <button
                             onClick={() => setPreviewOrder(order)}
                             title="Önizle & Yazdır"
@@ -881,16 +907,26 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     <p className="text-xs text-muted-foreground mt-0.5">{formatDate(order.createdAt)}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => { setChatOrder({ id: order.id, phoneNumber: order.phoneNumber }); seenMsgOrderIds.current.add(order.id); setUnreadMsgOrderIds(prev => { const n = new Set(prev); n.delete(order.id); return n; }); }}
-                      title="Mesajlar"
-                      className={`relative w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${unreadMsgOrderIds.has(order.id) ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:bg-primary/10 hover:border-primary/40 hover:text-primary"}`}
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      {unreadMsgOrderIds.has(order.id) && (
-                        <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-primary text-[9px] text-primary-foreground font-bold flex items-center justify-center animate-pulse">!</span>
-                      )}
-                    </button>
+                    {messagingEnabled && (
+                      <button
+                        onClick={() => {
+                          if (chatOrder?.id === order.id) {
+                            setChatOrder(null);
+                          } else {
+                            setChatOrder({ id: order.id, phoneNumber: order.phoneNumber });
+                            seenMsgOrderIds.current.add(order.id);
+                            setUnreadMsgOrderIds(prev => { const n = new Set(prev); n.delete(order.id); return n; });
+                          }
+                        }}
+                        title={chatOrder?.id === order.id ? "Mesajları Kapat" : "Mesajlar"}
+                        className={`relative w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${chatOrder?.id === order.id ? "border-primary bg-primary/10 text-primary" : unreadMsgOrderIds.has(order.id) ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground hover:bg-primary/10 hover:border-primary/40 hover:text-primary"}`}
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        {unreadMsgOrderIds.has(order.id) && chatOrder?.id !== order.id && (
+                          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-primary text-[9px] text-primary-foreground font-bold flex items-center justify-center animate-pulse">!</span>
+                        )}
+                      </button>
+                    )}
                     <button onClick={() => setPreviewOrder(order)} title="Önizle & Yazdır" className="w-9 h-9 rounded-xl border border-border bg-secondary/50 hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600 flex items-center justify-center transition-colors text-muted-foreground">
                       <Printer className="w-4 h-4" />
                     </button>
