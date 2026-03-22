@@ -635,6 +635,8 @@ function CostTableContent() {
         </button>
       </div>
 
+      <AiPricingAdvisor items={items} costs={costs} />
+
       {allWithCost.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
@@ -672,8 +674,6 @@ function CostTableContent() {
           ))}
         </div>
       )}
-
-      <AiPricingAdvisor items={items} costs={costs} />
 
       <div className="border-t border-border pt-6">
         <CostSchedule />
