@@ -270,16 +270,15 @@ router.patch("/orders/:id/status", async (req, res) => {
       res.status(400).json({ error: "Geçersiz durum" });
       return;
     }
-    const updateData: Record<string, unknown> = {
-      status: parsed.data.status,
-      rejectionReason: parsed.data.rejectionReason ?? null,
-    };
-    if (parsed.data.status === "delivered" && parsed.data.paymentMethod) {
-      updateData.paymentMethod = parsed.data.paymentMethod;
-    }
     const [order] = await db
       .update(ordersTable)
-      .set(updateData)
+      .set({
+        status: parsed.data.status,
+        rejectionReason: parsed.data.rejectionReason ?? null,
+        ...(parsed.data.status === "delivered" && parsed.data.paymentMethod
+          ? { paymentMethod: parsed.data.paymentMethod }
+          : {}),
+      })
       .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {
