@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -6,9 +6,9 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from "recharts";
-import { subDays, subMonths, format, isToday, isThisWeek, isThisMonth, isThisYear, getHours } from "date-fns";
+import { subDays, subMonths, format, isToday, isThisWeek, isThisMonth, isThisYear, getHours, parseISO, startOfDay, endOfDay } from "date-fns";
 import { tr } from "date-fns/locale";
-import { TrendingUp, ShoppingBag, Package, BarChart2, Printer, X, FileText } from "lucide-react";
+import { TrendingUp, ShoppingBag, Package, BarChart2, Printer, X, FileText, CalendarRange, CreditCard, Banknote } from "lucide-react";
 
 type Period = "today" | "week" | "month" | "year";
 
@@ -32,14 +32,35 @@ function inPeriod(date: Date, period: Period): boolean {
   return isThisYear(date);
 }
 
+function todayLocalStr() {
+  return format(new Date(), "yyyy-MM-dd");
+}
+
 export default function Accounting() {
   const [period, setPeriod] = useState<Period>("month");
   const [printOpen, setPrintOpen] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
+  const zPrintRef = useRef<HTMLDivElement>(null);
 
-  const { data: allOrders = [], isLoading } = useListAdminOrders();
+  const [zStart, setZStart] = useState(todayLocalStr);
+  const [zEnd, setZEnd] = useState(todayLocalStr);
+  const [zPrintOpen, setZPrintOpen] = useState(false);
 
-  const validOrders = useMemo(() => allOrders.filter(o => o.status !== "rejected"), [allOrders]);
+  const { data: _todayData = [], isLoading: todayLoading } = useListAdminOrders();
+  type OrderItem = (typeof _todayData)[number];
+  const [allOrdersRaw, setAllOrdersRaw] = useState<OrderItem[]>([]);
+  const [allOrdersLoading, setAllOrdersLoading] = useState(true);
+  const isLoading = todayLoading || allOrdersLoading;
+
+  // Tüm tarihsel siparişleri çek (haftalık/aylık/yıllık istatistikler + Z raporu için)
+  useEffect(() => {
+    fetch("/api/orders/admin?date=all")
+      .then(r => r.json())
+      .then((data: OrderItem[]) => { setAllOrdersRaw(Array.isArray(data) ? data : []); setAllOrdersLoading(false); })
+      .catch(() => setAllOrdersLoading(false));
+  }, []);
+
+  const validOrders = useMemo(() => allOrdersRaw.filter(o => o.status !== "rejected"), [allOrdersRaw]);
 
   const filteredOrders = useMemo(() =>
     validOrders.filter(o => inPeriod(new Date(o.createdAt), period)),
@@ -99,6 +120,85 @@ export default function Accounting() {
     dailyProductReport.reduce((acc, p) => acc + p.total, 0),
     [dailyProductReport]
   );
+
+  // ── Z Raporu ─────────────────────────────────────────────────────────────────
+  const zFilteredOrders = useMemo(() => {
+    if (!zStart || !zEnd) return [];
+    const from = startOfDay(parseISO(zStart));
+    const to = endOfDay(parseISO(zEnd));
+    return validOrders.filter(o => {
+      const d = new Date(o.createdAt);
+      return d >= from && d <= to;
+    });
+  }, [validOrders, zStart, zEnd]);
+
+  const zProductReport = useMemo(() => {
+    const map = new Map<string, { name: string; unitPrice: number; qty: number; total: number }>();
+    zFilteredOrders.forEach(order => {
+      const items = (order.items ?? []) as Array<{ name: string; price: number; quantity: number }>;
+      items.forEach(item => {
+        const ex = map.get(item.name) ?? { name: item.name, unitPrice: item.price, qty: 0, total: 0 };
+        ex.qty += item.quantity;
+        ex.total += item.price * item.quantity;
+        map.set(item.name, ex);
+      });
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  }, [zFilteredOrders]);
+
+  const zStats = useMemo(() => {
+    const total = zFilteredOrders.reduce((a, o) => a + o.totalPrice, 0);
+    const cash = zFilteredOrders.filter(o => o.paymentMethod === "cash").reduce((a, o) => a + o.totalPrice, 0);
+    const card = zFilteredOrders.filter(o => o.paymentMethod === "card").reduce((a, o) => a + o.totalPrice, 0);
+    const delivered = zFilteredOrders.filter(o => o.status === "delivered").length;
+    return { total, cash, card, count: zFilteredOrders.length, delivered };
+  }, [zFilteredOrders]);
+
+  const zGrandTotal = useMemo(() => zProductReport.reduce((a, p) => a + p.total, 0), [zProductReport]);
+
+  const handleZPrint = () => {
+    const el = zPrintRef.current;
+    if (!el) return;
+    const win = window.open("", "_blank", "width=800,height=700");
+    if (!win) return;
+    const startFmt = format(parseISO(zStart), "dd MMMM yyyy", { locale: tr });
+    const endFmt = format(parseISO(zEnd), "dd MMMM yyyy", { locale: tr });
+    const rangeLabel = zStart === zEnd ? startFmt : `${startFmt} — ${endFmt}`;
+    win.document.write(`
+      <!DOCTYPE html>
+      <html lang="tr">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Z Raporu — ${rangeLabel}</title>
+        <style>
+          @page { margin: 4mm 6mm; size: auto; }
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          html, body { height: auto !important; overflow: hidden; }
+          body { font-family: Arial, sans-serif; font-size: 11px; color: #000; display: table; width: 100%; }
+          h1 { font-size: 14px; font-weight: bold; margin-bottom: 1px; }
+          p.sub { font-size: 10px; color: #555; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
+          table { width: 100%; border-collapse: collapse; }
+          th { text-align: left; padding: 4px 5px; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1px solid #000; border-top: 1px solid #000; }
+          th.num { text-align: right; }
+          td { padding: 3px 5px; font-size: 11px; border-bottom: 1px dotted #ccc; }
+          td.num { text-align: right; }
+          td.name-col { word-break: break-word; max-width: 180px; }
+          .total-row td { font-weight: bold; font-size: 12px; border-top: 1.5px solid #000; border-bottom: none; padding-top: 5px; padding-bottom: 2px; }
+          .total-label { color: #000; }
+          .summary { margin-top: 10px; border-top: 2px solid #000; padding-top: 6px; }
+          .summary-row { display: flex; justify-content: space-between; padding: 2px 5px; font-size: 11px; }
+          .summary-row.bold { font-weight: bold; font-size: 12px; }
+        </style>
+      </head>
+      <body>
+        ${el.innerHTML}
+      </body>
+      </html>
+    `);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 400);
+  };
 
   const topProductsPieData = useMemo(() => {
     const top = productSalesForPeriod.slice(0, 8);
@@ -444,6 +544,135 @@ export default function Accounting() {
         )}
       </div>
 
+      {/* ── Z Raporu ── */}
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-violet-500/10 flex items-center justify-center">
+              <CalendarRange className="w-4.5 h-4.5 text-violet-500" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-foreground">Z Raporu</h3>
+              <p className="text-xs text-muted-foreground">Tarih aralığına göre detaylı satış dökümü</p>
+            </div>
+          </div>
+          {/* Date range pickers + actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-1.5">
+              <span className="text-xs font-semibold text-muted-foreground">Başlangıç</span>
+              <input
+                type="date"
+                value={zStart}
+                max={zEnd}
+                onChange={e => setZStart(e.target.value)}
+                className="bg-transparent text-sm font-semibold text-foreground focus:outline-none cursor-pointer"
+              />
+            </div>
+            <span className="text-muted-foreground text-sm font-bold">—</span>
+            <div className="flex items-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-1.5">
+              <span className="text-xs font-semibold text-muted-foreground">Bitiş</span>
+              <input
+                type="date"
+                value={zEnd}
+                min={zStart}
+                max={todayLocalStr()}
+                onChange={e => setZEnd(e.target.value)}
+                className="bg-transparent text-sm font-semibold text-foreground focus:outline-none cursor-pointer"
+              />
+            </div>
+            <button
+              onClick={() => setZPrintOpen(true)}
+              disabled={zFilteredOrders.length === 0}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-sm font-semibold transition-all disabled:opacity-40"
+            >
+              <FileText className="w-4 h-4" />
+              Önizle
+            </button>
+            <button
+              onClick={handleZPrint}
+              disabled={zFilteredOrders.length === 0}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold transition-all shadow-sm disabled:opacity-40"
+            >
+              <Printer className="w-4 h-4" />
+              Yazdır
+            </button>
+          </div>
+        </div>
+
+        {/* Özet istatistikler */}
+        {zFilteredOrders.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div className="bg-secondary/40 rounded-2xl p-4 border border-border/50">
+              <p className="text-xs text-muted-foreground font-semibold mb-1">Toplam Ciro</p>
+              <p className="text-xl font-black text-foreground">{formatCurrencyInt(zStats.total)}</p>
+            </div>
+            <div className="bg-secondary/40 rounded-2xl p-4 border border-border/50">
+              <p className="text-xs text-muted-foreground font-semibold mb-1">Sipariş Sayısı</p>
+              <p className="text-xl font-black text-foreground">{zStats.count}</p>
+            </div>
+            <div className="bg-green-50 dark:bg-green-900/20 rounded-2xl p-4 border border-green-200/60 dark:border-green-800/40">
+              <div className="flex items-center gap-1.5 mb-1">
+                <Banknote className="w-3 h-3 text-green-600" />
+                <p className="text-xs text-green-700 dark:text-green-400 font-semibold">Nakit</p>
+              </div>
+              <p className="text-xl font-black text-green-700 dark:text-green-300">{formatCurrencyInt(zStats.cash)}</p>
+            </div>
+            <div className="bg-blue-50 dark:bg-blue-900/20 rounded-2xl p-4 border border-blue-200/60 dark:border-blue-800/40">
+              <div className="flex items-center gap-1.5 mb-1">
+                <CreditCard className="w-3 h-3 text-blue-600" />
+                <p className="text-xs text-blue-700 dark:text-blue-400 font-semibold">Kredi Kartı</p>
+              </div>
+              <p className="text-xl font-black text-blue-700 dark:text-blue-300">{formatCurrencyInt(zStats.card)}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Ürün tablosu */}
+        {zFilteredOrders.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
+            <CalendarRange className="w-10 h-10 opacity-20" />
+            <p className="text-sm">Seçili tarih aralığında sipariş bulunamadı.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-border/50">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-secondary/40 border-b border-border">
+                  <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">#</th>
+                  <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3">Ürün Adı</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3">Birim Fiyat</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3">Adet</th>
+                  <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">Toplam</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {zProductReport.map((p, idx) => (
+                  <tr key={p.name} className="hover:bg-secondary/20 transition-colors">
+                    <td className="px-5 py-3.5 text-muted-foreground font-medium">{idx + 1}</td>
+                    <td className="px-4 py-3.5 font-semibold text-foreground lowercase">{p.name}</td>
+                    <td className="px-4 py-3.5 text-right text-muted-foreground">{formatCurrencyInt(p.unitPrice)}</td>
+                    <td className="px-4 py-3.5 text-right font-bold text-foreground">{p.qty}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-foreground">{formatCurrencyInt(p.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-violet-500/5 border-t-2 border-violet-400/30">
+                  <td colSpan={3} className="px-5 py-4 font-bold text-violet-600 dark:text-violet-400 text-sm">Genel Toplam</td>
+                  <td className="px-4 py-4 text-right font-black text-foreground">
+                    {zProductReport.reduce((a, p) => a + p.qty, 0)}
+                  </td>
+                  <td className="px-5 py-4 text-right font-black text-violet-600 dark:text-violet-400 text-base">
+                    {formatCurrencyInt(zGrandTotal)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* Best Selling Products Pie + Table */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Pie Chart */}
@@ -605,6 +834,137 @@ export default function Accounting() {
           </table>
         </div>
       </div>
+
+      {/* Z Raporu — Gizli yazdırma alanı */}
+      <div style={{ display: "none" }}>
+        <div ref={zPrintRef}>
+          <h1>ÇD Döner — Z Raporu</h1>
+          <p className="sub">
+            {zStart === zEnd
+              ? format(parseISO(zStart), "dd MMMM yyyy", { locale: tr })
+              : `${format(parseISO(zStart), "dd MMMM yyyy", { locale: tr })} — ${format(parseISO(zEnd), "dd MMMM yyyy", { locale: tr })}`
+            }
+            {" "}· {zStats.count} sipariş
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Ürün Adı</th>
+                <th className="num">Birim Fiyat</th>
+                <th className="num">Adet</th>
+                <th className="num">Toplam</th>
+              </tr>
+            </thead>
+            <tbody>
+              {zProductReport.map((p, idx) => (
+                <tr key={p.name}>
+                  <td>{idx + 1}</td>
+                  <td className="name-col">{p.name.toLowerCase()}</td>
+                  <td className="num">{formatCurrencyInt(p.unitPrice)}</td>
+                  <td className="num">{p.qty}</td>
+                  <td className="num">{formatCurrencyInt(p.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="total-row">
+                <td colSpan={3} className="total-label">Genel Toplam</td>
+                <td className="num">{zProductReport.reduce((a, p) => a + p.qty, 0)}</td>
+                <td className="num">{formatCurrencyInt(zGrandTotal)}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <div className="summary">
+            <div className="summary-row"><span>Nakit Tahsilat</span><span>{formatCurrencyInt(zStats.cash)}</span></div>
+            <div className="summary-row"><span>Kredi Kartı Tahsilat</span><span>{formatCurrencyInt(zStats.card)}</span></div>
+            <div className="summary-row bold"><span>TOPLAM CİRO</span><span>{formatCurrencyInt(zStats.total)}</span></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Z Raporu Önizleme Modalı */}
+      {zPrintOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setZPrintOpen(false)} />
+          <div className="bg-white dark:bg-card w-full max-w-2xl rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-secondary/30 flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <CalendarRange className="w-5 h-5 text-violet-500" />
+                <h2 className="font-bold text-lg">Z Raporu Önizleme</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={handleZPrint} className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition-all">
+                  <Printer className="w-4 h-4" />
+                  Yazdır
+                </button>
+                <button onClick={() => setZPrintOpen(false)} className="p-2 hover:bg-black/5 rounded-full transition-colors">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+            <div className="p-6 overflow-y-auto flex-1">
+              <div className="bg-white rounded-xl border border-border shadow-sm p-6 font-mono text-sm text-black">
+                <div className="mb-4">
+                  <div className="text-lg font-bold">ÇD Döner — Z Raporu</div>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    {zStart === zEnd
+                      ? format(parseISO(zStart), "dd MMMM yyyy", { locale: tr })
+                      : `${format(parseISO(zStart), "dd MMMM yyyy", { locale: tr })} — ${format(parseISO(zEnd), "dd MMMM yyyy", { locale: tr })}`
+                    }
+                    {" "}· {zStats.count} sipariş
+                  </div>
+                </div>
+                {/* Özet */}
+                <div className="grid grid-cols-3 gap-3 mb-5 text-center">
+                  <div className="bg-gray-50 rounded-lg p-3 border">
+                    <div className="text-xs text-gray-500 font-semibold">Toplam Ciro</div>
+                    <div className="text-base font-black text-gray-800 mt-0.5">{formatCurrencyInt(zStats.total)}</div>
+                  </div>
+                  <div className="bg-green-50 rounded-lg p-3 border border-green-200">
+                    <div className="text-xs text-green-600 font-semibold">Nakit</div>
+                    <div className="text-base font-black text-green-700 mt-0.5">{formatCurrencyInt(zStats.cash)}</div>
+                  </div>
+                  <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                    <div className="text-xs text-blue-600 font-semibold">Kredi Kartı</div>
+                    <div className="text-base font-black text-blue-700 mt-0.5">{formatCurrencyInt(zStats.card)}</div>
+                  </div>
+                </div>
+                {/* Ürün tablosu */}
+                <table className="w-full text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b-2 border-gray-300">
+                      <th className="text-left py-2 px-2 text-xs font-bold text-gray-500 uppercase">#</th>
+                      <th className="text-left py-2 px-2 text-xs font-bold text-gray-500 uppercase">Ürün</th>
+                      <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Birim</th>
+                      <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Adet</th>
+                      <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Toplam</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {zProductReport.map((p, idx) => (
+                      <tr key={p.name} className="border-b border-gray-100">
+                        <td className="py-2 px-2 text-gray-400">{idx + 1}</td>
+                        <td className="py-2 px-2 font-semibold text-gray-800 lowercase break-words">{p.name}</td>
+                        <td className="py-2 px-2 text-right text-gray-500">{formatCurrencyInt(p.unitPrice)}</td>
+                        <td className="py-2 px-2 text-right font-bold text-gray-800">{p.qty}</td>
+                        <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrencyInt(p.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-violet-400 bg-violet-50">
+                      <td colSpan={3} className="py-3 px-2 font-black text-violet-600 text-base">Genel Toplam</td>
+                      <td className="py-3 px-2 text-right font-black text-gray-800">{zProductReport.reduce((a, p) => a + p.qty, 0)}</td>
+                      <td className="py-3 px-2 text-right font-black text-violet-600 text-base">{formatCurrencyInt(zGrandTotal)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Önizleme Modalı */}
       {printOpen && (
