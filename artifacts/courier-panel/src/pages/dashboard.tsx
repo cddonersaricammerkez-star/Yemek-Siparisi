@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
 import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 const API = "/api";
 
@@ -799,6 +800,7 @@ function PastOrderCard({
   onPriceEdit?: (id: number, newPrice: number) => void;
 }) {
   const isDelivered = variant === "delivered";
+  const { toast } = useToast();
   const [toggling, setToggling] = useState(false);
   const [editingPrice, setEditingPrice] = useState(false);
   const [priceInput, setPriceInput] = useState(String(order.totalPrice));
@@ -823,7 +825,10 @@ function PastOrderCard({
 
   const handleSavePrice = async () => {
     const parsed = parseFloat(priceInput.replace(",", "."));
-    if (isNaN(parsed) || parsed <= 0) return;
+    if (isNaN(parsed) || parsed <= 0) {
+      toast({ title: "Geçersiz fiyat", variant: "destructive" });
+      return;
+    }
     setSavingPrice(true);
     try {
       const res = await fetch(`${API}/orders/${order.id}/total-price`, {
@@ -834,9 +839,16 @@ function PastOrderCard({
       if (res.ok) {
         onPriceEdit?.(order.id, parsed);
         setEditingPrice(false);
+        toast({ title: "Fiyat güncellendi ✓" });
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast({ title: data?.error ?? "Fiyat güncellenemedi", variant: "destructive" });
       }
-    } catch {}
-    finally { setSavingPrice(false); }
+    } catch {
+      toast({ title: "Bağlantı hatası", variant: "destructive" });
+    } finally {
+      setSavingPrice(false);
+    }
   };
 
   return (
