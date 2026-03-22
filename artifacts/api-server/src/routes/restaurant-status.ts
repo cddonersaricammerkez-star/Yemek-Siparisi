@@ -41,6 +41,7 @@ router.get("/restaurant-status", async (_req, res) => {
         closedUntil: restaurantsTable.closedUntil,
         schedulerOverride: restaurantsTable.schedulerOverride,
         busyUntil: restaurantsTable.busyUntil,
+        autoApprove: restaurantsTable.autoApprove,
       })
       .from(restaurantsTable)
       .where(eq(restaurantsTable.id, RESTAURANT_ID));
