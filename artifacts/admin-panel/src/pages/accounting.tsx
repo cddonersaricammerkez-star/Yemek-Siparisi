@@ -132,8 +132,19 @@ export default function Accounting() {
     });
   }, [validOrders, zStart, zEnd]);
 
+  type ZProduct = { name: string; unitPrice: number; qty: number; total: number };
+  type ZGroup = { label: string; products: ZProduct[]; subtotal: number; qty: number };
+
+  const Z_GROUPS: Array<{ label: string; test: (n: string) => boolean }> = [
+    { label: "Tavuk", test: n => /tavuk|piliç/i.test(n) && !/hamburger|burger/i.test(n) },
+    { label: "Et", test: n => /\bet\b|etli|döner|adana|köfte|kuzu|beef/i.test(n) && !/tavuk|piliç|hamburger|burger|çıtır|nugget/i.test(n) },
+    { label: "Hamburger", test: n => /hamburger|burger/i.test(n) },
+    { label: "Çıtırlar", test: n => /çıtır|nugget|kanat|parmak|strips/i.test(n) },
+    { label: "İçecekler", test: n => /içecek|kola|cola|pepsi|fanta|sprite|su\b|limonata|ayran|soda|çay|kahve|meşrubat|juice|drink/i.test(n) },
+  ];
+
   const zProductReport = useMemo(() => {
-    const map = new Map<string, { name: string; unitPrice: number; qty: number; total: number }>();
+    const map = new Map<string, ZProduct>();
     zFilteredOrders.forEach(order => {
       const items = (order.items ?? []) as Array<{ name: string; price: number; quantity: number }>;
       items.forEach(item => {
@@ -143,8 +154,36 @@ export default function Accounting() {
         map.set(item.name, ex);
       });
     });
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+    return Array.from(map.values());
   }, [zFilteredOrders]);
+
+  const zGroupedReport = useMemo((): ZGroup[] => {
+    const assigned = new Set<string>();
+    const groups: ZGroup[] = Z_GROUPS.map(g => {
+      const products = zProductReport
+        .filter(p => g.test(p.name))
+        .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+      products.forEach(p => assigned.add(p.name));
+      return {
+        label: g.label,
+        products,
+        subtotal: products.reduce((a, p) => a + p.total, 0),
+        qty: products.reduce((a, p) => a + p.qty, 0),
+      };
+    });
+    const digerProducts = zProductReport
+      .filter(p => !assigned.has(p.name))
+      .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+    if (digerProducts.length > 0) {
+      groups.push({
+        label: "Diğer",
+        products: digerProducts,
+        subtotal: digerProducts.reduce((a, p) => a + p.total, 0),
+        qty: digerProducts.reduce((a, p) => a + p.qty, 0),
+      });
+    }
+    return groups.filter(g => g.products.length > 0);
+  }, [zProductReport]);
 
   const zStats = useMemo(() => {
     const total = zFilteredOrders.reduce((a, o) => a + o.totalPrice, 0);
@@ -646,24 +685,49 @@ export default function Accounting() {
                   <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">Toplam</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
-                {zProductReport.map((p, idx) => (
-                  <tr key={p.name} className="hover:bg-secondary/20 transition-colors">
-                    <td className="px-5 py-3.5 text-muted-foreground font-medium">{idx + 1}</td>
-                    <td className="px-4 py-3.5 font-semibold text-foreground lowercase">{p.name}</td>
-                    <td className="px-4 py-3.5 text-right text-muted-foreground">{formatCurrencyInt(p.unitPrice)}</td>
-                    <td className="px-4 py-3.5 text-right font-bold text-foreground">{p.qty}</td>
-                    <td className="px-5 py-3.5 text-right font-bold text-foreground">{formatCurrencyInt(p.total)}</td>
-                  </tr>
-                ))}
+              <tbody>
+                {(() => {
+                  let rowIdx = 0;
+                  return zGroupedReport.map(group => (
+                    <>
+                      {/* Grup başlığı */}
+                      <tr key={`g-${group.label}`} className="bg-violet-50 dark:bg-violet-900/20 border-y border-violet-200/60 dark:border-violet-800/40">
+                        <td colSpan={5} className="px-5 py-2 font-black text-violet-700 dark:text-violet-300 text-xs uppercase tracking-widest">
+                          {group.label}
+                        </td>
+                      </tr>
+                      {/* Grup ürünleri */}
+                      {group.products.map(p => {
+                        rowIdx += 1;
+                        return (
+                          <tr key={p.name} className="hover:bg-secondary/20 transition-colors border-b border-border/30">
+                            <td className="px-5 py-3 text-muted-foreground font-medium text-xs">{rowIdx}</td>
+                            <td className="px-4 py-3 font-semibold text-foreground">{p.name}</td>
+                            <td className="px-4 py-3 text-right text-muted-foreground">{formatCurrencyInt(p.unitPrice)}</td>
+                            <td className="px-4 py-3 text-right font-bold text-foreground">{p.qty}</td>
+                            <td className="px-5 py-3 text-right font-bold text-foreground">{formatCurrencyInt(p.total)}</td>
+                          </tr>
+                        );
+                      })}
+                      {/* Grup ara toplamı */}
+                      <tr key={`st-${group.label}`} className="bg-secondary/30 border-b-2 border-border/60">
+                        <td colSpan={3} className="px-5 py-2 text-xs font-bold text-muted-foreground italic">
+                          {group.label} ara toplam
+                        </td>
+                        <td className="px-4 py-2 text-right font-bold text-foreground text-sm">{group.qty}</td>
+                        <td className="px-5 py-2 text-right font-bold text-foreground text-sm">{formatCurrencyInt(group.subtotal)}</td>
+                      </tr>
+                    </>
+                  ));
+                })()}
               </tbody>
               <tfoot>
-                <tr className="bg-violet-500/5 border-t-2 border-violet-400/30">
-                  <td colSpan={3} className="px-5 py-4 font-bold text-violet-600 dark:text-violet-400 text-sm">Genel Toplam</td>
-                  <td className="px-4 py-4 text-right font-black text-foreground">
-                    {zProductReport.reduce((a, p) => a + p.qty, 0)}
+                <tr className="bg-violet-500/10 border-t-2 border-violet-400/50">
+                  <td colSpan={3} className="px-5 py-4 font-black text-violet-700 dark:text-violet-300 text-sm uppercase tracking-wide">Genel Toplam</td>
+                  <td className="px-4 py-4 text-right font-black text-foreground text-base">
+                    {zGroupedReport.reduce((a, g) => a + g.qty, 0)}
                   </td>
-                  <td className="px-5 py-4 text-right font-black text-violet-600 dark:text-violet-400 text-base">
+                  <td className="px-5 py-4 text-right font-black text-violet-700 dark:text-violet-300 text-base">
                     {formatCurrencyInt(zGrandTotal)}
                   </td>
                 </tr>
@@ -857,20 +921,40 @@ export default function Accounting() {
               </tr>
             </thead>
             <tbody>
-              {zProductReport.map((p, idx) => (
-                <tr key={p.name}>
-                  <td>{idx + 1}</td>
-                  <td className="name-col">{p.name.toLowerCase()}</td>
-                  <td className="num">{formatCurrencyInt(p.unitPrice)}</td>
-                  <td className="num">{p.qty}</td>
-                  <td className="num">{formatCurrencyInt(p.total)}</td>
-                </tr>
-              ))}
+              {(() => {
+                let idx = 0;
+                return zGroupedReport.map(group => (
+                  <>
+                    <tr key={`pg-${group.label}`} style={{ backgroundColor: "#f0ebff" }}>
+                      <td colSpan={5} style={{ fontWeight: "bold", fontSize: "10px", textTransform: "uppercase", letterSpacing: "1px", padding: "3px 5px", borderBottom: "1px solid #999" }}>
+                        {group.label}
+                      </td>
+                    </tr>
+                    {group.products.map(p => {
+                      idx += 1;
+                      return (
+                        <tr key={p.name}>
+                          <td>{idx}</td>
+                          <td className="name-col">{p.name}</td>
+                          <td className="num">{formatCurrencyInt(p.unitPrice)}</td>
+                          <td className="num">{p.qty}</td>
+                          <td className="num">{formatCurrencyInt(p.total)}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr key={`pst-${group.label}`} style={{ backgroundColor: "#f5f5f5", borderTop: "1px solid #bbb", borderBottom: "2px solid #bbb" }}>
+                      <td colSpan={3} style={{ fontStyle: "italic", fontSize: "10px", paddingLeft: "5px" }}>{group.label} ara toplam</td>
+                      <td className="num">{group.qty}</td>
+                      <td className="num">{formatCurrencyInt(group.subtotal)}</td>
+                    </tr>
+                  </>
+                ));
+              })()}
             </tbody>
             <tfoot>
               <tr className="total-row">
                 <td colSpan={3} className="total-label">Genel Toplam</td>
-                <td className="num">{zProductReport.reduce((a, p) => a + p.qty, 0)}</td>
+                <td className="num">{zGroupedReport.reduce((a, g) => a + g.qty, 0)}</td>
                 <td className="num">{formatCurrencyInt(zGrandTotal)}</td>
               </tr>
             </tfoot>
@@ -942,20 +1026,38 @@ export default function Accounting() {
                     </tr>
                   </thead>
                   <tbody>
-                    {zProductReport.map((p, idx) => (
-                      <tr key={p.name} className="border-b border-gray-100">
-                        <td className="py-2 px-2 text-gray-400">{idx + 1}</td>
-                        <td className="py-2 px-2 font-semibold text-gray-800 lowercase break-words">{p.name}</td>
-                        <td className="py-2 px-2 text-right text-gray-500">{formatCurrencyInt(p.unitPrice)}</td>
-                        <td className="py-2 px-2 text-right font-bold text-gray-800">{p.qty}</td>
-                        <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrencyInt(p.total)}</td>
-                      </tr>
-                    ))}
+                    {(() => {
+                      let rowIdx = 0;
+                      return zGroupedReport.map(group => (
+                        <>
+                          <tr key={`mg-${group.label}`} className="bg-violet-50 border-y border-violet-200">
+                            <td colSpan={5} className="py-1.5 px-2 font-black text-violet-700 text-xs uppercase tracking-widest">{group.label}</td>
+                          </tr>
+                          {group.products.map(p => {
+                            rowIdx += 1;
+                            return (
+                              <tr key={p.name} className="border-b border-gray-100">
+                                <td className="py-2 px-2 text-gray-400">{rowIdx}</td>
+                                <td className="py-2 px-2 font-semibold text-gray-800 break-words">{p.name}</td>
+                                <td className="py-2 px-2 text-right text-gray-500">{formatCurrencyInt(p.unitPrice)}</td>
+                                <td className="py-2 px-2 text-right font-bold text-gray-800">{p.qty}</td>
+                                <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrencyInt(p.total)}</td>
+                              </tr>
+                            );
+                          })}
+                          <tr key={`mst-${group.label}`} className="bg-gray-50 border-b-2 border-gray-300">
+                            <td colSpan={3} className="py-1.5 px-2 text-xs text-gray-500 italic">{group.label} ara toplam</td>
+                            <td className="py-1.5 px-2 text-right font-bold text-gray-700">{group.qty}</td>
+                            <td className="py-1.5 px-2 text-right font-bold text-gray-700">{formatCurrencyInt(group.subtotal)}</td>
+                          </tr>
+                        </>
+                      ));
+                    })()}
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-violet-400 bg-violet-50">
                       <td colSpan={3} className="py-3 px-2 font-black text-violet-600 text-base">Genel Toplam</td>
-                      <td className="py-3 px-2 text-right font-black text-gray-800">{zProductReport.reduce((a, p) => a + p.qty, 0)}</td>
+                      <td className="py-3 px-2 text-right font-black text-gray-800">{zGroupedReport.reduce((a, g) => a + g.qty, 0)}</td>
                       <td className="py-3 px-2 text-right font-black text-violet-600 text-base">{formatCurrencyInt(zGrandTotal)}</td>
                     </tr>
                   </tfoot>
