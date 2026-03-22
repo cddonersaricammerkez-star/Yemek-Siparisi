@@ -413,11 +413,11 @@ export default function MenuScreen() {
             </View>
             <View style={styles.metaItem}>
               <Feather name="clock" size={11} color={C.textMuted} />
-              <Text style={styles.metaText}>15-25 dk</Text>
+              <Text style={styles.metaText}>30-45 dk</Text>
             </View>
             <View style={styles.metaItem}>
               <Feather name="shopping-bag" size={11} color={C.textMuted} />
-              <Text style={styles.metaText}>Min. 50₺</Text>
+              <Text style={styles.metaText}>Min. 120₺</Text>
             </View>
           </View>
         </View>
