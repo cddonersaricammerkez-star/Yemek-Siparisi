@@ -42,6 +42,21 @@ function isWithinWorkingHours(todayHours: DayHours | undefined, utcNow: Date): b
 function getNextOpenDatetime(hours: DayHours[], utcFrom: Date): Date {
   const istFrom = toIstanbul(utcFrom);
 
+  // Önce bugün hâlâ açılma saati kaldı mı kontrol et
+  const todayJsDay = istFrom.getUTCDay();
+  const todayIdx = todayJsDay === 0 ? 6 : todayJsDay - 1;
+  const todayHours = hours.find(h => h.dayOfWeek === todayIdx);
+  if (todayHours?.isOpen) {
+    const [openH, openM] = todayHours.openTime.split(":").map(Number);
+    const istTodayMidnight = new Date(istFrom);
+    istTodayMidnight.setUTCHours(0, 0, 0, 0);
+    const istTodayOpen = new Date(istTodayMidnight.getTime() + (openH * 60 + openM) * 60 * 1000);
+    if (istTodayOpen > istFrom) {
+      return new Date(istTodayOpen.getTime() - ISTANBUL_OFFSET_MS);
+    }
+  }
+
+  // Bugün açılma saati geçmiş ya da bugün kapalı — sonraki güne bak
   for (let i = 1; i <= 7; i++) {
     const istCandidate = new Date(istFrom);
     istCandidate.setUTCDate(istFrom.getUTCDate() + i);
