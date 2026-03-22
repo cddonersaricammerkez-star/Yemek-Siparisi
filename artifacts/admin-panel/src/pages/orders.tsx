@@ -262,24 +262,36 @@ export default function Orders() {
   const playAlertSound = () => {
     try {
       const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const play = (freq: number, start: number, dur: number) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.frequency.value = freq;
-        osc.type = "square";
-        gain.gain.setValueAtTime(0, ctx.currentTime + start);
-        gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + start + 0.02);
-        gain.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
-        osc.start(ctx.currentTime + start);
-        osc.stop(ctx.currentTime + start + dur + 0.05);
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -6;
+      compressor.knee.value = 3;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.002;
+      compressor.release.value = 0.15;
+      compressor.connect(ctx.destination);
+      const play = (freq: number, start: number, dur: number, vol = 0.85) => {
+        ["square", "sine"].forEach((type, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.frequency.value = freq;
+          osc.type = type as OscillatorType;
+          const g = i === 0 ? vol * 0.75 : vol * 0.5;
+          gain.gain.setValueAtTime(0, ctx.currentTime + start);
+          gain.gain.linearRampToValueAtTime(g, ctx.currentTime + start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
+          osc.start(ctx.currentTime + start);
+          osc.stop(ctx.currentTime + start + dur + 0.05);
+        });
       };
-      play(880, 0, 0.15);
-      play(660, 0.2, 0.15);
-      play(880, 0.4, 0.15);
-      play(660, 0.6, 0.15);
-      play(440, 0.8, 0.3);
+      play(880, 0,    0.35);
+      play(1100, 0.2, 0.35);
+      play(1320, 0.4, 0.55);
+      play(880, 0.85,  0.3);
+      play(1100, 1.05, 0.3);
+      play(1320, 1.25, 0.5);
+      setTimeout(() => ctx.close(), 3000);
     } catch {}
   };
 

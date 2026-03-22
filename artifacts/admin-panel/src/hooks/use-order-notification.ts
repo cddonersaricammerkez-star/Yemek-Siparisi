@@ -3,24 +3,44 @@ import { useEffect, useRef } from "react";
 function playDingSound() {
   try {
     const ctx = new AudioContext();
-    const playNote = (freq: number, startTime: number, duration: number, gain: number) => {
-      const osc = ctx.createOscillator();
-      const gainNode = ctx.createGain();
-      osc.connect(gainNode);
-      gainNode.connect(ctx.destination);
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, startTime);
-      gainNode.gain.setValueAtTime(0, startTime);
-      gainNode.gain.linearRampToValueAtTime(gain, startTime + 0.02);
-      gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-      osc.start(startTime);
-      osc.stop(startTime + duration);
+
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -6;
+    compressor.knee.value = 3;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.002;
+    compressor.release.value = 0.15;
+    compressor.connect(ctx.destination);
+
+    const playNote = (freq: number, startTime: number, duration: number, vol: number) => {
+      // Square + sine layered for punch + tone
+      ["square", "sine"].forEach((type, i) => {
+        const osc = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(compressor);
+        osc.type = type as OscillatorType;
+        osc.frequency.setValueAtTime(freq, startTime);
+        const g = i === 0 ? vol * 0.75 : vol * 0.5;
+        gainNode.gain.setValueAtTime(0, startTime);
+        gainNode.gain.linearRampToValueAtTime(g, startTime + 0.015);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.02);
+      });
     };
+
     const now = ctx.currentTime;
-    playNote(880, now, 0.4, 0.5);
-    playNote(1100, now + 0.18, 0.4, 0.4);
-    playNote(1320, now + 0.36, 0.6, 0.35);
-    setTimeout(() => ctx.close(), 2000);
+    // Three ascending notes, higher volume
+    playNote(880,  now,       0.35, 0.9);
+    playNote(1100, now + 0.2, 0.35, 0.85);
+    playNote(1320, now + 0.4, 0.55, 0.8);
+    // Repeat once after a short pause for extra attention
+    playNote(880,  now + 0.85, 0.3, 0.85);
+    playNote(1100, now + 1.05, 0.3, 0.8);
+    playNote(1320, now + 1.25, 0.5, 0.75);
+
+    setTimeout(() => ctx.close(), 3000);
   } catch {
     // AudioContext not available
   }
