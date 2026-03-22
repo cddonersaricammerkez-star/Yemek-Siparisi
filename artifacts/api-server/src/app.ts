@@ -40,7 +40,7 @@ if (process.env.NODE_ENV === "production") {
 
   const adminDist = path.join(workspaceRoot, "artifacts", "admin-panel", "dist", "public");
   const courierDist = path.join(workspaceRoot, "artifacts", "courier-panel", "dist", "public");
-  const mobileDist = path.join(workspaceRoot, "artifacts", "mobile", "dist");
+  const mobileDist = path.join(workspaceRoot, "artifacts", "mobile", "web-export");
 
   // Admin panel
   app.use("/admin-panel", express.static(adminDist));
