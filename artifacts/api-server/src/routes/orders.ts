@@ -465,4 +465,16 @@ router.patch("/orders/:id/total-price", async (req, res) => {
   }
 });
 
+router.delete("/orders/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+    const [deleted] = await db.delete(ordersTable).where(eq(ordersTable.id, id)).returning({ id: ordersTable.id });
+    if (!deleted) { res.status(404).json({ error: "Sipariş bulunamadı" }); return; }
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 export default router;

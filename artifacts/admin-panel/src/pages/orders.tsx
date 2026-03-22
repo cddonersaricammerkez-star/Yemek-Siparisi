@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -314,6 +314,8 @@ export default function Orders() {
   const [assigningId, setAssigningId] = useState<number | null>(null);
   const [previewOrder, setPreviewOrder] = useState<any | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [editAddress, setEditAddress] = useState("");
   const [editPrice, setEditPrice] = useState("");
@@ -339,6 +341,21 @@ export default function Orders() {
   const { orders, isLoading, refetch } = useOrdersByDate(viewDate);
 
   const isToday = viewDate === todayStr();
+
+  const handleDeleteOrder = async (id: number) => {
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      toast({ title: "Sipariş silindi", description: `#${id} numaralı sipariş kaldırıldı.` });
+      refetch();
+    } catch {
+      toast({ title: "Hata", description: "Sipariş silinemedi.", variant: "destructive" });
+    } finally {
+      setDeletingId(null);
+      setConfirmDeleteId(null);
+    }
+  };
 
   const playAlertSound = () => {
     try {
@@ -954,6 +971,31 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           >
                             <Printer className="w-3.5 h-3.5" />
                           </button>
+                          {confirmDeleteId === order.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => handleDeleteOrder(order.id)}
+                                disabled={deletingId === order.id}
+                                className="h-8 px-2 rounded-lg border border-red-400 bg-red-500 hover:bg-red-600 text-white text-xs font-bold flex items-center gap-1 transition-colors"
+                              >
+                                {deletingId === order.id ? <Loader2 className="w-3 h-3 animate-spin" /> : "Evet"}
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-secondary text-muted-foreground flex items-center justify-center transition-colors text-xs font-bold"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteId(order.id)}
+                              title="Siparişi Sil"
+                              className="w-8 h-8 rounded-lg border border-border bg-secondary/50 hover:bg-red-500/10 hover:border-red-300 hover:text-red-600 flex items-center justify-center transition-colors text-muted-foreground"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </motion.tr>
