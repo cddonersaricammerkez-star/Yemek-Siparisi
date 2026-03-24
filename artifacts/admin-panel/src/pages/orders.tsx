@@ -25,7 +25,7 @@ function useOrdersByDate(date: string) {
 
   useEffect(() => {
     fetch_();
-    const id = setInterval(fetch_, 5000);
+    const id = setInterval(fetch_, 10000);
     return () => clearInterval(id);
   }, [fetch_]);
 
