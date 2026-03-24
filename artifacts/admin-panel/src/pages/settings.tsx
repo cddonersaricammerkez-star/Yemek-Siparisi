@@ -3,8 +3,10 @@ import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
   Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
+  Moon, Sun,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTheme } from "@/hooks/use-theme";
 
 const API = "/api";
 
@@ -693,6 +695,7 @@ const ORDER_DELETE_KEY = "cd_order_delete_enabled";
 
 function OtomasyonTab() {
   const { toast } = useToast();
+  const { isDark, toggleTheme } = useTheme();
   const [autoApprove, setAutoApprove] = useState(false);
   const [messagingEnabled, setMessagingEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -1007,7 +1010,7 @@ function OtomasyonTab() {
 
         {showDeletePwModal && (
           <div className="mt-5 pt-5 border-t border-border">
-            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-xl p-4">
+            <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/40 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-3">
                 <Lock className="w-4 h-4 text-red-600 dark:text-red-400" />
                 <p className="text-sm font-semibold text-red-800 dark:text-red-300">Aktifleştirmek için yönetici şifrenizi girin</p>
@@ -1040,6 +1043,35 @@ function OtomasyonTab() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Görünüm Modu */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${isDark ? "bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400" : "bg-amber-100 text-amber-600"}`}>
+              {isDark ? <Moon className="w-6 h-6" /> : <Sun className="w-6 h-6" />}
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Görünüm Modu</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Paneli koyu (gece) veya açık (gündüz) tema olarak kullanın. Tercih tarayıcıya kaydedilir.
+              </p>
+              <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${isDark ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300" : "bg-amber-100 text-amber-700"}`}>
+                <span className={`w-2 h-2 rounded-full ${isDark ? "bg-indigo-500" : "bg-amber-500"}`} />
+                {isDark ? "Koyu Mod — Aktif" : "Açık Mod — Aktif"}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={toggleTheme}
+            className={`relative flex-shrink-0 w-14 h-8 rounded-full transition-colors duration-300 focus:outline-none ${isDark ? "bg-indigo-500" : "bg-amber-400"}`}
+          >
+            <span className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow-md transform transition-transform duration-300 flex items-center justify-center ${isDark ? "translate-x-7" : "translate-x-1"}`}>
+              {isDark ? <Moon className="w-3.5 h-3.5 text-indigo-500" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );
