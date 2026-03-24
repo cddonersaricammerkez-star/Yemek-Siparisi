@@ -28,6 +28,7 @@ export default function CartScreen() {
   const { items, restaurantName, totalPrice, totalItems, updateQuantity, removeItem, clearCart, restaurantId } = useCart();
   const { phoneNumber } = useAuth();
 
+  const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [placing, setPlacing] = useState(false);
@@ -39,6 +40,10 @@ export default function CartScreen() {
     }
     if (!phoneNumber) {
       Alert.alert("Hata", "Giriş yapmanız gerekiyor.");
+      return;
+    }
+    if (address.trim().length < 5) {
+      Alert.alert("Adres Gerekli", "Lütfen teslimat adresinizi eksiksiz girin.");
       return;
     }
 
@@ -56,6 +61,7 @@ export default function CartScreen() {
             name: i.name,
             price: i.price,
           })),
+          deliveryAddress: address.trim(),
           note: note.trim() || null,
           paymentMethod,
           totalPrice,
@@ -151,6 +157,23 @@ export default function CartScreen() {
               </View>
             </View>
           ))}
+
+          {/* Delivery Address */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Teslimat Adresi</Text>
+            <View style={styles.noteWrap}>
+              <TextInput
+                style={[styles.noteInput, { minHeight: 56 }]}
+                placeholder="Mahalle, sokak, bina no, daire no..."
+                placeholderTextColor={C.textMuted}
+                multiline
+                numberOfLines={2}
+                value={address}
+                onChangeText={setAddress}
+                textAlignVertical="top"
+              />
+            </View>
+          </View>
 
           {/* Note */}
           <View style={styles.section}>
