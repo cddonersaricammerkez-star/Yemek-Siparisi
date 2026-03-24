@@ -183,12 +183,22 @@ export const insertCourierSchema = createInsertSchema(couriersTable).omit({ id: 
 export const insertCashCollectionSchema = createInsertSchema(cashCollectionsTable).omit({ id: true, collectedAt: true });
 export const insertOrderMessageSchema = createInsertSchema(orderMessagesTable).omit({ id: true, createdAt: true });
 
+export const phoneVerificationsTable = pgTable("phone_verifications", {
+  id: serial("id").primaryKey(),
+  phone: text("phone").notNull().unique(),
+  code: text("code").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  verified: boolean("verified").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export type Restaurant = typeof restaurantsTable.$inferSelect;
 export type OrderMessage = typeof orderMessagesTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;
 export type Order = typeof ordersTable.$inferSelect;
 export type Courier = typeof couriersTable.$inferSelect;
 export type CashCollection = typeof cashCollectionsTable.$inferSelect;
+export type PhoneVerification = typeof phoneVerificationsTable.$inferSelect;
 export type InsertRestaurant = z.infer<typeof insertRestaurantSchema>;
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
