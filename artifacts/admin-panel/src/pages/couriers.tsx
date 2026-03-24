@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock, ShieldCheck, ShieldOff, KeyRound } from "lucide-react";
+import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type Courier = {
@@ -119,7 +119,6 @@ export default function Couriers() {
 
   /* ── PIN state ── */
   const [hasPin, setHasPin] = useState(false);
-  const [pinStatusLoading, setPinStatusLoading] = useState(true);
 
   const [pinVerifyOpen, setPinVerifyOpen] = useState(false);
   const [pinVerifyDigits, setPinVerifyDigits] = useState(["", "", "", ""]);
@@ -128,26 +127,14 @@ export default function Couriers() {
   const [pendingType, setPendingType] = useState<"cash" | "card">("cash");
   const [pendingCourier, setPendingCourier] = useState<Courier | null>(null);
 
-  const [pinSetOpen, setPinSetOpen] = useState(false);
-  const [pinSetDigits, setPinSetDigits] = useState(["", "", "", ""]);
-  const [pinSetConfirm, setPinSetConfirm] = useState(["", "", "", ""]);
-  const [pinCurrentDigits, setPinCurrentDigits] = useState(["", "", "", ""]);
-  const [pinCurrentError, setPinCurrentError] = useState(false);
-  const [pinCurrentVerifying, setPinCurrentVerifying] = useState(false);
-  const [pinSetStep, setPinSetStep] = useState<"verify-current" | "enter" | "confirm">("enter");
-  const [pinSetError, setPinSetError] = useState("");
-  const [pinSetSaving, setPinSetSaving] = useState(false);
-
   const fetchPinStatus = useCallback(async () => {
     try {
-      const res = await fetch("/api/collection-pin/status");
+      const res = await fetch("/api/admin/collection-pin");
       if (res.ok) {
         const data = await res.json();
-        setHasPin(data.hasPin);
+        setHasPin(data.enabled ?? false);
       }
-    } finally {
-      setPinStatusLoading(false);
-    }
+    } catch {}
   }, []);
 
   useEffect(() => { fetchPinStatus(); }, [fetchPinStatus]);
@@ -284,13 +271,13 @@ export default function Couriers() {
     setPinVerifying(true);
     setPinVerifyError(false);
     try {
-      const res = await fetch("/api/collection-pin/verify", {
+      const res = await fetch("/api/admin/collection-pin/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin }),
       });
       const data = await res.json();
-      if (data.valid) {
+      if (data.success) {
         setPinVerifyOpen(false);
         setCollectPaymentType(pendingType);
         setCollectingCourier(pendingCourier);
@@ -305,102 +292,12 @@ export default function Couriers() {
     }
   };
 
-  /* ── PIN: set/change ── */
-  const openPinSet = () => {
-    setPinSetDigits(["", "", "", ""]);
-    setPinSetConfirm(["", "", "", ""]);
-    setPinCurrentDigits(["", "", "", ""]);
-    setPinCurrentError(false);
-    setPinSetError("");
-    setPinSetStep(hasPin ? "verify-current" : "enter");
-    setPinSetOpen(true);
-  };
-
-  const handlePinSetVerifyCurrent = async () => {
-    const pin = pinCurrentDigits.join("");
-    if (pin.length !== 4) return;
-    setPinCurrentVerifying(true);
-    setPinCurrentError(false);
-    try {
-      const res = await fetch("/api/collection-pin/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
-      });
-      const data = await res.json();
-      if (data.valid) {
-        setPinSetDigits(["", "", "", ""]);
-        setPinSetStep("enter");
-      } else {
-        setPinCurrentError(true);
-        setPinCurrentDigits(["", "", "", ""]);
-      }
-    } catch {
-      toast({ title: "Hata", variant: "destructive" });
-    } finally {
-      setPinCurrentVerifying(false);
-    }
-  };
-
-  const handlePinSetNext = () => {
-    const pin = pinSetDigits.join("");
-    if (pin.length !== 4) return;
-    setPinSetConfirm(["", "", "", ""]);
-    setPinSetError("");
-    setPinSetStep("confirm");
-  };
-
-  const handlePinSetSave = async () => {
-    const pin = pinSetDigits.join("");
-    const confirm = pinSetConfirm.join("");
-    if (pin !== confirm) {
-      setPinSetError("Şifreler eşleşmiyor. Tekrar deneyin.");
-      setPinSetStep("enter");
-      setPinSetDigits(["", "", "", ""]);
-      setPinSetConfirm(["", "", "", ""]);
-      return;
-    }
-    setPinSetSaving(true);
-    try {
-      const res = await fetch("/api/collection-pin", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
-      });
-      if (!res.ok) throw new Error();
-      setHasPin(true);
-      setPinSetOpen(false);
-      toast({ title: "Şifre kaydedildi", description: "Tahsilat şifresi başarıyla belirlendi." });
-    } catch {
-      toast({ title: "Hata", description: "Şifre kaydedilemedi.", variant: "destructive" });
-    } finally {
-      setPinSetSaving(false);
-    }
-  };
-
-  const handlePinRemove = async () => {
-    if (!confirm("Tahsilat şifresini kaldırmak istediğinize emin misiniz?")) return;
-    try {
-      await fetch("/api/collection-pin", { method: "DELETE" });
-      setHasPin(false);
-      toast({ title: "Şifre kaldırıldı" });
-    } catch {
-      toast({ title: "Hata", variant: "destructive" });
-    }
-  };
-
   /* ── auto-verify when all 4 digits entered ── */
   useEffect(() => {
     if (pinVerifyOpen && pinVerifyDigits.join("").length === 4 && !pinVerifying) {
       handlePinVerify();
     }
   }, [pinVerifyDigits]);
-
-  useEffect(() => {
-    if (pinSetOpen && pinSetStep === "verify-current" && pinCurrentDigits.join("").length === 4 && !pinCurrentVerifying) {
-      handlePinSetVerifyCurrent();
-    }
-  }, [pinCurrentDigits]);
 
   const activeCouriers = couriers.filter(c => c.isActive);
   const inactiveCouriers = couriers.filter(c => !c.isActive);
@@ -419,32 +316,6 @@ export default function Couriers() {
           <Plus className="w-5 h-5" /> Kurye Ekle
         </button>
       </div>
-
-      {/* Tahsilat Güvenlik Şifresi */}
-      {!pinStatusLoading && (
-        <div className="bg-card border border-border rounded-2xl px-5 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${hasPin ? "bg-emerald-500/10" : "bg-amber-500/10"}`}>
-              {hasPin ? <ShieldCheck className="w-5 h-5 text-emerald-600" /> : <ShieldOff className="w-5 h-5 text-amber-600" />}
-            </div>
-            <div>
-              <p className="font-bold text-sm">Tahsilat Güvenlik Şifresi</p>
-              <p className="text-xs text-muted-foreground">
-                {hasPin ? "🔐 Şifre aktif — tahsilat yapmak için 4 haneli şifre gerekli" : "🔓 Şifre yok — herkes tahsilat yapabilir"}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              onClick={openPinSet}
-              className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              {hasPin ? "Değiştir" : "Şifre Belirle"}
-            </button>
-          </div>
-        </div>
-      )}
 
       {loading ? (
         <div className="space-y-3">
@@ -531,88 +402,6 @@ export default function Couriers() {
               >
                 {pinVerifying ? "..." : "Doğrula"}
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PIN Belirleme / Değiştirme Modalı */}
-      {pinSetOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setPinSetOpen(false)} />
-          <div className="bg-card w-full max-w-xs rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden">
-            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-secondary/30">
-              <h2 className="text-lg font-bold">{hasPin ? "Şifreyi Değiştir" : "Şifre Belirle"}</h2>
-              <button onClick={() => setPinSetOpen(false)} className="p-2 hover:bg-black/5 rounded-full transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="px-6 pt-6 pb-2 text-center">
-              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                <KeyRound className="w-5 h-5 text-primary" />
-              </div>
-              {pinSetStep === "verify-current" ? (
-                <>
-                  <p className="text-sm text-muted-foreground mb-5">Değişiklik için <span className="font-semibold text-foreground">mevcut şifrenizi</span> girin</p>
-                  <PinInput
-                    digits={pinCurrentDigits}
-                    onChange={d => { setPinCurrentError(false); setPinCurrentDigits(d); }}
-                    disabled={pinCurrentVerifying}
-                    error={pinCurrentError}
-                  />
-                  {pinCurrentError && (
-                    <p className="text-xs text-destructive font-semibold mt-3">Yanlış şifre. Tekrar deneyin.</p>
-                  )}
-                </>
-              ) : pinSetStep === "enter" ? (
-                <>
-                  <p className="text-sm text-muted-foreground mb-5">4 haneli yeni şifrenizi girin</p>
-                  <PinInput digits={pinSetDigits} onChange={setPinSetDigits} />
-                  {pinSetError && <p className="text-xs text-destructive font-semibold mt-3">{pinSetError}</p>}
-                </>
-              ) : (
-                <>
-                  <p className="text-sm text-muted-foreground mb-5">Şifrenizi tekrar girin (onay)</p>
-                  <PinInput digits={pinSetConfirm} onChange={setPinSetConfirm} />
-                </>
-              )}
-            </div>
-            <div className="p-6 flex gap-3">
-              <button
-                onClick={() => {
-                  if (pinSetStep === "confirm") { setPinSetStep("enter"); setPinSetConfirm(["","","",""]); }
-                  else if (pinSetStep === "enter" && hasPin) { setPinSetStep("verify-current"); setPinSetDigits(["","","",""]); }
-                  else { setPinSetOpen(false); }
-                }}
-                className="flex-1 py-3 font-semibold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors"
-              >
-                {pinSetStep !== "verify-current" ? "Geri" : "İptal"}
-              </button>
-              {pinSetStep === "verify-current" ? (
-                <button
-                  onClick={handlePinSetVerifyCurrent}
-                  disabled={pinCurrentDigits.join("").length !== 4 || pinCurrentVerifying}
-                  className="flex-1 py-3 font-bold rounded-xl bg-primary hover:bg-primary/90 text-white transition-colors disabled:opacity-50"
-                >
-                  {pinCurrentVerifying ? "..." : "Doğrula"}
-                </button>
-              ) : pinSetStep === "enter" ? (
-                <button
-                  onClick={handlePinSetNext}
-                  disabled={pinSetDigits.join("").length !== 4}
-                  className="flex-1 py-3 font-bold rounded-xl bg-primary hover:bg-primary/90 text-white transition-colors disabled:opacity-50"
-                >
-                  İleri
-                </button>
-              ) : (
-                <button
-                  onClick={handlePinSetSave}
-                  disabled={pinSetConfirm.join("").length !== 4 || pinSetSaving}
-                  className="flex-1 py-3 font-bold rounded-xl bg-primary hover:bg-primary/90 text-white transition-colors disabled:opacity-50"
-                >
-                  {pinSetSaving ? "Kaydediliyor..." : "Kaydet"}
-                </button>
-              )}
             </div>
           </div>
         </div>
