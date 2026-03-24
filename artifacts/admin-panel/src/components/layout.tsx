@@ -4,7 +4,7 @@ import {
   BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useListAdminOrders } from "@workspace/api-client-react";
+import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
 import { useOrderNotification } from "@/hooks/use-order-notification";
 import { useState, useEffect, useRef } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -105,7 +105,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const isMobile = useIsMobile();
 
   const { data: orders = [] } = useListAdminOrders({
-    query: { refetchInterval: 5000 },
+    query: { queryKey: getListAdminOrdersQueryKey(), refetchInterval: 5000 },
   });
 
   useOrderNotification(orders, () => {

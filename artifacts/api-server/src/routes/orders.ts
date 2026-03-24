@@ -597,7 +597,7 @@ router.post("/orders/:id/add-items", async (req, res) => {
     const existingItems: any[] = Array.isArray(current.items) ? current.items : [];
     const newItems = [...existingItems];
 
-    for (const incoming of parsed.data) {
+    for (const incoming of parsed.data.items) {
       const idx = newItems.findIndex((it: any) => it.menuItemId === incoming.menuItemId);
       if (idx >= 0) {
         newItems[idx] = { ...newItems[idx], quantity: newItems[idx].quantity + incoming.quantity };

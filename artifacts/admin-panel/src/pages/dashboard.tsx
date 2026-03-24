@@ -1,4 +1,4 @@
-import { useListAdminOrders } from "@workspace/api-client-react";
+import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { 
   TrendingUp, 
@@ -15,7 +15,7 @@ import { isToday } from "date-fns";
 
 export default function Dashboard() {
   const { data: orders = [], isLoading } = useListAdminOrders({
-    query: { refetchInterval: 5000 },
+    query: { queryKey: getListAdminOrdersQueryKey(), refetchInterval: 5000 },
   });
 
   // Calculate metrics

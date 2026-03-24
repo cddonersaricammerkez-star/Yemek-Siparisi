@@ -58,7 +58,7 @@ function exportReport(
     periodOrders: Array<{
       id: number;
       phoneNumber: string;
-      deliveryAddress: string;
+      deliveryAddress?: string | null;
       paymentMethod: string;
       totalPrice: string | number;
       createdAt: string;

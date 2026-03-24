@@ -71,6 +71,12 @@ export interface Order {
   totalPrice: number;
   status: string;
   createdAt: string;
+  deliveryAddress?: string | null;
+  courierId?: number | null;
+  courierFirstName?: string | null;
+  courierLastName?: string | null;
+  courierPhone?: string | null;
+  discountPercent?: number | null;
 }
 
 export type OrderWithItems = Order & {

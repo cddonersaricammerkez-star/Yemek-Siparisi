@@ -11,7 +11,7 @@ export function useListMenuItems({ restaurantId }: { restaurantId: number }) {
     queryFn: async () => {
       const res = await fetch(`${API}/restaurants/${restaurantId}/menu-items`);
       if (!res.ok) throw new Error("Menü yüklenemedi");
-      return res.json();
+      return res.json() as Promise<any[]>;
     },
   });
 }

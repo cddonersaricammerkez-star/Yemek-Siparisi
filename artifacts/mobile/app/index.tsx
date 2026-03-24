@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
-import { useListRestaurants } from "@workspace/api-client-react";
+import { useListRestaurants, getListRestaurantsQueryKey } from "@workspace/api-client-react";
 
 const C = Colors.light;
 
@@ -33,7 +33,7 @@ export default function HomeScreen() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   const { data: restaurants, isLoading } = useListRestaurants({
-    query: { enabled: isLoggedIn },
+    query: { queryKey: getListRestaurantsQueryKey(), enabled: isLoggedIn },
   });
 
   const handleLogin = async () => {
