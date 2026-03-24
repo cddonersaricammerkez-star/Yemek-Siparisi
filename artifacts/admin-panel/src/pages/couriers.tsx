@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock } from "lucide-react";
+import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock, Hash, Copy, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type Courier = {
@@ -116,6 +116,70 @@ export default function Couriers() {
   const [collecting, setCollecting] = useState(false);
   const [collectingCourierPendingCash, setCollectingCourierPendingCash] = useState(0);
   const [collectingCourierPendingCard, setCollectingCourierPendingCard] = useState(0);
+
+  /* ── Kod ile tahsilat ── */
+  const [codeGenOpen, setCodeGenOpen] = useState(false);
+  const [codeGenCourier, setCodeGenCourier] = useState<Courier | null>(null);
+  const [codeGenAmount, setCodeGenAmount] = useState("");
+  const [codeGenPaymentType, setCodeGenPaymentType] = useState<"cash" | "card">("cash");
+  const [codeGenNote, setCodeGenNote] = useState("");
+  const [codeGenLoading, setCodeGenLoading] = useState(false);
+  const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+  const [generatedCodeExpiresAt, setGeneratedCodeExpiresAt] = useState<Date | null>(null);
+  const [codeTimeLeft, setCodeTimeLeft] = useState(0);
+
+  const openCodeGen = (c: Courier) => {
+    setCodeGenCourier(c);
+    setCodeGenAmount("");
+    setCodeGenPaymentType("cash");
+    setCodeGenNote("");
+    setGeneratedCode(null);
+    setGeneratedCodeExpiresAt(null);
+    setCodeGenOpen(true);
+  };
+
+  const closeCodeGen = () => {
+    setCodeGenOpen(false);
+    setCodeGenCourier(null);
+    setGeneratedCode(null);
+    setGeneratedCodeExpiresAt(null);
+  };
+
+  const handleGenerateCode = async () => {
+    if (!codeGenCourier) return;
+    const amount = parseFloat(codeGenAmount.replace(",", "."));
+    if (!amount || amount <= 0) {
+      toast({ title: "Geçerli bir tutar girin", variant: "destructive" });
+      return;
+    }
+    setCodeGenLoading(true);
+    try {
+      const res = await fetch(`/api/couriers/${codeGenCourier.id}/generate-collection-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, paymentType: codeGenPaymentType, note: codeGenNote || undefined }),
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setGeneratedCode(data.code);
+      setGeneratedCodeExpiresAt(new Date(data.expiresAt));
+    } catch {
+      toast({ title: "Hata", description: "Kod oluşturulamadı.", variant: "destructive" });
+    } finally {
+      setCodeGenLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!generatedCodeExpiresAt) { setCodeTimeLeft(0); return; }
+    const tick = () => {
+      const left = Math.max(0, Math.round((generatedCodeExpiresAt.getTime() - Date.now()) / 1000));
+      setCodeTimeLeft(left);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [generatedCodeExpiresAt]);
 
   /* ── PIN state ── */
   const [hasPin, setHasPin] = useState(false);
@@ -341,6 +405,7 @@ export default function Couriers() {
                   onToggle={handleToggleActive}
                   onCollectCash={(pc, pcd) => requestCollect("cash", c, pc, pcd)}
                   onCollectCard={(pc, pcd) => requestCollect("card", c, pc, pcd)}
+                  onGenerateCode={() => openCodeGen(c)}
                 />
               ))}
             </div>
@@ -357,6 +422,7 @@ export default function Couriers() {
                   onToggle={handleToggleActive}
                   onCollectCash={(pc, pcd) => requestCollect("cash", c, pc, pcd)}
                   onCollectCard={(pc, pcd) => requestCollect("card", c, pc, pcd)}
+                  onGenerateCode={() => openCodeGen(c)}
                 />
               ))}
             </div>
@@ -528,6 +594,143 @@ export default function Couriers() {
         </div>
       )}
 
+      {/* Kod ile Tahsilat Modalı */}
+      {codeGenOpen && codeGenCourier && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={!generatedCode ? closeCodeGen : undefined} />
+          <div className="bg-card w-full max-w-sm rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden">
+            {!generatedCode ? (
+              <>
+                <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-violet-50 dark:bg-violet-950/30">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-violet-500/10 flex items-center justify-center">
+                      <Hash className="w-5 h-5 text-violet-600" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold">Tahsilat Kodu Oluştur</h2>
+                      <p className="text-xs text-muted-foreground">{codeGenCourier.firstName} {codeGenCourier.lastName}</p>
+                    </div>
+                  </div>
+                  <button onClick={closeCodeGen} className="p-2 hover:bg-black/5 rounded-full transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="p-6 space-y-4">
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setCodeGenPaymentType("cash")}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${codeGenPaymentType === "cash" ? "bg-green-500 text-white shadow-md" : "bg-secondary text-muted-foreground hover:bg-secondary/70"}`}
+                    >💵 Nakit</button>
+                    <button
+                      onClick={() => setCodeGenPaymentType("card")}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${codeGenPaymentType === "card" ? "bg-blue-500 text-white shadow-md" : "bg-secondary text-muted-foreground hover:bg-secondary/70"}`}
+                    >💳 Kart</button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-semibold">Tahsil Edilecek Tutar <span className="text-destructive">*</span></label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={codeGenAmount}
+                        onChange={e => setCodeGenAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full px-4 py-3 pr-12 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/50 text-lg font-bold"
+                        autoFocus
+                      />
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">₺</span>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-semibold text-muted-foreground">Not (opsiyonel)</label>
+                    <input
+                      value={codeGenNote}
+                      onChange={e => setCodeGenNote(e.target.value)}
+                      placeholder="Örn: Akşam tahsilatı"
+                      className="w-full px-4 py-2.5 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/30 text-sm"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground text-center">Kod oluşturulduktan sonra kurye 10 dakika içinde girmeli.</p>
+                  <div className="flex gap-3">
+                    <button onClick={closeCodeGen} className="flex-1 py-3 font-semibold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors">
+                      İptal
+                    </button>
+                    <button
+                      onClick={handleGenerateCode}
+                      disabled={codeGenLoading || !codeGenAmount}
+                      className="flex-1 py-3 font-bold rounded-xl bg-violet-600 hover:bg-violet-700 text-white transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+                    >
+                      <Hash className="w-4 h-4" />
+                      {codeGenLoading ? "Oluşturuluyor..." : "Kod Oluştur"}
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-violet-50 dark:bg-violet-950/30">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-violet-500/10 flex items-center justify-center">
+                      <Hash className="w-5 h-5 text-violet-600" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold">Tahsilat Kodu</h2>
+                      <p className="text-xs text-muted-foreground">{codeGenCourier.firstName} {codeGenCourier.lastName}</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="p-6 space-y-5 text-center">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Bu kodu kuryeye söyleyin</p>
+                    <div className="flex items-center justify-center gap-3">
+                      <span className="text-5xl font-black tracking-[0.2em] text-violet-600 font-mono">
+                        {generatedCode}
+                      </span>
+                      <button
+                        onClick={() => { navigator.clipboard.writeText(generatedCode!); toast({ title: "Kod kopyalandı" }); }}
+                        className="p-2 hover:bg-violet-100 dark:hover:bg-violet-900/30 rounded-lg transition-colors"
+                        title="Kopyala"
+                      >
+                        <Copy className="w-5 h-5 text-violet-600" />
+                      </button>
+                    </div>
+                    <div className={`mt-3 inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-full ${
+                      codeTimeLeft > 60 ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                      : codeTimeLeft > 0 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500"
+                      : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                    }`}>
+                      <Clock className="w-3.5 h-3.5" />
+                      {codeTimeLeft > 0 ? `${Math.floor(codeTimeLeft / 60)}:${String(codeTimeLeft % 60).padStart(2, "0")} kaldı` : "Süresi doldu"}
+                    </div>
+                  </div>
+                  <div className="bg-secondary/40 rounded-2xl p-4 space-y-2 text-left">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Tutar</span>
+                      <span className="font-bold">{formatCurrency(parseFloat(codeGenAmount.replace(",", ".")) || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Tür</span>
+                      <span className="font-bold">{codeGenPaymentType === "cash" ? "💵 Nakit" : "💳 Kart"}</span>
+                    </div>
+                    {codeGenNote && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Not</span>
+                        <span className="font-semibold">{codeGenNote}</span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Kurye bu kodu panelinden girdikten sonra tutar otomatik düşecek.</p>
+                  <button onClick={closeCodeGen} className="w-full py-3 font-bold rounded-xl bg-violet-600 hover:bg-violet-700 text-white transition-colors">
+                    Tamam
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Kurye Ekle/Düzenle Modalı */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
@@ -598,13 +801,14 @@ export default function Couriers() {
   );
 }
 
-function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onCollectCard }: {
+function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onCollectCard, onGenerateCode }: {
   courier: Courier;
   onEdit: (c: Courier) => void;
   onDelete: (id: number) => void;
   onToggle: (c: Courier) => void;
   onCollectCash: (pendingCash: number, pendingCard: number) => void;
   onCollectCard: (pendingCash: number, pendingCard: number) => void;
+  onGenerateCode: () => void;
 }) {
   const [summary, setSummary] = useState<CashSummary | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -662,6 +866,13 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
             title="Kart Slip Tahsil Et"
           >
             💳 Kart
+          </button>
+          <button
+            onClick={onGenerateCode}
+            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-violet-100 text-violet-700 hover:bg-violet-200 dark:bg-violet-900/30 dark:text-violet-400 transition-colors"
+            title="Kod ile Tahsil Et"
+          >
+            <Hash className="w-3 h-3" /> Kod
           </button>
           <button
             onClick={() => onToggle(courier)}

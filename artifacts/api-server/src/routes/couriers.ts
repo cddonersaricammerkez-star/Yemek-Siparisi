@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, couriersTable, ordersTable, cashCollectionsTable } from "@workspace/db";
+import { db, couriersTable, ordersTable, cashCollectionsTable, cashCollectionCodesTable } from "@workspace/db";
 import { eq, desc, gte, lt, and } from "drizzle-orm";
 import { z } from "zod";
 
@@ -235,6 +235,101 @@ router.get("/couriers/:id/collections", async (req, res) => {
       .where(eq(cashCollectionsTable.courierId, courierId))
       .orderBy(desc(cashCollectionsTable.collectedAt));
     res.json(collections);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Admin: kuryeye özgü 6 haneli tahsilat kodu oluştur
+router.post("/couriers/:id/generate-collection-code", async (req, res) => {
+  try {
+    const courierId = Number(req.params.id);
+    const parsed = z.object({
+      amount: z.number().positive(),
+      paymentType: z.enum(["cash", "card"]).default("cash"),
+      note: z.string().optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz tutar" });
+      return;
+    }
+
+    // Daha önce kullanılmamış aktif kod varsa iptal et (overwrite)
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 dakika
+
+    const [row] = await db
+      .insert(cashCollectionCodesTable)
+      .values({
+        courierId,
+        code,
+        amount: parsed.data.amount,
+        paymentType: parsed.data.paymentType,
+        note: parsed.data.note ?? null,
+        expiresAt,
+      })
+      .returning();
+
+    res.json({ id: row.id, code: row.code, amount: row.amount, paymentType: row.paymentType, expiresAt: row.expiresAt });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Kurye: kod girerek tahsilatı onayla
+router.post("/couriers/redeem-collection-code", async (req, res) => {
+  try {
+    const parsed = z.object({
+      code: z.string().length(6),
+      courierId: z.number().int().positive(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz istek" });
+      return;
+    }
+
+    const { code, courierId } = parsed.data;
+
+    const [codeRow] = await db
+      .select()
+      .from(cashCollectionCodesTable)
+      .where(eq(cashCollectionCodesTable.code, code));
+
+    if (!codeRow) {
+      res.status(404).json({ error: "Kod bulunamadı" });
+      return;
+    }
+    if (codeRow.courierId !== courierId) {
+      res.status(403).json({ error: "Bu kod size ait değil" });
+      return;
+    }
+    if (codeRow.usedAt) {
+      res.status(409).json({ error: "Bu kod daha önce kullanıldı" });
+      return;
+    }
+    if (new Date() > new Date(codeRow.expiresAt)) {
+      res.status(410).json({ error: "Kodun süresi doldu" });
+      return;
+    }
+
+    // Kodu kullanıldı olarak işaretle
+    await db
+      .update(cashCollectionCodesTable)
+      .set({ usedAt: new Date() })
+      .where(eq(cashCollectionCodesTable.id, codeRow.id));
+
+    // Tahsilat kaydı oluştur
+    const [collection] = await db
+      .insert(cashCollectionsTable)
+      .values({
+        courierId,
+        paymentType: codeRow.paymentType,
+        amount: codeRow.amount,
+        note: codeRow.note ?? `Kod ile ödeme: ${code}`,
+      })
+      .returning();
+
+    res.json({ success: true, collection, amount: codeRow.amount, paymentType: codeRow.paymentType });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }

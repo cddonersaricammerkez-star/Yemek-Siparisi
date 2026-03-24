@@ -183,6 +183,18 @@ export const insertCourierSchema = createInsertSchema(couriersTable).omit({ id: 
 export const insertCashCollectionSchema = createInsertSchema(cashCollectionsTable).omit({ id: true, collectedAt: true });
 export const insertOrderMessageSchema = createInsertSchema(orderMessagesTable).omit({ id: true, createdAt: true });
 
+export const cashCollectionCodesTable = pgTable("cash_collection_codes", {
+  id: serial("id").primaryKey(),
+  courierId: integer("courier_id").notNull().references(() => couriersTable.id),
+  code: text("code").notNull().unique(),
+  amount: real("amount").notNull(),
+  paymentType: text("payment_type").notNull().default("cash"),
+  note: text("note"),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const phoneVerificationsTable = pgTable("phone_verifications", {
   id: serial("id").primaryKey(),
   phone: text("phone").notNull().unique(),

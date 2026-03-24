@@ -122,6 +122,11 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [pickupLoading, setPickupLoading] = useState(false);
   const [pickupMsg, setPickupMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
+  // Ödeme Kodu
+  const [payCode, setPayCode] = useState("");
+  const [payCodeLoading, setPayCodeLoading] = useState(false);
+  const [payCodeMsg, setPayCodeMsg] = useState<{ text: string; ok: boolean } | null>(null);
+
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
 
@@ -360,6 +365,37 @@ export default function Dashboard({ courier, onLogout }: Props) {
     }
   };
 
+  const handlePayCode = async () => {
+    if (payCode.trim().length !== 6) {
+      setPayCodeMsg({ text: "6 haneli kodu eksiksiz girin", ok: false });
+      return;
+    }
+    setPayCodeLoading(true);
+    setPayCodeMsg(null);
+    try {
+      const res = await fetch(`${API}/couriers/redeem-collection-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: payCode.trim(), courierId: courier.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const label = data.paymentType === "cash" ? "nakit" : "kart";
+        const amount = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(data.amount);
+        setPayCodeMsg({ text: `✓ ${amount} ${label} hesabından düşüldü`, ok: true });
+        setPayCode("");
+        fetchCashSummary();
+      } else {
+        setPayCodeMsg({ text: data.error ?? "Kod kullanılamadı", ok: false });
+      }
+    } catch {
+      setPayCodeMsg({ text: "Bağlantı hatası", ok: false });
+    } finally {
+      setPayCodeLoading(false);
+      setTimeout(() => setPayCodeMsg(null), 5000);
+    }
+  };
+
   const cashTotal = deliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
   const cardTotal = deliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
   const grandTotal = cashTotal + cardTotal;
@@ -519,6 +555,53 @@ export default function Dashboard({ courier, onLogout }: Props) {
                   : <XCircle className="w-4 h-4 flex-shrink-0" />
                 }
                 {pickupMsg.text}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Ödeme Kodu */}
+        <div className="bg-card border border-violet-200 dark:border-violet-800/50 rounded-2xl overflow-hidden shadow-sm">
+          <div className="px-4 py-3 bg-violet-50 dark:bg-violet-950/30 border-b border-violet-200 dark:border-violet-800/50 flex items-center gap-2">
+            <Hash className="w-4 h-4 text-violet-600" />
+            <span className="text-sm font-bold text-foreground">Ödeme Kodu Gir</span>
+          </div>
+          <div className="px-4 py-4 space-y-3">
+            <p className="text-xs text-muted-foreground">Yönetici size bir kod verdiyse buraya girin, tutar hesabınızdan düşülür.</p>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="6 haneli kod"
+                value={payCode}
+                onChange={e => setPayCode(e.target.value.slice(0, 6))}
+                onKeyDown={e => e.key === "Enter" && handlePayCode()}
+                maxLength={6}
+                className="flex-1 px-4 py-2.5 border border-violet-200 dark:border-violet-700 rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-[0.25em] focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30 text-center"
+              />
+              <button
+                onClick={handlePayCode}
+                disabled={payCodeLoading || payCode.trim().length !== 6}
+                className="flex items-center gap-2 bg-violet-600 text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
+              >
+                {payCodeLoading
+                  ? <RefreshCw className="w-4 h-4 animate-spin" />
+                  : <CheckCheck className="w-4 h-4" />
+                }
+                {payCodeLoading ? "..." : "Öde"}
+              </button>
+            </div>
+            {payCodeMsg && (
+              <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold animate-in slide-in-from-top-2 duration-200 ${
+                payCodeMsg.ok
+                  ? "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/30 dark:border-green-800 dark:text-green-400"
+                  : "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/30 dark:border-red-800 dark:text-red-400"
+              }`}>
+                {payCodeMsg.ok
+                  ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  : <XCircle className="w-4 h-4 flex-shrink-0" />
+                }
+                {payCodeMsg.text}
               </div>
             )}
           </div>
