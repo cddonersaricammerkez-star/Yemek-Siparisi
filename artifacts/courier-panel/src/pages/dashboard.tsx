@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const API = "/api";
@@ -511,100 +511,107 @@ export default function Dashboard({ courier, onLogout }: Props) {
       )}
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
-        {/* Sipariş Seç */}
+        {/* Otomasyon */}
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-          <div className="px-4 py-3 bg-primary/5 border-b border-border flex items-center gap-2">
-            <Hash className="w-4 h-4 text-primary" />
-            <span className="text-sm font-bold text-foreground">Sipariş Seç</span>
+          <div className="px-4 py-3 bg-muted/40 border-b border-border flex items-center gap-2">
+            <Zap className="w-4 h-4 text-amber-500" />
+            <span className="text-sm font-bold text-foreground">Otomasyon</span>
           </div>
-          <div className="px-4 py-4 space-y-3">
-            <p className="text-xs text-muted-foreground">Sipariş numarasını girerek paketi üzerinize alın.</p>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">#</span>
+          <div className="divide-y divide-border">
+
+            {/* Sipariş Seç */}
+            <div className="px-4 py-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Hash className="w-3.5 h-3.5 text-primary" />
+                <span className="text-xs font-bold text-foreground">Sipariş Seç</span>
+              </div>
+              <p className="text-xs text-muted-foreground">Sipariş numarasını girerek paketi üzerinize alın.</p>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">#</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="100001"
+                    value={pickupNumber}
+                    onChange={e => setPickupNumber(e.target.value)}
+                    onKeyDown={e => e.key === "Enter" && handlePickupByNumber()}
+                    maxLength={6}
+                    className="w-full pl-7 pr-3 py-2.5 border border-border rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-widest focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                  />
+                </div>
+                <button
+                  onClick={handlePickupByNumber}
+                  disabled={pickupLoading || !pickupNumber.trim()}
+                  className="flex items-center gap-2 bg-primary text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
+                >
+                  {pickupLoading
+                    ? <RefreshCw className="w-4 h-4 animate-spin" />
+                    : <Package className="w-4 h-4" />
+                  }
+                  {pickupLoading ? "Alınıyor…" : "Paketi Al"}
+                </button>
+              </div>
+              {pickupMsg && (
+                <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold animate-in slide-in-from-top-2 duration-200 ${
+                  pickupMsg.ok
+                    ? "bg-green-50 text-green-700 border border-green-200"
+                    : "bg-red-50 text-red-700 border border-red-200"
+                }`}>
+                  {pickupMsg.ok
+                    ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                    : <XCircle className="w-4 h-4 flex-shrink-0" />
+                  }
+                  {pickupMsg.text}
+                </div>
+              )}
+            </div>
+
+            {/* Ödeme Kodu */}
+            <div className="px-4 py-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Hash className="w-3.5 h-3.5 text-violet-600" />
+                <span className="text-xs font-bold text-foreground">Ödeme Kodu Gir</span>
+              </div>
+              <p className="text-xs text-muted-foreground">Yönetici size bir kod verdiyse buraya girin, tutar hesabınızdan düşülür.</p>
+              <div className="flex gap-2">
                 <input
                   type="number"
                   inputMode="numeric"
-                  placeholder="100001"
-                  value={pickupNumber}
-                  onChange={e => setPickupNumber(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && handlePickupByNumber()}
+                  placeholder="6 haneli kod"
+                  value={payCode}
+                  onChange={e => setPayCode(e.target.value.slice(0, 6))}
+                  onKeyDown={e => e.key === "Enter" && handlePayCode()}
                   maxLength={6}
-                  className="w-full pl-7 pr-3 py-2.5 border border-border rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-widest focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                  className="flex-1 px-4 py-2.5 border border-violet-200 dark:border-violet-700 rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-[0.25em] focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30 text-center"
                 />
+                <button
+                  onClick={handlePayCode}
+                  disabled={payCodeLoading || payCode.trim().length !== 6}
+                  className="flex items-center gap-2 bg-violet-600 text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
+                >
+                  {payCodeLoading
+                    ? <RefreshCw className="w-4 h-4 animate-spin" />
+                    : <CheckCheck className="w-4 h-4" />
+                  }
+                  {payCodeLoading ? "..." : "Öde"}
+                </button>
               </div>
-              <button
-                onClick={handlePickupByNumber}
-                disabled={pickupLoading || !pickupNumber.trim()}
-                className="flex items-center gap-2 bg-primary text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
-              >
-                {pickupLoading
-                  ? <RefreshCw className="w-4 h-4 animate-spin" />
-                  : <Package className="w-4 h-4" />
-                }
-                {pickupLoading ? "Alınıyor…" : "Paketi Al"}
-              </button>
+              {payCodeMsg && (
+                <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold animate-in slide-in-from-top-2 duration-200 ${
+                  payCodeMsg.ok
+                    ? "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/30 dark:border-green-800 dark:text-green-400"
+                    : "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/30 dark:border-red-800 dark:text-red-400"
+                }`}>
+                  {payCodeMsg.ok
+                    ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                    : <XCircle className="w-4 h-4 flex-shrink-0" />
+                  }
+                  {payCodeMsg.text}
+                </div>
+              )}
             </div>
-            {pickupMsg && (
-              <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold animate-in slide-in-from-top-2 duration-200 ${
-                pickupMsg.ok
-                  ? "bg-green-50 text-green-700 border border-green-200"
-                  : "bg-red-50 text-red-700 border border-red-200"
-              }`}>
-                {pickupMsg.ok
-                  ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                  : <XCircle className="w-4 h-4 flex-shrink-0" />
-                }
-                {pickupMsg.text}
-              </div>
-            )}
-          </div>
-        </div>
 
-        {/* Ödeme Kodu */}
-        <div className="bg-card border border-violet-200 dark:border-violet-800/50 rounded-2xl overflow-hidden shadow-sm">
-          <div className="px-4 py-3 bg-violet-50 dark:bg-violet-950/30 border-b border-violet-200 dark:border-violet-800/50 flex items-center gap-2">
-            <Hash className="w-4 h-4 text-violet-600" />
-            <span className="text-sm font-bold text-foreground">Ödeme Kodu Gir</span>
-          </div>
-          <div className="px-4 py-4 space-y-3">
-            <p className="text-xs text-muted-foreground">Yönetici size bir kod verdiyse buraya girin, tutar hesabınızdan düşülür.</p>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                inputMode="numeric"
-                placeholder="6 haneli kod"
-                value={payCode}
-                onChange={e => setPayCode(e.target.value.slice(0, 6))}
-                onKeyDown={e => e.key === "Enter" && handlePayCode()}
-                maxLength={6}
-                className="flex-1 px-4 py-2.5 border border-violet-200 dark:border-violet-700 rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-[0.25em] focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30 text-center"
-              />
-              <button
-                onClick={handlePayCode}
-                disabled={payCodeLoading || payCode.trim().length !== 6}
-                className="flex items-center gap-2 bg-violet-600 text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
-              >
-                {payCodeLoading
-                  ? <RefreshCw className="w-4 h-4 animate-spin" />
-                  : <CheckCheck className="w-4 h-4" />
-                }
-                {payCodeLoading ? "..." : "Öde"}
-              </button>
-            </div>
-            {payCodeMsg && (
-              <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold animate-in slide-in-from-top-2 duration-200 ${
-                payCodeMsg.ok
-                  ? "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/30 dark:border-green-800 dark:text-green-400"
-                  : "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/30 dark:border-red-800 dark:text-red-400"
-              }`}>
-                {payCodeMsg.ok
-                  ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                  : <XCircle className="w-4 h-4 flex-shrink-0" />
-                }
-                {payCodeMsg.text}
-              </div>
-            )}
           </div>
         </div>
 
