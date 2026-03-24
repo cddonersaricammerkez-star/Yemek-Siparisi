@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   UtensilsCrossed, Plus, Minus, X, Printer, Trash2,
-  ShoppingBag, Loader2, AlertCircle, Users, ChevronRight
+  ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
@@ -10,10 +10,20 @@ import { loadPrinterSettings } from "./settings";
 
 const TABLE_COUNT = 20;
 const STORAGE_KEY = "cd_salon_tables";
+export const CLOSED_ORDERS_KEY = "cd_salon_closed_orders";
 
-type TableItem = { id: number; name: string; qty: number; price: number };
+export type TableItem = { id: number; name: string; qty: number; price: number };
 type TableData = { items: TableItem[] };
 type TablesState = Record<number, TableData>;
+
+export type ClosedSalonOrder = {
+  id: string;
+  tableNum: number;
+  items: TableItem[];
+  total: number;
+  paymentMethod: "cash" | "card";
+  closedAt: string;
+};
 
 function loadTables(): TablesState {
   try {
@@ -26,6 +36,17 @@ function loadTables(): TablesState {
 
 function saveTables(state: TablesState) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+export function loadClosedSalonOrders(): ClosedSalonOrder[] {
+  try {
+    const raw = localStorage.getItem(CLOSED_ORDERS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveClosedSalonOrders(orders: ClosedSalonOrder[]) {
+  localStorage.setItem(CLOSED_ORDERS_KEY, JSON.stringify(orders));
 }
 
 function tableTotal(data: TableData): number {
@@ -42,6 +63,8 @@ export default function Salon() {
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
   const [confirmClear, setConfirmClear] = useState<number | null>(null);
+  const [checkoutTable, setCheckoutTable] = useState<number | null>(null);
+  const [checkoutPayment, setCheckoutPayment] = useState<"cash" | "card">("cash");
   const { toast } = useToast();
 
   const updateTables = useCallback((next: TablesState) => {
@@ -99,6 +122,37 @@ export default function Salon() {
     setConfirmClear(null);
     if (activeTable === tableNum) setActiveTable(null);
     toast({ title: `Masa ${tableNum} temizlendi` });
+  };
+
+  const openCheckout = (tableNum: number) => {
+    setCheckoutPayment("cash");
+    setCheckoutTable(tableNum);
+  };
+
+  const confirmCheckout = (paymentMethod: "cash" | "card") => {
+    const tableNum = checkoutTable;
+    if (tableNum === null) return;
+    const data = tables[tableNum];
+    if (!data || data.items.length === 0) return;
+    const total = tableTotal(data);
+    const order: ClosedSalonOrder = {
+      id: `${Date.now()}-${tableNum}`,
+      tableNum,
+      items: [...data.items],
+      total,
+      paymentMethod,
+      closedAt: new Date().toISOString(),
+    };
+    saveClosedSalonOrders([...loadClosedSalonOrders(), order]);
+    printAdisyon(tableNum);
+    const { [tableNum]: _, ...rest } = tables;
+    updateTables(rest);
+    setCheckoutTable(null);
+    setActiveTable(null);
+    toast({
+      title: `Masa ${tableNum} hesabı alındı`,
+      description: `${formatCurrency(total)} · ${paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}`,
+    });
   };
 
   const printAdisyon = (tableNum: number) => {
@@ -276,6 +330,13 @@ export default function Salon() {
                     {activeData && activeData.items.length > 0 && (
                       <>
                         <button
+                          onClick={() => openCheckout(activeTable)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 transition-colors shadow-sm"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          Hesap Al
+                        </button>
+                        <button
                           onClick={() => printAdisyon(activeTable)}
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors"
                         >
@@ -409,6 +470,80 @@ export default function Salon() {
               </div>
             </motion.div>
           </>
+        )}
+      </AnimatePresence>
+
+      {/* Checkout Modal */}
+      <AnimatePresence>
+        {checkoutTable !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 350, damping: 30 }}
+              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                  <CheckCircle className="w-5 h-5 text-emerald-500" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-foreground">Hesap Al</h3>
+                  <p className="text-sm text-muted-foreground">Masa {checkoutTable}</p>
+                </div>
+              </div>
+
+              {(() => {
+                const data = tables[checkoutTable];
+                const total = data ? tableTotal(data) : 0;
+                return (
+                  <div className="my-4 p-4 bg-secondary/40 rounded-xl space-y-1.5">
+                    {data?.items.map(item => (
+                      <div key={item.id} className="flex justify-between text-sm">
+                        <span className="text-foreground">{item.qty}× {item.name}</span>
+                        <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</span>
+                      </div>
+                    ))}
+                    <div className="border-t border-border pt-2 mt-2 flex justify-between font-bold text-base">
+                      <span className="text-foreground">Toplam</span>
+                      <span className="text-emerald-600">{formatCurrency(total)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <p className="text-sm font-semibold text-foreground mb-3">Ödeme yöntemi seçin:</p>
+              <div className="grid grid-cols-2 gap-3 mb-5">
+                <button
+                  onClick={() => confirmCheckout("cash")}
+                  className="flex flex-col items-center gap-2 py-4 rounded-xl border-2 border-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all active:scale-95"
+                >
+                  <Banknote className="w-7 h-7" />
+                  <span className="text-sm">Nakit</span>
+                </button>
+                <button
+                  onClick={() => confirmCheckout("card")}
+                  className="flex flex-col items-center gap-2 py-4 rounded-xl border-2 border-blue-400 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 font-bold hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-all active:scale-95"
+                >
+                  <CreditCard className="w-7 h-7" />
+                  <span className="text-sm">Kredi Kartı</span>
+                </button>
+              </div>
+
+              <button
+                onClick={() => setCheckoutTable(null)}
+                className="w-full py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              >
+                İptal
+              </button>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
 
