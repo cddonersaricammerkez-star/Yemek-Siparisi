@@ -1879,192 +1879,197 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => !manualSubmitting && setManualOrderOpen(false)}
-              className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm"
+              className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm"
             />
             <motion.div
-              initial={{ opacity: 0, y: "100%" }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: "100%" }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="fixed bottom-0 left-0 right-0 z-[71] bg-card rounded-t-3xl border-t border-border shadow-2xl flex flex-col"
-              style={{ maxHeight: "92vh" }}
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ type: "spring", stiffness: 350, damping: 30 }}
+              className="fixed inset-0 z-[71] flex items-center justify-center p-4"
+              style={{ pointerEvents: "none" }}
             >
-              {/* Header */}
-              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border flex-shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <ClipboardList className="w-5 h-5 text-primary" />
+              <div
+                className="bg-card border border-border rounded-2xl shadow-2xl w-full flex flex-col overflow-hidden"
+                style={{ maxWidth: 820, maxHeight: "88vh", pointerEvents: "auto" }}
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <ClipboardList className="w-4.5 h-4.5 text-primary" />
+                    <h3 className="font-bold text-foreground">Yeni Sipariş</h3>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-foreground text-lg">Yeni Sipariş Oluştur</h3>
-                    <p className="text-xs text-muted-foreground">Manuel sipariş girişi</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => !manualSubmitting && setManualOrderOpen(false)}
-                  className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-secondary transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto">
-                {/* Contact Info */}
-                <div className="px-5 pt-4 pb-3 space-y-3 border-b border-border">
-                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Müşteri Bilgileri</p>
-
-                  {/* Phone */}
-                  <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border bg-secondary/30 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-                    <Phone className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                    <input
-                      type="tel"
-                      value={manualPhone}
-                      onChange={e => setManualPhone(e.target.value)}
-                      placeholder="Telefon numarası (05xx...)"
-                      className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
-                    />
-                  </div>
-
-                  {/* Address */}
-                  <div className="flex items-start gap-3 px-3 py-2.5 rounded-xl border border-border bg-secondary/30 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-                    <MapPin className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-                    <textarea
-                      value={manualAddress}
-                      onChange={e => setManualAddress(e.target.value)}
-                      placeholder="Teslimat adresi"
-                      rows={2}
-                      className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none"
-                    />
-                  </div>
-
-                  {/* Note */}
-                  <div className="flex items-start gap-3 px-3 py-2.5 rounded-xl border border-border bg-secondary/30 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-                    <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-                    <textarea
-                      value={manualNote}
-                      onChange={e => setManualNote(e.target.value)}
-                      placeholder="Sipariş notu (opsiyonel)"
-                      rows={1}
-                      className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none"
-                    />
-                  </div>
-
-                  {/* Payment Method */}
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setManualPayment("cash")}
-                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 border transition-all ${
-                        manualPayment === "cash"
-                          ? "bg-primary text-white border-primary"
-                          : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                      }`}
-                    >
-                      <CreditCard className="w-4 h-4" />
-                      Kapıda Nakit
-                    </button>
-                    <button
-                      onClick={() => setManualPayment("card")}
-                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 border transition-all ${
-                        manualPayment === "card"
-                          ? "bg-primary text-white border-primary"
-                          : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                      }`}
-                    >
-                      <CreditCard className="w-4 h-4" />
-                      Kredi Kartı
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => !manualSubmitting && setManualOrderOpen(false)}
+                    className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors"
+                  >
+                    <X className="w-4 h-4 text-muted-foreground" />
+                  </button>
                 </div>
 
-                {/* Menu Items */}
-                <div className="px-4 py-3">
-                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1 mb-3">Ürünler</p>
-                  {manualMenuLoading ? (
-                    <div className="flex flex-col items-center justify-center py-10 gap-3">
-                      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                      <p className="text-sm text-muted-foreground">Menü yükleniyor...</p>
+                {/* Body: two-column */}
+                <div className="flex flex-1 min-h-0">
+                  {/* Left: Customer info */}
+                  <div className="w-64 flex-shrink-0 border-r border-border flex flex-col p-4 gap-3">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Müşteri</p>
+
+                    <div className="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
+                      <Phone className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                      <input
+                        type="tel"
+                        value={manualPhone}
+                        onChange={e => setManualPhone(e.target.value)}
+                        placeholder="Telefon (05xx...)"
+                        className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none min-w-0"
+                      />
                     </div>
-                  ) : manualMenuItems.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-10 gap-2">
-                      <AlertCircle className="w-8 h-8 text-muted-foreground opacity-40" />
-                      <p className="text-sm text-muted-foreground">Menü bulunamadı</p>
+
+                    <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
+                      <MapPin className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                      <textarea
+                        value={manualAddress}
+                        onChange={e => setManualAddress(e.target.value)}
+                        placeholder="Teslimat adresi"
+                        rows={3}
+                        className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none min-w-0"
+                      />
                     </div>
-                  ) : (
-                    (() => {
-                      const categories = [...new Set(manualMenuItems.map((m: any) => m.category))];
-                      return categories.map(cat => (
-                        <div key={cat} className="mb-3">
-                          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1 mb-2">{cat}</p>
-                          <div className="space-y-1">
-                            {manualMenuItems.filter((m: any) => m.category === cat && m.isAvailable !== false).map((item: any) => {
-                              const qty = manualPicked[item.id] ?? 0;
-                              const price = item.discountedPrice ?? item.price;
-                              return (
-                                <div key={item.id} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${qty > 0 ? "bg-primary/8 border border-primary/20" : "hover:bg-secondary/60"}`}>
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
-                                    <p className="text-xs text-muted-foreground">{formatCurrency(price)}</p>
-                                  </div>
-                                  <div className="flex items-center gap-2 flex-shrink-0">
-                                    {qty > 0 && (
-                                      <>
-                                        <button
-                                          onClick={() => adjustManualPick(item.id, -1)}
-                                          className="w-7 h-7 rounded-full bg-secondary border border-border flex items-center justify-center hover:bg-destructive/10 hover:border-destructive/30 transition-colors"
-                                        >
-                                          <Minus className="w-3 h-3" />
-                                        </button>
-                                        <span className="w-5 text-center text-sm font-bold text-primary">{qty}</span>
-                                      </>
-                                    )}
-                                    <button
-                                      onClick={() => adjustManualPick(item.id, 1)}
-                                      className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 transition-colors"
-                                    >
-                                      <Plus className="w-3 h-3" />
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
+
+                    <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
+                      <FileText className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                      <textarea
+                        value={manualNote}
+                        onChange={e => setManualNote(e.target.value)}
+                        placeholder="Not (opsiyonel)"
+                        rows={2}
+                        className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none min-w-0"
+                      />
+                    </div>
+
+                    {/* Payment */}
+                    <div>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Ödeme</p>
+                      <div className="flex gap-1.5">
+                        {(["cash", "card"] as const).map(pm => (
+                          <button
+                            key={pm}
+                            onClick={() => setManualPayment(pm)}
+                            className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                              manualPayment === pm
+                                ? "bg-primary text-white border-primary"
+                                : "border-border text-muted-foreground hover:border-primary/40"
+                            }`}
+                          >
+                            {pm === "cash" ? "Nakit" : "Kart"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Selected items summary */}
+                    {(() => {
+                      const selectedItems = manualMenuItems.filter((m: any) => (manualPicked[m.id] ?? 0) > 0);
+                      if (selectedItems.length === 0) return null;
+                      return (
+                        <div className="mt-auto pt-3 border-t border-border space-y-1">
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Sepet</p>
+                          {selectedItems.map((m: any) => {
+                            const qty = manualPicked[m.id];
+                            const price = m.discountedPrice ?? m.price;
+                            return (
+                              <div key={m.id} className="flex items-center gap-1.5 text-xs">
+                                <span className="w-5 h-5 rounded-md bg-primary/10 text-primary font-bold flex items-center justify-center flex-shrink-0">{qty}</span>
+                                <span className="flex-1 truncate text-foreground">{m.name}</span>
+                                <button onClick={() => adjustManualPick(m.id, -qty)} className="w-4 h-4 flex items-center justify-center rounded text-muted-foreground hover:text-destructive transition-colors">
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+
+                    {/* Submit */}
+                    <div className="mt-auto pt-3 border-t border-border space-y-1.5">
+                      {(() => {
+                        const total = manualMenuItems
+                          .filter((m: any) => (manualPicked[m.id] ?? 0) > 0)
+                          .reduce((s, m: any) => s + (m.discountedPrice ?? m.price) * manualPicked[m.id], 0);
+                        return total > 0 ? (
+                          <div className="flex justify-between text-sm font-bold text-foreground px-0.5">
+                            <span>Toplam</span>
+                            <span className="text-primary">{formatCurrency(total)}</span>
                           </div>
-                        </div>
-                      ));
-                    })()
-                  )}
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="flex-shrink-0 px-4 pb-6 pt-3 border-t border-border space-y-2">
-                {(() => {
-                  const total = manualMenuItems
-                    .filter((m: any) => (manualPicked[m.id] ?? 0) > 0)
-                    .reduce((s, m: any) => s + (m.discountedPrice ?? m.price) * manualPicked[m.id], 0);
-                  const count = Object.values(manualPicked).reduce((s, q) => s + q, 0);
-                  return (
-                    <>
-                      {count > 0 && (
-                        <div className="flex items-center justify-between px-1 text-sm text-muted-foreground">
-                          <span>{count} ürün seçildi</span>
-                          <span className="font-bold text-foreground">{formatCurrency(total)}</span>
-                        </div>
-                      )}
+                        ) : null;
+                      })()}
                       <button
                         onClick={submitManualOrder}
                         disabled={manualSubmitting}
-                        className="w-full py-3.5 rounded-2xl bg-primary text-white font-bold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full py-2.5 rounded-xl bg-primary text-white font-bold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
                       >
-                        {manualSubmitting ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Printer className="w-4 h-4" />
-                        )}
-                        {manualSubmitting ? "Oluşturuluyor..." : "Sipariş Oluştur & Yazdır"}
+                        {manualSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                        {manualSubmitting ? "Oluşturuluyor..." : "Oluştur & Yazdır"}
                       </button>
-                    </>
-                  );
-                })()}
+                    </div>
+                  </div>
+
+                  {/* Right: Menu items */}
+                  <div className="flex-1 flex flex-col min-h-0">
+                    <div className="px-4 pt-3 pb-2 flex-shrink-0">
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Menü — Tıklayarak ekle</p>
+                    </div>
+                    <div className="flex-1 overflow-y-auto px-3 pb-3">
+                      {manualMenuLoading ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-3">
+                          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                          <p className="text-sm text-muted-foreground">Menü yükleniyor...</p>
+                        </div>
+                      ) : manualMenuItems.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-2">
+                          <AlertCircle className="w-8 h-8 text-muted-foreground opacity-40" />
+                          <p className="text-sm text-muted-foreground">Menü bulunamadı</p>
+                        </div>
+                      ) : (
+                        (() => {
+                          const categories = [...new Set(manualMenuItems.map((m: any) => m.category))];
+                          return categories.map(cat => (
+                            <div key={cat} className="mb-4">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-1 mb-1.5 sticky top-0 bg-card py-1">{cat}</p>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {manualMenuItems.filter((m: any) => m.category === cat && m.isAvailable !== false).map((item: any) => {
+                                  const qty = manualPicked[item.id] ?? 0;
+                                  const price = item.discountedPrice ?? item.price;
+                                  return (
+                                    <button
+                                      key={item.id}
+                                      onClick={() => adjustManualPick(item.id, 1)}
+                                      className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all active:scale-95 ${
+                                        qty > 0
+                                          ? "bg-primary/8 border-primary/30 shadow-sm"
+                                          : "border-border hover:border-primary/30 hover:bg-secondary/50"
+                                      }`}
+                                    >
+                                      {qty > 0 && (
+                                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                                          {qty}
+                                        </span>
+                                      )}
+                                      <div className="flex-1 min-w-0 pr-4">
+                                        <p className="text-sm font-semibold text-foreground leading-tight truncate">{item.name}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">{formatCurrency(price)}</p>
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ));
+                        })()
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             </motion.div>
           </>
