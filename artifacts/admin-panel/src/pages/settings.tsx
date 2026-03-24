@@ -1078,8 +1078,8 @@ function OtomasyonTab() {
 }
 
 // ─── Tab: Yazıcı ─────────────────────────────────────────────────────────────
-const FONT_SIZE_LABELS: Record<string, string> = { small: "Küçük (11px)", medium: "Orta (13px)", large: "Büyük (15px)" };
-const FONT_SIZE_PX: Record<string, number> = { small: 11, medium: 13, large: 15 };
+const FONT_SIZE_LABELS: Record<string, string> = { small: "Küçük (13px)", medium: "Orta (15px)", large: "Büyük (17px)" };
+const FONT_SIZE_PX: Record<string, number> = { small: 13, medium: 15, large: 17 };
 
 function YaziciTab() {
   const { toast } = useToast();
@@ -1118,17 +1118,17 @@ function YaziciTab() {
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Test Adisyon</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Courier New',monospace;font-size:${fs}px;width:${s.paperWidth};padding:6mm;color:#000}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;width:${s.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word;overflow-wrap:break-word}
   .center{text-align:center}
-  .title{font-size:${fs + 9}px;font-weight:900;letter-spacing:2px}
+  .title{font-size:${fs + 8}px;font-weight:900;letter-spacing:2px}
   .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
-  .header-addr{font-size:${fs - 2}px;margin-top:2px}
-  .header-phone{font-size:${fs - 1}px;font-weight:700;margin-top:3px}
+  .header-addr{font-size:${fs - 1}px;margin-top:2px}
+  .header-phone{font-size:${fs}px;font-weight:700;margin-top:3px}
   .divider{border-top:1px dashed #000;margin:6px 0}
-  .info{font-size:${fs - 2}px;margin:4px 0}
-  table{width:100%;border-collapse:collapse;margin:4px 0}
-  td{padding:2px 0;font-size:${fs - 1}px;vertical-align:top}
-  .total-row td{font-size:${fs + 1}px;font-weight:900;padding-top:6px}
+  .info{font-size:${fs - 1}px;margin:3px 0}
+  table{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}
+  td{padding:3px 0;font-size:${fs}px;vertical-align:top;word-break:break-word;overflow-wrap:break-word}
+  .total-row td{font-size:${fs + 2}px;font-weight:900;padding-top:6px}
   @media print{@page{margin:0;size:${s.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
 <div class="center">
@@ -1158,10 +1158,10 @@ function YaziciTab() {
 <div class="divider"></div>
 <table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">400,00 TL</td></tr></table>
 <div class="divider"></div>
-<div style="font-size:${fs - 2}px;margin:4px 0;word-break:break-word">Adres: Örnek Mah. Test Sok. No:1</div>
-<div style="font-size:${fs - 2}px;margin-top:2px">Ödeme: Kapıda Nakit</div>
+<div style="font-size:${fs - 1}px;margin:4px 0;word-break:break-word;overflow-wrap:break-word">Adres: Örnek Mah. Test Sok. No:1</div>
+<div style="font-size:${fs - 1}px;margin-top:2px">Ödeme: Kapıda Nakit</div>
 <div class="divider"></div>
-<div class="center" style="font-size:${fs - 2}px;margin-top:4px">${s.footer}</div>
+<div class="center" style="font-size:${fs - 1}px;margin-top:4px">${s.footer}</div>
 </body></html>`;
     const old = document.getElementById("__cd-print-test");
     if (old) old.remove();

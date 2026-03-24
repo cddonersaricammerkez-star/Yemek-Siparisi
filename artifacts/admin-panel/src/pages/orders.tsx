@@ -719,7 +719,7 @@ export default function Orders() {
   const printOrder = (order: any) => {
     const ps = loadPrinterSettings();
     if (!ps.printerEnabled) return;
-    const fs = { small: 11, medium: 13, large: 15 }[ps.fontSize] ?? 13;
+    const fs = { small: 13, medium: 15, large: 17 }[ps.fontSize] ?? 15;
     const items: { name: string; quantity: number; price: number }[] = order.items ?? [];
     const date = new Date(order.createdAt);
     const dateStr = date.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -737,20 +737,20 @@ export default function Orders() {
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Courier New',monospace;font-size:${fs}px;width:${ps.paperWidth};padding:6mm;color:#000}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word;overflow-wrap:break-word}
   .center{text-align:center}
-  .title{font-size:${fs + 9}px;font-weight:900;letter-spacing:2px}
+  .title{font-size:${fs + 8}px;font-weight:900;letter-spacing:2px}
   .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
-  .header-addr{font-size:${fs - 2}px;margin-top:2px}
-  .header-phone{font-size:${fs - 1}px;font-weight:700;margin-top:3px}
+  .header-addr{font-size:${fs - 1}px;margin-top:2px}
+  .header-phone{font-size:${fs}px;font-weight:700;margin-top:3px}
   .divider{border-top:1px dashed #000;margin:6px 0}
-  .info{font-size:${fs - 2}px;margin:4px 0}
-  table{width:100%;border-collapse:collapse;margin:4px 0}
-  td{padding:2px 0;font-size:${fs - 1}px;vertical-align:top}
-  .total-row td{font-size:${fs + 1}px;font-weight:900;padding-top:6px}
-  .address{font-size:${fs - 2}px;margin:4px 0;word-break:break-word}
-  .note{font-size:${fs - 2}px;font-style:italic;margin-top:2px;color:#333}
-  .payment{font-size:${fs - 2}px;margin-top:2px}
+  .info{font-size:${fs - 1}px;margin:3px 0}
+  table{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}
+  td{padding:3px 0;font-size:${fs}px;vertical-align:top;word-break:break-word;overflow-wrap:break-word}
+  .total-row td{font-size:${fs + 2}px;font-weight:900;padding-top:6px}
+  .address{font-size:${fs - 1}px;margin:4px 0;word-break:break-word;overflow-wrap:break-word}
+  .note{font-size:${fs - 1}px;font-style:italic;margin-top:2px;color:#333}
+  .payment{font-size:${fs - 1}px;margin-top:2px}
   @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
 <div class="center">
@@ -785,7 +785,7 @@ ${(order as any).discountPercent ? `<table>
 <div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
 ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 <div class="divider"></div>
-<div class="center" style="font-size:${fs - 2}px;margin-top:4px;margin-bottom:0;padding-bottom:0">${ps.footer}</div>
+<div class="center" style="font-size:${fs - 1}px;margin-top:4px;margin-bottom:0;padding-bottom:0">${ps.footer}</div>
 </body></html>`;
 
     // Remove any leftover print iframe
