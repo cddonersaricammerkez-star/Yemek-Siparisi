@@ -2,33 +2,229 @@ import { useState, useMemo } from "react";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { formatCurrency } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isToday, isThisWeek, isThisMonth, isThisYear, format } from "date-fns";
+import { isToday, isThisWeek, isThisMonth, isThisYear, format, startOfDay, endOfDay } from "date-fns";
 import { tr } from "date-fns/locale";
 import {
   Package, TrendingUp, Bike, ChevronDown, ChevronUp,
-  MapPin, Clock, CreditCard, Banknote, Phone,
+  MapPin, Clock, CreditCard, Banknote, Phone, Calendar, FileDown,
 } from "lucide-react";
 
-type Period = "today" | "week" | "month" | "year";
+type Period = "today" | "week" | "month" | "year" | "custom";
 
 const PERIOD_LABELS: Record<Period, string> = {
   today: "Günlük",
   week: "Haftalık",
   month: "Aylık",
   year: "Yıllık",
+  custom: "Özel Tarih",
 };
 
-function filterByPeriod(date: Date, period: Period): boolean {
+function todayStr() {
+  return format(new Date(), "yyyy-MM-dd");
+}
+
+function filterByPeriod(
+  date: Date,
+  period: Period,
+  customStart: string,
+  customEnd: string
+): boolean {
   if (period === "today") return isToday(date);
   if (period === "week") return isThisWeek(date, { weekStartsOn: 1 });
   if (period === "month") return isThisMonth(date);
   if (period === "year") return isThisYear(date);
+  if (period === "custom") {
+    const start = startOfDay(new Date(customStart));
+    const end = endOfDay(new Date(customEnd));
+    return date >= start && date <= end;
+  }
   return true;
+}
+
+function periodLabel(period: Period, customStart: string, customEnd: string): string {
+  if (period === "custom") {
+    if (customStart === customEnd) return format(new Date(customStart), "d MMMM yyyy", { locale: tr });
+    return `${format(new Date(customStart), "d MMM yyyy", { locale: tr })} – ${format(new Date(customEnd), "d MMM yyyy", { locale: tr })}`;
+  }
+  return PERIOD_LABELS[period];
+}
+
+function exportReport(
+  couriersData: Array<{
+    id: number;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    periodOrders: Array<{
+      id: number;
+      phoneNumber: string;
+      deliveryAddress: string;
+      paymentMethod: string;
+      totalPrice: string | number;
+      createdAt: string;
+    }>;
+  }>,
+  period: Period,
+  customStart: string,
+  customEnd: string,
+  totalOrders: number,
+  totalRevenue: number,
+  totalCash: number,
+  totalCard: number
+) {
+  const label = periodLabel(period, customStart, customEnd);
+  const now = format(new Date(), "d MMMM yyyy HH:mm", { locale: tr });
+
+  const fmt = (n: number) =>
+    n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+
+  const courierRows = couriersData.map((courier) => {
+    const cash = courier.periodOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + Number(o.totalPrice), 0);
+    const card = courier.periodOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + Number(o.totalPrice), 0);
+    const total = cash + card;
+    const cashCount = courier.periodOrders.filter(o => o.paymentMethod === "cash").length;
+    const cardCount = courier.periodOrders.filter(o => o.paymentMethod === "card").length;
+
+    const orderRows = courier.periodOrders
+      .slice()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .map((o) => `
+        <tr>
+          <td>${format(new Date(o.createdAt), "d MMM HH:mm", { locale: tr })}</td>
+          <td>${o.phoneNumber}</td>
+          <td>${o.deliveryAddress}</td>
+          <td class="${o.paymentMethod === "cash" ? "cash" : "card"}">${o.paymentMethod === "cash" ? "Nakit" : "Kart"}</td>
+          <td class="amount">${fmt(Number(o.totalPrice))}</td>
+        </tr>
+      `).join("");
+
+    return `
+      <div class="courier-block">
+        <div class="courier-header">
+          <div class="courier-avatar">${courier.firstName[0] ?? ""}${courier.lastName[0] ?? ""}</div>
+          <div>
+            <div class="courier-name">${courier.firstName} ${courier.lastName}</div>
+            <div class="courier-phone">${courier.phone}</div>
+          </div>
+          <div class="courier-summary">
+            <span class="badge cash-badge">Nakit: ${fmt(cash)} (${cashCount} sipariş)</span>
+            <span class="badge card-badge">Kart: ${fmt(card)} (${cardCount} sipariş)</span>
+            <span class="badge total-badge">Toplam: ${fmt(total)}</span>
+          </div>
+        </div>
+        ${courier.periodOrders.length > 0 ? `
+        <table>
+          <thead>
+            <tr>
+              <th>Tarih/Saat</th>
+              <th>Telefon</th>
+              <th>Adres</th>
+              <th>Ödeme</th>
+              <th class="amount">Tutar</th>
+            </tr>
+          </thead>
+          <tbody>${orderRows}</tbody>
+        </table>` : `<div class="no-order">Bu dönemde teslimat yok</div>`}
+      </div>
+    `;
+  }).join("");
+
+  const html = `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>Kurye İstatistikleri — ${label}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; color: #111; background: #fff; padding: 24px; }
+  .report-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #FF5722; padding-bottom: 12px; margin-bottom: 20px; }
+  .report-title { font-size: 20px; font-weight: 800; color: #FF5722; }
+  .report-subtitle { font-size: 12px; color: #666; margin-top: 2px; }
+  .report-meta { text-align: right; font-size: 11px; color: #666; }
+  .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 24px; }
+  .summary-card { border: 1px solid #e5e5e5; border-radius: 10px; padding: 12px; }
+  .summary-label { font-size: 10px; color: #888; text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; }
+  .summary-value { font-size: 18px; font-weight: 800; margin-top: 4px; }
+  .summary-value.orange { color: #FF5722; }
+  .summary-value.green { color: #16a34a; }
+  .summary-value.blue { color: #2563eb; }
+  .summary-value.gray { color: #111; }
+  .courier-block { margin-bottom: 24px; border: 1px solid #e5e5e5; border-radius: 12px; overflow: hidden; page-break-inside: avoid; }
+  .courier-header { display: flex; align-items: center; gap: 12px; background: #f9f9f9; padding: 12px 16px; border-bottom: 1px solid #e5e5e5; flex-wrap: wrap; }
+  .courier-avatar { width: 36px; height: 36px; border-radius: 50%; background: #FF5722; color: white; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .courier-name { font-weight: 700; font-size: 13px; }
+  .courier-phone { font-size: 11px; color: #666; margin-top: 1px; }
+  .courier-summary { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+  .cash-badge { background: #dcfce7; color: #15803d; }
+  .card-badge { background: #dbeafe; color: #1d4ed8; }
+  .total-badge { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { background: #fff7ed; }
+  th { padding: 8px 12px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #888; font-weight: 700; border-bottom: 1px solid #f0f0f0; }
+  td { padding: 8px 12px; border-bottom: 1px solid #f7f7f7; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  .amount { text-align: right; font-weight: 700; }
+  .cash { color: #15803d; font-weight: 600; }
+  .card { color: #1d4ed8; font-weight: 600; }
+  .no-order { padding: 16px; text-align: center; color: #999; font-style: italic; }
+  .footer { margin-top: 24px; border-top: 1px solid #e5e5e5; padding-top: 10px; text-align: center; font-size: 10px; color: #aaa; }
+  @media print {
+    body { padding: 12px; }
+    .courier-block { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+  <div class="report-header">
+    <div>
+      <div class="report-title">ÇD Döner GO — Kurye Raporu</div>
+      <div class="report-subtitle">Dönem: ${label}</div>
+    </div>
+    <div class="report-meta">
+      Oluşturulma: ${now}<br/>
+      Toplam ${couriersData.length} kurye
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <div class="summary-card">
+      <div class="summary-label">Toplam Sipariş</div>
+      <div class="summary-value gray">${totalOrders}</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">Toplam Ciro</div>
+      <div class="summary-value orange">${fmt(totalRevenue)}</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">Nakit Toplam</div>
+      <div class="summary-value green">${fmt(totalCash)}</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">Kart Toplam</div>
+      <div class="summary-value blue">${fmt(totalCard)}</div>
+    </div>
+  </div>
+
+  ${couriersData.length === 0 ? '<div class="no-order" style="padding:32px;font-size:14px;">Bu dönemde teslimat kaydı bulunamadı.</div>' : courierRows}
+
+  <div class="footer">ÇD Döner GO Admin Paneli &mdash; Otomatik oluşturuldu</div>
+</body>
+</html>`;
+
+  const win = window.open("", "_blank");
+  if (!win) return;
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 600);
 }
 
 export default function CourierStats() {
   const [period, setPeriod] = useState<Period>("today");
   const [expandedCourier, setExpandedCourier] = useState<number | null>(null);
+  const [customStart, setCustomStart] = useState(todayStr);
+  const [customEnd, setCustomEnd] = useState(todayStr);
 
   const { data: allOrders = [], isLoading } = useListAdminOrders();
 
@@ -70,60 +266,123 @@ export default function CourierStats() {
       if (isToday(d)) entry.todayCount++;
       if (isThisWeek(d, { weekStartsOn: 1 })) entry.weekCount++;
       if (isThisMonth(d)) entry.monthCount++;
-      if (filterByPeriod(d, period)) entry.periodOrders.push(o);
+      if (filterByPeriod(d, period, customStart, customEnd)) entry.periodOrders.push(o);
     }
 
     return Array.from(map.values()).sort(
       (a, b) => b.periodOrders.length - a.periodOrders.length
     );
-  }, [allOrders, period]);
+  }, [allOrders, period, customStart, customEnd]);
 
   const totalOrdersInPeriod = couriersData.reduce((s, c) => s + c.periodOrders.length, 0);
   const totalRevenueInPeriod = couriersData.reduce(
-    (s, c) => s + c.periodOrders.reduce((r, o) => r + Number(o.totalPrice), 0),
-    0
+    (s, c) => s + c.periodOrders.reduce((r, o) => r + Number(o.totalPrice), 0), 0
   );
   const totalCashInPeriod = couriersData.reduce(
-    (s, c) => s + c.periodOrders
-      .filter(o => o.paymentMethod === "cash")
-      .reduce((r, o) => r + Number(o.totalPrice), 0),
-    0
+    (s, c) => s + c.periodOrders.filter(o => o.paymentMethod === "cash").reduce((r, o) => r + Number(o.totalPrice), 0), 0
   );
   const totalCardInPeriod = couriersData.reduce(
-    (s, c) => s + c.periodOrders
-      .filter(o => o.paymentMethod === "card")
-      .reduce((r, o) => r + Number(o.totalPrice), 0),
-    0
+    (s, c) => s + c.periodOrders.filter(o => o.paymentMethod === "card").reduce((r, o) => r + Number(o.totalPrice), 0), 0
   );
 
   const toggle = (id: number) =>
     setExpandedCourier((prev) => (prev === id ? null : id));
 
+  const handleExport = () => {
+    exportReport(
+      couriersData,
+      period,
+      customStart,
+      customEnd,
+      totalOrdersInPeriod,
+      totalRevenueInPeriod,
+      totalCashInPeriod,
+      totalCardInPeriod
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Kurye İstatistikleri</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Kuryeye tıklayarak sipariş detaylarını görüntüleyin
-          </p>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Kurye İstatistikleri</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Kuryeye tıklayarak sipariş detaylarını görüntüleyin
+            </p>
+          </div>
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors shadow-sm shadow-primary/20 self-start"
+          >
+            <FileDown className="w-4 h-4" />
+            Dışa Aktar / Yazdır
+          </button>
         </div>
-        <div className="flex items-center bg-secondary/50 rounded-xl p-1 gap-1 self-start">
-          {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => { setPeriod(p); setExpandedCourier(null); }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                period === p
-                  ? "bg-primary text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {PERIOD_LABELS[p]}
-            </button>
-          ))}
+
+        {/* Period selector */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center bg-secondary/50 rounded-xl p-1 gap-1 flex-wrap">
+            {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
+              <button
+                key={p}
+                onClick={() => { setPeriod(p); setExpandedCourier(null); }}
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  period === p
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {p === "custom" && <Calendar className="w-3.5 h-3.5" />}
+                {PERIOD_LABELS[p]}
+              </button>
+            ))}
+          </div>
         </div>
+
+        {/* Custom date range inputs */}
+        {period === "custom" && (
+          <div className="flex flex-wrap items-center gap-3 bg-card border border-border rounded-2xl p-4">
+            <Calendar className="w-4 h-4 text-primary flex-shrink-0" />
+            <span className="text-sm font-semibold text-foreground">Tarih Aralığı:</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted-foreground font-medium">Başlangıç</label>
+                <input
+                  type="date"
+                  value={customStart}
+                  max={customEnd}
+                  onChange={(e) => {
+                    setCustomStart(e.target.value);
+                    setExpandedCourier(null);
+                  }}
+                  className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                />
+              </div>
+              <span className="text-muted-foreground text-sm mt-5">—</span>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted-foreground font-medium">Bitiş</label>
+                <input
+                  type="date"
+                  value={customEnd}
+                  min={customStart}
+                  max={todayStr()}
+                  onChange={(e) => {
+                    setCustomEnd(e.target.value);
+                    setExpandedCourier(null);
+                  }}
+                  className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                />
+              </div>
+            </div>
+            {customStart && customEnd && (
+              <div className="ml-auto text-xs text-muted-foreground bg-secondary px-3 py-1.5 rounded-lg font-medium">
+                {periodLabel("custom", customStart, customEnd)}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Summary cards */}
@@ -191,7 +450,8 @@ export default function CourierStats() {
             {period === "today" ? "Bugün henüz teslimat yok" :
              period === "week" ? "Bu hafta henüz teslimat yok" :
              period === "month" ? "Bu ay henüz teslimat yok" :
-             "Bu yıl henüz teslimat yok"}
+             period === "year" ? "Bu yıl henüz teslimat yok" :
+             "Seçili tarih aralığında teslimat yok"}
           </p>
         </div>
       ) : (
@@ -216,17 +476,13 @@ export default function CourierStats() {
                 key={courier.id}
                 className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm transition-shadow hover:shadow-md"
               >
-                {/* Courier row — clickable */}
                 <button
                   onClick={() => toggle(courier.id)}
                   className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-secondary/30 transition-colors"
                 >
-                  {/* Avatar */}
                   <div className="w-11 h-11 rounded-full bg-primary/10 border-2 border-primary/25 flex items-center justify-center font-bold text-primary text-sm shrink-0">
                     {initials}
                   </div>
-
-                  {/* Name + phone */}
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-foreground text-base leading-tight">
                       {courier.firstName} {courier.lastName}
@@ -237,9 +493,7 @@ export default function CourierStats() {
                     </p>
                   </div>
 
-                  {/* Cash + Card totals — desktop */}
                   <div className="hidden sm:flex items-center gap-3 shrink-0">
-                    {/* Cash */}
                     <div className="flex flex-col items-end gap-0.5">
                       <div className="flex items-center gap-1">
                         <Banknote className="w-3.5 h-3.5 text-emerald-600" />
@@ -249,7 +503,6 @@ export default function CourierStats() {
                       <span className="text-[10px] text-muted-foreground">{cashCount} sipariş</span>
                     </div>
                     <div className="w-px h-10 bg-border" />
-                    {/* Card */}
                     <div className="flex flex-col items-end gap-0.5">
                       <div className="flex items-center gap-1">
                         <CreditCard className="w-3.5 h-3.5 text-blue-600" />
@@ -258,17 +511,19 @@ export default function CourierStats() {
                       <span className="font-bold text-sm text-foreground">{formatCurrency(cardTotal)}</span>
                       <span className="text-[10px] text-muted-foreground">{cardCount} sipariş</span>
                     </div>
-                    <div className="w-px h-10 bg-border" />
-                    {/* Period badges */}
-                    <div className="flex items-center gap-2">
-                      <StatBadge label="Bugün" value={courier.todayCount} color="orange" />
-                      <StatBadge label="Hafta" value={courier.weekCount} color="blue" />
-                      <StatBadge label="Ay" value={courier.monthCount} color="purple" />
-                      <StatBadge label="Yıl" value={courier.yearCount} color="gray" />
-                    </div>
+                    {period !== "custom" && (
+                      <>
+                        <div className="w-px h-10 bg-border" />
+                        <div className="flex items-center gap-2">
+                          <StatBadge label="Bugün" value={courier.todayCount} color="orange" />
+                          <StatBadge label="Hafta" value={courier.weekCount} color="blue" />
+                          <StatBadge label="Ay" value={courier.monthCount} color="purple" />
+                          <StatBadge label="Yıl" value={courier.yearCount} color="gray" />
+                        </div>
+                      </>
+                    )}
                   </div>
 
-                  {/* Mobile: cash + card inline */}
                   <div className="flex sm:hidden items-center gap-3 shrink-0">
                     <div className="text-right">
                       <div className="flex items-center gap-1 justify-end">
@@ -294,7 +549,6 @@ export default function CourierStats() {
                   </div>
                 </button>
 
-                {/* Expanded order list */}
                 {isExpanded && (
                   <div className="border-t border-border/60">
                     {courier.periodOrders.length === 0 ? (
@@ -303,14 +557,12 @@ export default function CourierStats() {
                       </div>
                     ) : (
                       <>
-                        {/* Table header */}
                         <div className="hidden sm:grid grid-cols-[2fr_3fr_90px_100px] gap-4 px-6 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide bg-secondary/20">
                           <span>Müşteri</span>
                           <span>Adres</span>
                           <span>Ödeme</span>
                           <span className="text-right">Tutar</span>
                         </div>
-
                         <div className="divide-y divide-border/40">
                           {courier.periodOrders
                             .slice()
@@ -320,7 +572,6 @@ export default function CourierStats() {
                                 key={order.id}
                                 className="px-6 py-3.5 sm:grid sm:grid-cols-[2fr_3fr_90px_100px] sm:gap-4 sm:items-center flex flex-col gap-1"
                               >
-                                {/* Müşteri */}
                                 <div>
                                   <p className="text-sm font-semibold text-foreground">{order.phoneNumber}</p>
                                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -328,14 +579,10 @@ export default function CourierStats() {
                                     {format(new Date(order.createdAt), "d MMM, HH:mm", { locale: tr })}
                                   </p>
                                 </div>
-
-                                {/* Adres */}
                                 <p className="text-sm text-muted-foreground flex items-start gap-1.5">
                                   <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                                   <span className="break-words min-w-0">{order.deliveryAddress}</span>
                                 </p>
-
-                                {/* Ödeme */}
                                 <div className="flex items-center gap-1.5">
                                   {order.paymentMethod === "cash"
                                     ? <Banknote className="w-3.5 h-3.5 text-emerald-600" />
@@ -349,16 +596,12 @@ export default function CourierStats() {
                                     {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
                                   </span>
                                 </div>
-
-                                {/* Tutar */}
                                 <p className="sm:text-right font-bold text-foreground">
                                   {formatCurrency(Number(order.totalPrice))}
                                 </p>
                               </div>
                             ))}
                         </div>
-
-                        {/* Subtotal — nakit / kart / toplam ayrı ayrı */}
                         <div className="border-t-2 border-primary/20 bg-primary/5">
                           <div className="px-6 py-3 grid grid-cols-3 gap-4 text-sm">
                             <div className="flex flex-col gap-0.5">
@@ -378,7 +621,9 @@ export default function CourierStats() {
                               <span className="text-xs text-muted-foreground">{cardCount} sipariş</span>
                             </div>
                             <div className="flex flex-col gap-0.5 items-end">
-                              <span className="font-semibold text-xs uppercase tracking-wide text-muted-foreground">{PERIOD_LABELS[period]} Toplamı</span>
+                              <span className="font-semibold text-xs uppercase tracking-wide text-muted-foreground">
+                                {period === "custom" ? periodLabel("custom", customStart, customEnd) : PERIOD_LABELS[period]} Toplamı
+                              </span>
                               <span className="font-bold text-lg text-primary">{formatCurrency(periodTotal)}</span>
                               <span className="text-xs text-muted-foreground">{courier.periodOrders.length} sipariş</span>
                             </div>
