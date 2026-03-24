@@ -355,6 +355,12 @@ export default function Orders() {
 
   const isToday = viewDate === todayStr();
 
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
   const handleDeleteOrder = async (id: number) => {
     setDeletingId(id);
     try {
@@ -836,7 +842,10 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
           <h1 className="text-3xl font-display font-bold text-foreground">Sipariş Yönetimi</h1>
           <div className="flex items-center gap-3 mt-1">
             {isToday ? (
-              <p className="text-muted-foreground">Bugün — {new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}</p>
+              <div>
+                <p className="text-muted-foreground">Bugün — {now.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}</p>
+                <p className="text-2xl font-bold tabular-nums text-foreground leading-tight">{now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <p className="text-amber-600 font-semibold">{new Date(viewDate + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}</p>
