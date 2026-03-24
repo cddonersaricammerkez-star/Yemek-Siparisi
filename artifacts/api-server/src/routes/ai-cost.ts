@@ -39,13 +39,25 @@ router.post("/ai/cost-analysis", async (req, res) => {
 
     const itemsWithCost = items.filter((i) => i.cost !== null);
 
-    const productLines = itemsWithCost
-      .sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0))
-      .map(
-        (i) =>
-          `• ${i.name} (${i.category}): Mevcut fiyat ₺${i.price.toFixed(2)}, Maliyet ₺${i.cost!.toFixed(2)}, Kâr marjı %${i.margin!.toFixed(1)}`
-      )
-      .join("\n");
+    const lossItems = itemsWithCost.filter((i) => (i.margin ?? 0) < 0);
+    const lowMarginItems = itemsWithCost.filter((i) => (i.margin ?? 0) >= 0 && (i.margin ?? 0) < 20);
+    const okItems = itemsWithCost.filter((i) => (i.margin ?? 0) >= 20 && (i.margin ?? 0) < 40);
+    const goodItems = itemsWithCost.filter((i) => (i.margin ?? 0) >= 40);
+
+    function productLine(i: typeof itemsWithCost[0], tag: string) {
+      return `• [${tag}] ${i.name} (${i.category}): Satış ₺${i.price.toFixed(2)}, Maliyet ₺${i.cost!.toFixed(2)}, Kâr marjı %${i.margin!.toFixed(1)}, Birim kâr ₺${i.profit!.toFixed(2)}`;
+    }
+
+    const productLines = [
+      lossItems.length > 0 ? "=== ZARAR EDEN ÜRÜNLER ===" : "",
+      ...lossItems.map((i) => productLine(i, "ZARAR EDİYOR")),
+      lowMarginItems.length > 0 ? "=== ÇOK AZ KÂR EDEN ÜRÜNLER (Marj < %20) ===" : "",
+      ...lowMarginItems.map((i) => productLine(i, "ÇOK AZ KÂR")),
+      okItems.length > 0 ? "=== ORTA MARJLI ÜRÜNLER (%20-%40) ===" : "",
+      ...okItems.map((i) => productLine(i, "ORTA")),
+      goodItems.length > 0 ? "=== İYİ MARJLI ÜRÜNLER (>%40) ===" : "",
+      ...goodItems.map((i) => productLine(i, "İYİ")),
+    ].filter(Boolean).join("\n");
 
     const salesLines = scheduleRows.length > 0
       ? scheduleRows
@@ -57,24 +69,29 @@ router.post("/ai/cost-analysis", async (req, res) => {
           .join("\n")
       : "Henüz satış verisi yok.";
 
-    const systemPrompt = `Sen ÇD Döner restoranının fiyatlandırma danışmanısın. Türkçe yazıyorsun. Ürün satış verileri ve maliyetlere göre her ürün için SOMUT fiyat önerileri sunuyorsun. Amacın: maksimum satış adedi ile maksimum kârlılığı dengelemek. Her öneride mutlaka rakam ver (₺ cinsinden fiyat önerisi). Kısa, net, uygulanabilir yaz.`;
+    const systemPrompt = `Sen ÇD Döner restoranının finansal danışmanısın. Türkçe yazıyorsun. Ürünlerin kâr/zarar durumunu NET ve AÇIK şekilde belirt. Özellikle:
+- Zarar eden ürünler için "Bu üründen ZARAR EDİYORSUNUZ" gibi uyarı ver
+- Çok düşük marjlı ürünler için "Bu üründen çok az kâr ediyorsunuz" de
+- İyi marjlı ürünler için "Bu ürün kârlı" tespiti yap
+- Her ürün için somut rakam ver (₺ cinsinden önerilen satış fiyatı)
+- Kısa, net, uygulanabilir yaz. Dramatik ol — sorun varsa açıkça söyle.`;
 
     const userPrompt = `Restoran: ÇD Döner
 
-**Aylık Satış Performansı (çok satandan az satana):**
+**Aylık Satış Performansı:**
 ${salesLines}
 
-**Ürün Maliyet & Fiyat Tablosu:**
+**Ürün Kâr/Zarar Tablosu:**
 ${productLines || "Maliyet girilmemiş ürünler var."}
 
-Görevin:
-1. En çok satılan ürünlerin fiyatlarını değerlendir — doğru fiyatlanmış mı?
-2. Az satılan ürünler için fiyat indirimi veya promosyon öner
-3. Düşük marjlı ürünler için ya fiyat artışı ya da maliyet düşürme öner
-4. Her ürün için NET bir fiyat önerisi ver (mevcut fiyat → önerilen fiyat)
-5. Hangi ürünleri öne çıkarmak gerektiğini söyle
+Görevin — ŞUNLARA ÖNCE BAK:
+1. 🔴 ZARAR EDEN ÜRÜNLER: Var mı? Varsa "Bu üründen zararda olduğunuzu" açıkça söyle. Fiyatı ne kadar artırmalı?
+2. 🟡 ÇOK AZ KÂR EDEN ÜRÜNLER: Marjı %20 altındakiler için "Bu üründen çok az kazanıyorsunuz" de. Ne yapmalı?
+3. 🟢 İYİ DURUMDAKI ÜRÜNLER: Kısa olarak tebrik et, varsa fiyat artışı fırsatı göster
+4. Satış verisine göre: En çok satılan ama zarar eden/az kâr eden ürün varsa özellikle vurgula — acil müdahale gerektirir
+5. Her sorunlu ürün için NET öneri: mevcut fiyat → önerilen fiyat (₺ cinsinden)
 
-ÖNEMLİ: Sadece maliyeti girilen ürünler için öneri yap. Her madde kısa ve somut olsun.`;
+ÖNEMLİ: Önce kritik sorunları söyle (zarar, düşük kâr), sonra önerilere geç. Maliyeti girilmemiş ürünler için yorum yapma.`;
 
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");

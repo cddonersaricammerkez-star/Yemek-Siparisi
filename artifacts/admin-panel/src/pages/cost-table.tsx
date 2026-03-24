@@ -313,24 +313,63 @@ function renderAiText(text: string) {
   return text.split("\n").map((line, i) => {
     const trimmed = line.trim();
     if (!trimmed) return <div key={i} className="h-2" />;
+
+    const isLossWarning = /zarar|zarardasın|zarar ediyorsunuz|zararda/i.test(trimmed);
+    const isLowProfitWarning = /çok az kâr|az kazanıyorsunuz|düşük marj|düşük kâr/i.test(trimmed);
+    const isProfitGood = /kârlı|iyi marj|iyi durum/i.test(trimmed);
+
     const isBullet = trimmed.startsWith("- ") || trimmed.startsWith("• ");
     const raw = isBullet ? trimmed.slice(2) : trimmed;
+
     const formatted = raw.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
       part.startsWith("**") && part.endsWith("**")
         ? <strong key={j} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
         : <span key={j}>{part}</span>
     );
+
     if (isBullet) {
+      const dotColor = isLossWarning
+        ? "text-red-500"
+        : isLowProfitWarning
+        ? "text-amber-500"
+        : isProfitGood
+        ? "text-green-500"
+        : "text-emerald-500";
+      const rowBg = isLossWarning
+        ? "bg-red-50/50 dark:bg-red-900/10 border-l-2 border-red-400 pl-2 rounded-r"
+        : isLowProfitWarning
+        ? "bg-amber-50/50 dark:bg-amber-900/10 border-l-2 border-amber-400 pl-2 rounded-r"
+        : "";
       return (
-        <div key={i} className="flex gap-2.5 items-start py-1 animate-in fade-in slide-in-from-left-2 duration-300">
-          <Tag className="mt-1 w-3 h-3 text-emerald-500 flex-shrink-0" />
+        <div key={i} className={`flex gap-2.5 items-start py-1 animate-in fade-in slide-in-from-left-2 duration-300 ${rowBg}`}>
+          <Tag className={`mt-1 w-3 h-3 flex-shrink-0 ${dotColor}`} />
           <p className="text-sm text-foreground/90 leading-relaxed">{formatted}</p>
         </div>
       );
     }
+
     if (trimmed.startsWith("#")) {
       return <p key={i} className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-3 mb-1">{trimmed.replace(/^#+\s*/, "")}</p>;
     }
+
+    if (isLossWarning && !isBullet) {
+      return (
+        <div key={i} className="flex items-center gap-2 bg-red-50 dark:bg-red-900/15 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2 my-1 animate-in fade-in duration-300">
+          <span className="text-base">🔴</span>
+          <p className="text-sm font-semibold text-red-700 dark:text-red-400 leading-relaxed">{formatted}</p>
+        </div>
+      );
+    }
+
+    if (isLowProfitWarning && !isBullet) {
+      return (
+        <div key={i} className="flex items-center gap-2 bg-amber-50 dark:bg-amber-900/15 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2 my-1 animate-in fade-in duration-300">
+          <span className="text-base">🟡</span>
+          <p className="text-sm font-semibold text-amber-700 dark:text-amber-400 leading-relaxed">{formatted}</p>
+        </div>
+      );
+    }
+
     return <p key={i} className="text-sm text-foreground/80 leading-relaxed py-0.5 animate-in fade-in duration-300">{formatted}</p>;
   });
 }
@@ -472,7 +511,7 @@ function AiPricingAdvisor({ items, costs }: {
           </div>
           <p className="text-sm text-muted-foreground font-medium">Satış verileri ve maliyetler analiz ediliyor…</p>
           <div className="flex flex-wrap justify-center gap-2">
-            {["Satışlar inceleniyor", "Fiyatlar karşılaştırılıyor", "Öneriler hazırlanıyor"].map((label, i) => (
+            {["Zarar eden ürünler tespit ediliyor", "Kâr marjları hesaplanıyor", "Öneriler hazırlanıyor"].map((label, i) => (
               <span
                 key={label}
                 className="text-xs bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 rounded-full px-3 py-1 font-medium animate-pulse"
