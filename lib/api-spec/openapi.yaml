@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Api
   version: 0.1.0
-  description: ÇD Döner Sipariş Uygulaması API
+  description: Yemek Sipariş Uygulaması API
 servers:
   - url: /api
     description: Base API path
@@ -13,8 +13,6 @@ tags:
     description: Restaurant operations
   - name: orders
     description: Order operations
-  - name: menu
-    description: Menu operations
 paths:
   /healthz:
     get:
@@ -109,159 +107,6 @@ paths:
                 items:
                   $ref: "#/components/schemas/OrderWithItems"
 
-  /orders/history:
-    get:
-      operationId: getOrderHistory
-      tags: [orders]
-      summary: Telefon numarasına göre sipariş geçmişi
-      parameters:
-        - name: phone
-          in: query
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Sipariş geçmişi
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/OrderWithItems"
-
-  /orders/{id}:
-    get:
-      operationId: getOrder
-      tags: [orders]
-      summary: Sipariş detayı
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Sipariş detayı
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrderWithItems"
-        "404":
-          description: Sipariş bulunamadı
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-
-  /orders/{id}/status:
-    patch:
-      operationId: updateOrderStatus
-      tags: [orders]
-      summary: Sipariş durumunu güncelle (admin)
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateOrderStatusRequest"
-      responses:
-        "200":
-          description: Durum güncellendi
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Order"
-        "404":
-          description: Sipariş bulunamadı
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-
-  /menu-items:
-    get:
-      operationId: listMenuItems
-      tags: [menu]
-      summary: Menü ürünlerini listele
-      parameters:
-        - name: restaurantId
-          in: query
-          required: false
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Menü listesi
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/MenuItem"
-    post:
-      operationId: createMenuItem
-      tags: [menu]
-      summary: Yeni menü ürünü ekle (admin)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateMenuItemRequest"
-      responses:
-        "201":
-          description: Ürün eklendi
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MenuItem"
-
-  /menu-items/{id}:
-    put:
-      operationId: updateMenuItem
-      tags: [menu]
-      summary: Menü ürünü güncelle (admin)
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateMenuItemRequest"
-      responses:
-        "200":
-          description: Ürün güncellendi
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MenuItem"
-    delete:
-      operationId: deleteMenuItem
-      tags: [menu]
-      summary: Menü ürünü sil (admin)
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "204":
-          description: Silindi
-
 components:
   schemas:
     HealthStatus:
@@ -328,36 +173,8 @@ components:
           nullable: true
         category:
           type: string
-        available:
-          type: boolean
       required:
         - id
-        - restaurantId
-        - name
-        - description
-        - price
-        - category
-        - available
-
-    CreateMenuItemRequest:
-      type: object
-      properties:
-        restaurantId:
-          type: integer
-        name:
-          type: string
-        description:
-          type: string
-        price:
-          type: number
-        imageUrl:
-          type: string
-          nullable: true
-        category:
-          type: string
-        available:
-          type: boolean
-      required:
         - restaurantId
         - name
         - description
@@ -404,8 +221,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderItem"
-        deliveryAddress:
-          type: string
         note:
           type: string
           nullable: true
@@ -418,18 +233,8 @@ components:
         - phoneNumber
         - restaurantId
         - items
-        - deliveryAddress
         - paymentMethod
         - totalPrice
-
-    UpdateOrderStatusRequest:
-      type: object
-      properties:
-        status:
-          type: string
-          enum: [pending, preparing, on-the-way, delivered, rejected]
-      required:
-        - status
 
     Order:
       type: object
@@ -440,8 +245,6 @@ components:
           type: string
         restaurantId:
           type: integer
-        deliveryAddress:
-          type: string
         note:
           type: string
           nullable: true
@@ -458,7 +261,6 @@ components:
         - id
         - phoneNumber
         - restaurantId
-        - deliveryAddress
         - paymentMethod
         - totalPrice
         - status
@@ -469,12 +271,12 @@ components:
         - $ref: "#/components/schemas/Order"
         - type: object
           properties:
+            restaurantName:
+              type: string
             items:
               type: array
               items:
                 $ref: "#/components/schemas/OrderItem"
-            restaurantName:
-              type: string
           required:
-            - items
             - restaurantName
+            - items

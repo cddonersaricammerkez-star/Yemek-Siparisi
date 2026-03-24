@@ -3,9 +3,9 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
+  FlatList,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +13,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
@@ -24,10 +25,9 @@ type PaymentMethod = "cash" | "card";
 
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
-  const { items, restaurantName, totalPrice, updateQuantity, clearCart, restaurantId } = useCart();
+  const { items, restaurantName, totalPrice, totalItems, updateQuantity, removeItem, clearCart, restaurantId } = useCart();
   const { phoneNumber } = useAuth();
 
-  const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [placing, setPlacing] = useState(false);
@@ -39,10 +39,6 @@ export default function CartScreen() {
     }
     if (!phoneNumber) {
       Alert.alert("Hata", "Giriş yapmanız gerekiyor.");
-      return;
-    }
-    if (address.trim().length < 5) {
-      Alert.alert("Adres Gerekli", "Lütfen teslimat adresinizi girin.");
       return;
     }
 
@@ -60,20 +56,21 @@ export default function CartScreen() {
             name: i.name,
             price: i.price,
           })),
-          deliveryAddress: address.trim(),
           note: note.trim() || null,
           paymentMethod,
           totalPrice,
         }),
       });
 
-      if (!response.ok) throw new Error("Sipariş oluşturulamadı");
+      if (!response.ok) {
+        throw new Error("Sipariş oluşturulamadı");
+      }
 
       const order = await response.json();
       clearCart();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace({ pathname: "/order-confirm", params: { orderId: order.id } });
-    } catch {
+    } catch (err) {
       Alert.alert("Hata", "Sipariş oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.");
     } finally {
       setPlacing(false);
@@ -81,7 +78,7 @@ export default function CartScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" && typeof window !== "undefined" && window.parent !== window ? 67 : 0) }]}>
+    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.iconBtn}>
@@ -95,22 +92,23 @@ export default function CartScreen() {
         <View style={styles.emptyWrap}>
           <Feather name="shopping-cart" size={56} color={C.textMuted} />
           <Text style={styles.emptyTitle}>Sepetiniz boş</Text>
-          <Text style={styles.emptySubtitle}>Menüden ürün ekleyin</Text>
+          <Text style={styles.emptySubtitle}>Restoranlardan ürün ekleyin</Text>
           <Pressable
             style={({ pressed }) => [styles.browseBtn, { opacity: pressed ? 0.9 : 1 }]}
             onPress={() => router.back()}
           >
-            <Text style={styles.browseBtnText}>Menüye Dön</Text>
+            <Text style={styles.browseBtnText}>Restoranları Gör</Text>
           </Pressable>
         </View>
       ) : (
-        <ScrollView
+        <KeyboardAwareScrollView
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: insets.bottom + 160 + (Platform.OS === "web" ? 34 : 0) },
           ]}
           keyboardShouldPersistTaps="handled"
+          bottomOffset={120}
           showsVerticalScrollIndicator={false}
         >
           {/* Restaurant Name */}
@@ -119,29 +117,7 @@ export default function CartScreen() {
             <Text style={styles.restaurantTagText}>{restaurantName}</Text>
           </View>
 
-          {/* Delivery Address */}
-          <View style={styles.addressBlock}>
-            <View style={styles.addressHeader}>
-              <Feather name="map-pin" size={15} color={C.tint} />
-              <Text style={styles.sectionLabel}>Teslimat Adresi</Text>
-              <View style={styles.requiredBadge}>
-                <Text style={styles.requiredBadgeText}>Zorunlu</Text>
-              </View>
-            </View>
-            <TextInput
-              style={[styles.addressInput, address.trim().length > 0 && styles.addressInputFilled]}
-              placeholder="Mahalle, sokak, bina no, kat, daire..."
-              placeholderTextColor={C.textMuted}
-              multiline
-              numberOfLines={3}
-              value={address}
-              onChangeText={setAddress}
-              textAlignVertical="top"
-            />
-          </View>
-
           {/* Cart Items */}
-          <Text style={styles.itemsLabel}>Sepetteki Ürünler</Text>
           {items.map((item) => (
             <View key={item.menuItemId} style={styles.cartItem}>
               <View style={styles.cartItemInfo}>
@@ -179,16 +155,18 @@ export default function CartScreen() {
           {/* Note */}
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Sipariş Notu (İsteğe Bağlı)</Text>
-            <TextInput
-              style={styles.noteInput}
-              placeholder="Özel isteklerinizi yazın..."
-              placeholderTextColor={C.textMuted}
-              multiline
-              numberOfLines={3}
-              value={note}
-              onChangeText={setNote}
-              textAlignVertical="top"
-            />
+            <View style={styles.noteWrap}>
+              <TextInput
+                style={styles.noteInput}
+                placeholder="Özel isteklerinizi yazın..."
+                placeholderTextColor={C.textMuted}
+                multiline
+                numberOfLines={3}
+                value={note}
+                onChangeText={setNote}
+                textAlignVertical="top"
+              />
+            </View>
           </View>
 
           {/* Payment Method */}
@@ -196,20 +174,44 @@ export default function CartScreen() {
             <Text style={styles.sectionLabel}>Ödeme Yöntemi</Text>
             <View style={styles.paymentRow}>
               <Pressable
-                style={[styles.paymentBtn, paymentMethod === "cash" && styles.paymentBtnActive]}
+                style={[
+                  styles.paymentBtn,
+                  paymentMethod === "cash" && styles.paymentBtnActive,
+                ]}
                 onPress={() => setPaymentMethod("cash")}
               >
-                <Feather name="dollar-sign" size={18} color={paymentMethod === "cash" ? "#fff" : C.textSecondary} />
-                <Text style={[styles.paymentBtnText, paymentMethod === "cash" && styles.paymentBtnTextActive]}>
+                <Feather
+                  name="dollar-sign"
+                  size={18}
+                  color={paymentMethod === "cash" ? "#fff" : C.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.paymentBtnText,
+                    paymentMethod === "cash" && styles.paymentBtnTextActive,
+                  ]}
+                >
                   Kapıda Nakit
                 </Text>
               </Pressable>
               <Pressable
-                style={[styles.paymentBtn, paymentMethod === "card" && styles.paymentBtnActive]}
+                style={[
+                  styles.paymentBtn,
+                  paymentMethod === "card" && styles.paymentBtnActive,
+                ]}
                 onPress={() => setPaymentMethod("card")}
               >
-                <Feather name="credit-card" size={18} color={paymentMethod === "card" ? "#fff" : C.textSecondary} />
-                <Text style={[styles.paymentBtnText, paymentMethod === "card" && styles.paymentBtnTextActive]}>
+                <Feather
+                  name="credit-card"
+                  size={18}
+                  color={paymentMethod === "card" ? "#fff" : C.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.paymentBtnText,
+                    paymentMethod === "card" && styles.paymentBtnTextActive,
+                  ]}
+                >
                   Kredi Kartı
                 </Text>
               </Pressable>
@@ -221,7 +223,7 @@ export default function CartScreen() {
             <Feather name="phone" size={14} color={C.textMuted} />
             <Text style={styles.phoneSummaryText}>Telefon: {phoneNumber}</Text>
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
 
       {/* Order Footer */}
@@ -237,7 +239,10 @@ export default function CartScreen() {
             <Text style={styles.totalPrice}>{totalPrice.toFixed(2)}₺</Text>
           </View>
           <Pressable
-            style={({ pressed }) => [styles.orderBtn, { opacity: pressed || placing ? 0.85 : 1 }]}
+            style={({ pressed }) => [
+              styles.orderBtn,
+              { opacity: pressed || placing ? 0.85 : 1 },
+            ]}
             onPress={handleOrder}
             disabled={placing}
           >
@@ -291,7 +296,7 @@ const styles = StyleSheet.create({
   },
   browseBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
   restaurantTag: {
     flexDirection: "row",
     alignItems: "center",
@@ -301,52 +306,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     alignSelf: "flex-start",
-    marginBottom: 2,
+    marginBottom: 4,
   },
   restaurantTagText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: C.tint },
-  addressBlock: {
-    backgroundColor: C.card,
-    borderRadius: 16,
-    padding: 14,
-    gap: 10,
-    borderWidth: 1.5,
-    borderColor: `${C.tint}35`,
-  },
-  addressHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  requiredBadge: {
-    backgroundColor: `${C.tint}15`,
-    borderRadius: 20,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginLeft: "auto",
-  },
-  requiredBadgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: C.tint },
-  addressInput: {
-    backgroundColor: C.backgroundSecondary,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: C.border,
-    padding: 12,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: C.text,
-    minHeight: 80,
-  },
-  addressInputFilled: {
-    borderColor: C.tint,
-    borderWidth: 1.5,
-  },
-  itemsLabel: {
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-    color: C.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
   cartItem: {
     backgroundColor: C.card,
     borderRadius: 14,
@@ -380,18 +342,20 @@ const styles = StyleSheet.create({
     minWidth: 20,
     textAlign: "center",
   },
-  section: { gap: 8 },
+  section: { gap: 8, marginTop: 8 },
   sectionLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text },
-  noteInput: {
+  noteWrap: {
     backgroundColor: C.card,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: C.border,
     padding: 12,
+  },
+  noteInput: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: C.text,
-    minHeight: 70,
+    minHeight: 72,
   },
   paymentRow: { flexDirection: "row", gap: 10 },
   paymentBtn: {
@@ -406,10 +370,18 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: C.border,
   },
-  paymentBtnActive: { backgroundColor: C.tint, borderColor: C.tint },
+  paymentBtnActive: {
+    backgroundColor: C.tint,
+    borderColor: C.tint,
+  },
   paymentBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: C.textSecondary },
   paymentBtnTextActive: { color: "#fff" },
-  phoneSummary: { flexDirection: "row", alignItems: "center", gap: 6 },
+  phoneSummary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+  },
   phoneSummaryText: { fontSize: 13, fontFamily: "Inter_400Regular", color: C.textMuted },
   footer: {
     position: "absolute",
@@ -423,7 +395,11 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     gap: 12,
   },
-  totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  totalRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   totalLabel: { fontSize: 15, fontFamily: "Inter_500Medium", color: C.textSecondary },
   totalPrice: { fontSize: 22, fontFamily: "Inter_700Bold", color: C.text },
   orderBtn: {

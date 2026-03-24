@@ -505,38 +505,6 @@ function updateManifests(manifests, timestamp, baseUrl, assetsByHash) {
   console.log("Manifests updated");
 }
 
-async function buildWebExport(domain) {
-  return new Promise((resolve, reject) => {
-    const env = {
-      ...process.env,
-      EXPO_PUBLIC_DOMAIN: domain,
-    };
-
-    const proc = spawn(
-      "pnpm",
-      ["exec", "expo", "export", "--platform", "web", "--output-dir", "web-export", "--no-bytecode"],
-      {
-        cwd: projectRoot,
-        env,
-        stdio: "inherit",
-      },
-    );
-
-    proc.on("exit", (code) => {
-      if (code === 0) {
-        console.log("Expo web build complete!");
-        resolve();
-      } else {
-        reject(new Error(`Expo web export failed with exit code ${code}`));
-      }
-    });
-
-    proc.on("error", (err) => {
-      reject(new Error(`Failed to start expo export: ${err.message}`));
-    });
-  });
-}
-
 async function main() {
   console.log("Building static Expo Go deployment...");
 
@@ -592,12 +560,7 @@ async function main() {
 
   if (metroProcess) {
     metroProcess.kill();
-    metroProcess = null;
   }
-
-  console.log("Building Expo web app...");
-  await buildWebExport(domain);
-
   process.exit(0);
 }
 

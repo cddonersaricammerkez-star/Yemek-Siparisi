@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,7 +16,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
-import { getRestaurantLogo } from "@/constants/restaurantAssets";
 import { useGetRestaurant } from "@workspace/api-client-react";
 import type { MenuItem } from "@workspace/api-client-react";
 
@@ -126,15 +124,7 @@ export default function RestaurantScreen() {
       {/* Restaurant Info */}
       <View style={styles.restaurantInfo}>
         <View style={styles.restaurantIconWrap}>
-          {getRestaurantLogo(restaurant.id) ? (
-            <Image
-              source={getRestaurantLogo(restaurant.id)!}
-              style={styles.restaurantLogoImage}
-              resizeMode="cover"
-            />
-          ) : (
-            <Feather name="coffee" size={32} color={C.tint} />
-          )}
+          <Feather name="coffee" size={32} color={C.tint} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.restaurantName}>{restaurant.name}</Text>
@@ -178,18 +168,8 @@ export default function RestaurantScreen() {
           }
           const mi = row.item;
           const qty = getQty(mi.id);
-          const imageUri = mi.imageUrl
-            ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/storage${mi.imageUrl}`
-            : null;
           return (
             <View style={styles.menuCard}>
-              {imageUri && (
-                <Image
-                  source={{ uri: imageUri }}
-                  style={styles.menuImage}
-                  resizeMode="cover"
-                />
-              )}
               <View style={styles.menuInfo}>
                 <Text style={styles.menuName}>{mi.name}</Text>
                 <Text style={styles.menuDesc} numberOfLines={2}>{mi.description}</Text>
@@ -314,11 +294,6 @@ const styles = StyleSheet.create({
     backgroundColor: `${C.tint}12`,
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
-  },
-  restaurantLogoImage: {
-    width: 70,
-    height: 70,
   },
   restaurantName: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text, marginBottom: 4 },
   restaurantDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginBottom: 8 },
@@ -346,7 +321,6 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1,
   },
-  menuImage: { width: 72, height: 72, borderRadius: 10, marginRight: 12 },
   menuInfo: { flex: 1, marginRight: 12 },
   menuName: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.text, marginBottom: 3 },
   menuDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginBottom: 6 },

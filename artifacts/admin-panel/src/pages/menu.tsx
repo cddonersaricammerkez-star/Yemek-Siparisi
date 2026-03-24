@@ -1,11 +1,11 @@
 import { useState, useRef } from "react";
-import { 
-  useListMenuItems, 
-  useCreateMenuItem, 
-  useUpdateMenuItem, 
-  useDeleteMenuItem, 
-  getListMenuItemsQueryKey 
-} from "@workspace/api-client-react";
+import {
+  useListMenuItems,
+  useCreateMenuItem,
+  useUpdateMenuItem,
+  useDeleteMenuItem,
+  getListMenuItemsQueryKey,
+} from "@/hooks/use-menu-items";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
 import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent } from "lucide-react";

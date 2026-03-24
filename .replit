@@ -1,36 +1,26 @@
-modules = ["nodejs-24", "postgresql-16"]
+modules = ["nodejs-24"]
 
-  [[artifacts]]
-  id = "artifacts/api-server"
+[[artifacts]]
+id = "artifacts/api-server"
 
-  [[artifacts]]
-  id = "artifacts/admin-panel"
+[[artifacts]]
+id = "artifacts/mockup-sandbox"
 
-  [[artifacts]]
-  id = "artifacts/courier-panel"
+[deployment]
+router = "application"
+deploymentTarget = "autoscale"
 
-  [[artifacts]]
-  id = "artifacts/mobile"
+[deployment.postBuild]
+args = ["pnpm", "store", "prune"]
+env = { "CI" = "true" }
 
-  [deployment]
-  router = "application"
-  deploymentTarget = "autoscale"
+[workflows]
+runButton = "Project"
 
-  [deployment.postBuild]
-  args = ["pnpm", "store", "prune"]
-  env = { "CI" = "true" }
-
-  [workflows]
-  runButton = "Project"
-
-  [agent]
-  stack = "PNPM_WORKSPACE"
+[agent]
+stack = "PNPM_WORKSPACE"
 expertMode = true
 
-  [postMerge]
-  path = "scripts/post-merge.sh"
-  timeoutMs = 20000
-
-  [nix]
-  channel = "stable-25_05"
-  
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 20000

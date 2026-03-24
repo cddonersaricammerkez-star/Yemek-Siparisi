@@ -142,6 +142,36 @@ export const adminUsersTable = pgTable("admin_users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const ratingsTable = pgTable("ratings", {
+  id: serial("id").primaryKey(),
+  rating: integer("rating").notNull(),
+  orderId: integer("order_id").references(() => ordersTable.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const courierRatingsTable = pgTable("courier_ratings", {
+  id: serial("id").primaryKey(),
+  courierId: integer("courier_id").notNull().references(() => couriersTable.id),
+  rating: integer("rating").notNull(),
+  orderId: integer("order_id").references(() => ordersTable.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const courierNotificationsTable = pgTable("courier_notifications", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  courierId: integer("courier_id").references(() => couriersTable.id),
+  message: text("message").notNull(),
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+});
+
+export const courierNotificationReadsTable = pgTable("courier_notification_reads", {
+  id: serial("id").primaryKey(),
+  notificationId: integer("notification_id").notNull().references(() => courierNotificationsTable.id),
+  courierId: integer("courier_id").notNull().references(() => couriersTable.id),
+  readAt: timestamp("read_at").defaultNow().notNull(),
+});
+
 export const insertAdminUserSchema = createInsertSchema(adminUsersTable).omit({ id: true, createdAt: true });
 export type AdminUser = typeof adminUsersTable.$inferSelect;
 

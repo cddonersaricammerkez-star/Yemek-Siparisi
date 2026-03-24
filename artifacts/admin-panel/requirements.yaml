@@ -1,9 +1,0 @@
-packages:
-  "recharts": "For accounting dashboard charts and data visualization"
-  "date-fns": "For date manipulation and timeframe filtering in accounting"
-  "date-fns/locale": "For Turkish locale date formatting"
-  "framer-motion": "For page transitions and smooth list animations"
-  "lucide-react": "For beautiful UI icons"
-  "@hookform/resolvers": "For Zod validation with React Hook Form"
-  "react-hook-form": "For robust form state management"
-  "zod": "For schema validation in forms"

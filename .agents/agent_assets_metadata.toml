@@ -1,8 +1,0 @@
-uploads = []
-generated = []
-
-[[outputs]]
-id = "ndD8iYGbR-si2mC9-mW2M"
-uri = "file://GizlilikPolitikasi.md"
-type = "text"
-title = "ÇD Döner GO — Gizlilik Politikası"

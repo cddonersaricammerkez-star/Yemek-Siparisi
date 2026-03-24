@@ -1,9 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, restaurantsTable, menuItemsTable } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
-import { z } from "zod";
-
-const RESTAURANT_ID = 3;
+import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -38,7 +35,7 @@ router.get("/restaurants/:id", async (req, res) => {
     const menuItems = await db
       .select()
       .from(menuItemsTable)
-      .where(and(eq(menuItemsTable.restaurantId, id), eq(menuItemsTable.available, true)))
+      .where(eq(menuItemsTable.restaurantId, id))
       .orderBy(menuItemsTable.category, menuItemsTable.id);
 
     res.json({ ...restaurant, menuItems });
@@ -47,67 +44,69 @@ router.get("/restaurants/:id", async (req, res) => {
   }
 });
 
-/* ── Collection PIN endpoints ──────────────────────────── */
-
-router.get("/collection-pin/status", async (_req, res) => {
+router.get("/restaurants/:id/menu-items", async (req, res) => {
   try {
-    const [row] = await db
-      .select({ collectionPin: restaurantsTable.collectionPin })
-      .from(restaurantsTable)
-      .where(eq(restaurantsTable.id, RESTAURANT_ID))
-      .limit(1);
-    res.json({ hasPin: !!(row?.collectionPin) });
-  } catch {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ error: "Geçersiz restoran ID" });
+      return;
+    }
+    const items = await db
+      .select()
+      .from(menuItemsTable)
+      .where(eq(menuItemsTable.restaurantId, id))
+      .orderBy(menuItemsTable.category, menuItemsTable.id);
+    res.json(items);
+  } catch (err) {
     res.status(500).json({ error: "Sunucu hatası" });
   }
 });
 
-router.post("/collection-pin/verify", async (req, res) => {
-  const schema = z.object({ pin: z.string().length(4) });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Geçersiz PIN" });
-    return;
-  }
+router.post("/menu-items", async (req, res) => {
   try {
-    const [row] = await db
-      .select({ collectionPin: restaurantsTable.collectionPin })
-      .from(restaurantsTable)
-      .where(eq(restaurantsTable.id, RESTAURANT_ID))
-      .limit(1);
-    res.json({ valid: row?.collectionPin === parsed.data.pin });
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
+    const data = req.body?.data ?? req.body;
+    const [item] = await db.insert(menuItemsTable).values(data).returning();
+    res.status(201).json(item);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
   }
 });
 
-router.put("/collection-pin", async (req, res) => {
-  const schema = z.object({ pin: z.string().length(4).regex(/^\d{4}$/) });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "PIN 4 rakamdan oluşmalıdır" });
-    return;
-  }
+router.patch("/menu-items/:id", async (req, res) => {
   try {
-    await db
-      .update(restaurantsTable)
-      .set({ collectionPin: parsed.data.pin })
-      .where(eq(restaurantsTable.id, RESTAURANT_ID));
-    res.json({ success: true });
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ error: "Geçersiz ID" });
+      return;
+    }
+    const data = req.body?.data ?? req.body;
+    const { id: _id, createdAt: _c, restaurantId: _r, ...updateData } = data;
+    const [item] = await db
+      .update(menuItemsTable)
+      .set(updateData)
+      .where(eq(menuItemsTable.id, id))
+      .returning();
+    if (!item) {
+      res.status(404).json({ error: "Ürün bulunamadı" });
+      return;
+    }
+    res.json(item);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
   }
 });
 
-router.delete("/collection-pin", async (_req, res) => {
+router.delete("/menu-items/:id", async (req, res) => {
   try {
-    await db
-      .update(restaurantsTable)
-      .set({ collectionPin: null })
-      .where(eq(restaurantsTable.id, RESTAURANT_ID));
-    res.json({ success: true });
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ error: "Geçersiz ID" });
+      return;
+    }
+    await db.delete(menuItemsTable).where(eq(menuItemsTable.id, id));
+    res.status(204).send();
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
   }
 });
 
