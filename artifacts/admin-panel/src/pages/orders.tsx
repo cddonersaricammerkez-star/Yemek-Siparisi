@@ -737,7 +737,7 @@ export default function Orders() {
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Courier New',monospace;font-size:${fs}px;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word;overflow-wrap:break-word}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;font-weight:600;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word;overflow-wrap:break-word}
   .center{text-align:center}
   .title{font-size:${fs + 8}px;font-weight:900;letter-spacing:2px}
   .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
