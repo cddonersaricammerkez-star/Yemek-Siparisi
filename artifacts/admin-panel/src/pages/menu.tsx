@@ -84,6 +84,7 @@ export default function Menu() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsedCats, setCollapsedCats] = useState<Set<string>>(new Set());
   const [collapsedInactive, setCollapsedInactive] = useState<Set<string>>(new Set());
+  const [categoryToggleLoading, setCategoryToggleLoading] = useState<Set<string>>(new Set());
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
@@ -182,6 +183,26 @@ export default function Menu() {
     });
   };
 
+  const toggleCategoryAvailability = async (category: string, currentItems: any[]) => {
+    const allActive = currentItems.every(i => i.available);
+    const targetAvailable = !allActive;
+    setCategoryToggleLoading(prev => new Set(prev).add(category));
+    try {
+      const res = await fetch(`${API}/menu-items/category-availability`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: 3, category, available: targetAvailable }),
+      });
+      if (!res.ok) throw new Error();
+      invalidate();
+      toast({ title: targetAvailable ? `"${category}" ürünleri aktif edildi` : `"${category}" ürünleri pasif edildi` });
+    } catch {
+      toast({ title: "Hata", description: "Durum güncellenemedi.", variant: "destructive" });
+    } finally {
+      setCategoryToggleLoading(prev => { const n = new Set(prev); n.delete(category); return n; });
+    }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -266,17 +287,20 @@ export default function Menu() {
             const colorClass = getCategoryColor(category, catIdx);
             const activeCount = activeItems.length;
 
+            const allActive = items.every(i => i.available);
+            const isCatLoading = categoryToggleLoading.has(category);
+
             return (
               <div
                 key={category}
                 className="bg-card border border-border/60 rounded-2xl overflow-hidden shadow-subtle"
               >
                 {/* Category Header */}
-                <button
-                  onClick={() => toggleCategory(category)}
-                  className="w-full flex items-center justify-between px-5 py-4 hover:bg-secondary/30 transition-colors text-left"
-                >
-                  <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between pr-3">
+                  <button
+                    onClick={() => toggleCategory(category)}
+                    className="flex-1 flex items-center gap-3 px-5 py-4 hover:bg-secondary/30 transition-colors text-left"
+                  >
                     {isCollapsed
                       ? <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                       : <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
@@ -292,9 +316,27 @@ export default function Menu() {
                         · {items.length - activeCount} pasif
                       </span>
                     )}
-                  </div>
-
-                </button>
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); toggleCategoryAvailability(category, items); }}
+                    disabled={isCatLoading}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50 flex-shrink-0 ${
+                      allActive
+                        ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950/30"
+                        : "border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                    }`}
+                    title={allActive ? "Tüm ürünleri pasif yap" : "Tüm ürünleri aktif yap"}
+                  >
+                    {isCatLoading ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : allActive ? (
+                      <EyeOff className="w-3 h-3" />
+                    ) : (
+                      <Eye className="w-3 h-3" />
+                    )}
+                    {allActive ? "Ürünleri Kapat" : "Ürünleri Aç"}
+                  </button>
+                </div>
 
                 {/* Items Table */}
                 <AnimatePresence initial={false}>

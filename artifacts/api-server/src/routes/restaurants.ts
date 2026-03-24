@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, restaurantsTable, menuItemsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
+import { z } from "zod";
 
 const router: IRouter = Router();
 
@@ -69,6 +70,33 @@ router.post("/menu-items", async (req, res) => {
     res.status(201).json(item);
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
+  }
+});
+
+router.patch("/menu-items/category-availability", async (req, res) => {
+  try {
+    const parsed = z.object({
+      restaurantId: z.number().int().positive(),
+      category: z.string().min(1),
+      available: z.boolean(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const { restaurantId, category, available } = parsed.data;
+    await db
+      .update(menuItemsTable)
+      .set({ available })
+      .where(
+        and(
+          eq(menuItemsTable.restaurantId, restaurantId),
+          eq(menuItemsTable.category, category)
+        )
+      );
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
   }
 });
 
