@@ -237,7 +237,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         <div className="p-8 flex items-center gap-3 border-b border-sidebar-border/50">
           <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-11 h-11 object-contain flex-shrink-0" />
           <div>
-            <h1 className="text-xl font-bold text-sidebar-foreground tracking-tight leading-none">ÇD Döner GO</h1>
+            <h1 className="text-xl font-bold text-sidebar-foreground tracking-tight leading-none">ÇD-GO</h1>
             <p className="text-xs text-sidebar-foreground/60 mt-1 font-medium">Admin Paneli</p>
           </div>
         </div>
@@ -280,7 +280,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                 <div className="flex items-center gap-3">
                   <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-10 h-10 object-contain flex-shrink-0" />
                   <div>
-                    <h1 className="text-lg font-bold text-sidebar-foreground leading-none">ÇD Döner GO</h1>
+                    <h1 className="text-lg font-bold text-sidebar-foreground leading-none">ÇD-GO</h1>
                     <p className="text-xs text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
                   </div>
                 </div>
