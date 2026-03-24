@@ -69,15 +69,21 @@ export default function CartScreen() {
       });
 
       if (!response.ok) {
-        throw new Error("Sipariş oluşturulamadı");
+        let errorMsg = "Sipariş oluşturulamadı.";
+        try {
+          const errBody = await response.json();
+          if (errBody?.error) errorMsg = errBody.error;
+        } catch {}
+        Alert.alert("Hata", `${errorMsg} (${response.status})`);
+        return;
       }
 
       const order = await response.json();
       clearCart();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace({ pathname: "/order-confirm", params: { orderId: order.id } });
-    } catch (err) {
-      Alert.alert("Hata", "Sipariş oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.");
+    } catch (err: any) {
+      Alert.alert("Hata", err?.message ?? "Sipariş oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.");
     } finally {
       setPlacing(false);
     }
