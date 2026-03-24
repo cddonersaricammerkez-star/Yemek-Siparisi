@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, ordersTable, restaurantsTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { db, ordersTable, restaurantsTable, couriersTable } from "@workspace/db";
+import { eq, desc, and, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -16,10 +16,57 @@ const createOrderSchema = z.object({
   phoneNumber: z.string().min(10),
   restaurantId: z.number().int(),
   items: z.array(orderItemSchema).min(1),
+  deliveryAddress: z.string().min(5),
   note: z.string().nullable().optional(),
   paymentMethod: z.enum(["cash", "card"]),
   totalPrice: z.number().positive(),
 });
+
+const orderWithItemsSelect = {
+  id: ordersTable.id,
+  dailyNumber: ordersTable.dailyNumber,
+  phoneNumber: ordersTable.phoneNumber,
+  restaurantId: ordersTable.restaurantId,
+  restaurantName: restaurantsTable.name,
+  courierId: ordersTable.courierId,
+  items: ordersTable.items,
+  deliveryAddress: ordersTable.deliveryAddress,
+  note: ordersTable.note,
+  paymentMethod: ordersTable.paymentMethod,
+  totalPrice: ordersTable.totalPrice,
+  status: ordersTable.status,
+  rejectionReason: ordersTable.rejectionReason,
+  adminUpdated: ordersTable.adminUpdated,
+  courierRejectionReason: ordersTable.courierRejectionReason,
+  courierRejectedAt: ordersTable.courierRejectedAt,
+  pendingCourierRejection: ordersTable.pendingCourierRejection,
+  estimatedDeliveryMinutes: ordersTable.estimatedDeliveryMinutes,
+  acceptedAt: ordersTable.acceptedAt,
+  departedAt: ordersTable.departedAt,
+  deliveredAt: ordersTable.deliveredAt,
+  createdAt: ordersTable.createdAt,
+};
+
+// UTC+3 İstanbul — sabit offset, DST yok
+const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+// Şu anki İstanbul tarihini "YYYY-MM-DD" formatında döndürür
+function todayIstanbul(): string {
+  const now = new Date();
+  const ist = new Date(now.getTime() + ISTANBUL_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(ist.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// "YYYY-MM-DD" (İstanbul yerel tarihi) için UTC start/end döndürür
+function dayRange(dateStr: string): { start: Date; end: Date } {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  // İstanbul'da o günün başlangıcı = UTC midnight - 3 saat
+  const startMs = Date.UTC(y, m - 1, d, 0, 0, 0) - ISTANBUL_OFFSET_MS;
+  return { start: new Date(startMs), end: new Date(startMs + 24 * 60 * 60 * 1000) };
+}
 
 router.post("/orders", async (req, res) => {
   try {
@@ -30,12 +77,23 @@ router.post("/orders", async (req, res) => {
     }
 
     const data = parsed.data;
+    const { start, end } = dayRange(todayIstanbul());
+
+    const [countResult] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(ordersTable)
+      .where(and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)));
+
+    const dailyNumber = Number(countResult?.count ?? 0) + 1;
+
     const [order] = await db
       .insert(ordersTable)
       .values({
+        dailyNumber,
         phoneNumber: data.phoneNumber,
         restaurantId: data.restaurantId,
         items: data.items,
+        deliveryAddress: data.deliveryAddress,
         note: data.note ?? null,
         paymentMethod: data.paymentMethod,
         totalPrice: data.totalPrice,
@@ -44,32 +102,377 @@ router.post("/orders", async (req, res) => {
       .returning();
 
     res.status(201).json(order);
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
 });
 
-router.get("/orders/admin", async (_req, res) => {
+// GET /api/orders/admin?date=YYYY-MM-DD (default: today)
+router.get("/orders/admin", async (req, res) => {
   try {
+    const dateParam = req.query.date as string | undefined;
+
+    let whereClause;
+    if (dateParam === "all") {
+      whereClause = undefined;
+    } else {
+      const dateStr = dateParam || todayIstanbul();
+      const { start, end } = dayRange(dateStr);
+      whereClause = and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end));
+    }
+
     const orders = await db
       .select({
-        id: ordersTable.id,
-        phoneNumber: ordersTable.phoneNumber,
-        restaurantId: ordersTable.restaurantId,
-        restaurantName: restaurantsTable.name,
-        items: ordersTable.items,
-        note: ordersTable.note,
-        paymentMethod: ordersTable.paymentMethod,
-        totalPrice: ordersTable.totalPrice,
-        status: ordersTable.status,
-        createdAt: ordersTable.createdAt,
+        ...orderWithItemsSelect,
+        courierFirstName: couriersTable.firstName,
+        courierLastName: couriersTable.lastName,
+        courierPhone: couriersTable.phone,
       })
       .from(ordersTable)
       .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
+      .where(whereClause)
       .orderBy(desc(ordersTable.createdAt));
 
     res.json(orders);
-  } catch (err) {
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// GET /api/orders/admin/days — list of past days with order counts
+router.get("/orders/admin/days", async (_req, res) => {
+  try {
+    const rows = await db.execute(sql`
+      SELECT
+        DATE(created_at AT TIME ZONE 'Europe/Istanbul') AS date,
+        COUNT(*) AS total,
+        SUM(total_price) AS revenue
+      FROM orders
+      WHERE restaurant_id = 3
+      GROUP BY DATE(created_at AT TIME ZONE 'Europe/Istanbul')
+      ORDER BY date DESC
+    `);
+    res.json(rows.rows);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/orders/history", async (req, res) => {
+  try {
+    const phone = req.query.phone as string;
+    if (!phone) {
+      res.status(400).json({ error: "Telefon numarası gerekli" });
+      return;
+    }
+    const orders = await db
+      .select({
+        ...orderWithItemsSelect,
+        courierFirstName: couriersTable.firstName,
+        courierLastName: couriersTable.lastName,
+        courierPhone: couriersTable.phone,
+      })
+      .from(ordersTable)
+      .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
+      .where(eq(ordersTable.phoneNumber, phone))
+      .orderBy(desc(ordersTable.createdAt));
+    res.json(orders);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/orders/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [order] = await db
+      .select({
+        ...orderWithItemsSelect,
+        courierFirstName: couriersTable.firstName,
+        courierLastName: couriersTable.lastName,
+        courierPhone: couriersTable.phone,
+      })
+      .from(ordersTable)
+      .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
+      .where(eq(ordersTable.id, id));
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/payment-method", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({ paymentMethod: z.enum(["cash", "card"]) }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz ödeme yöntemi" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ paymentMethod: parsed.data.paymentMethod })
+      .where(and(eq(ordersTable.id, id), eq(ordersTable.status, "delivered")))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı veya teslim edilmemiş" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/edit", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      deliveryAddress: z.string().min(1).optional(),
+      totalPrice: z.number().positive().optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const updates: Record<string, unknown> = { adminUpdated: true };
+    if (parsed.data.deliveryAddress !== undefined) updates.deliveryAddress = parsed.data.deliveryAddress;
+    if (parsed.data.totalPrice !== undefined) updates.totalPrice = parsed.data.totalPrice;
+
+    const [order] = await db
+      .update(ordersTable)
+      .set(updates)
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/status", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      status: z.enum(["pending", "preparing", "on-the-way", "delivered", "rejected"]),
+      rejectionReason: z.string().optional(),
+      paymentMethod: z.enum(["cash", "card"]).optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz durum" });
+      return;
+    }
+    const now = new Date();
+    const timestampFields: Record<string, Date | null> = {};
+    if (parsed.data.status === "preparing") timestampFields.acceptedAt = now;
+    if (parsed.data.status === "on-the-way") timestampFields.departedAt = now;
+    if (parsed.data.status === "delivered") timestampFields.deliveredAt = now;
+
+    const [order] = await db
+      .update(ordersTable)
+      .set({
+        status: parsed.data.status,
+        rejectionReason: parsed.data.rejectionReason ?? null,
+        ...timestampFields,
+        ...(parsed.data.status === "delivered" && parsed.data.paymentMethod
+          ? { paymentMethod: parsed.data.paymentMethod }
+          : {}),
+      })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/estimated-delivery", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      estimatedDeliveryMinutes: z.number().int().min(5).max(180).nullable(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ estimatedDeliveryMinutes: parsed.data.estimatedDeliveryMinutes })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/assign-courier", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      courierId: z.number().int().nullable(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ courierId: parsed.data.courierId })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/orders/:id/courier-reject", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      courierId: z.number().int(),
+      courierRejectionReason: z.string().optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current || current.courierId !== parsed.data.courierId) {
+      res.status(403).json({ error: "Bu siparişe erişim yetkiniz yok" });
+      return;
+    }
+    // Kurye ID'sini kaldırmıyoruz — sadece onay bekliyor olarak işaretliyoruz
+    const [order] = await db
+      .update(ordersTable)
+      .set({
+        courierRejectionReason: parsed.data.courierRejectionReason ?? null,
+        courierRejectedAt: new Date(),
+        pendingCourierRejection: true,
+      })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Admin kurye red isteğini onaylar → sipariş iptal edilir
+router.patch("/orders/:id/approve-courier-rejection", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({
+        status: "rejected",
+        courierId: null,
+        pendingCourierRejection: false,
+        rejectionReason: current.courierRejectionReason ?? "Kurye talebi",
+      })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Admin kurye red isteğini reddeder → sipariş kuryede kalmaya devam eder
+router.patch("/orders/:id/deny-courier-rejection", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({
+        pendingCourierRejection: false,
+        courierRejectionReason: null,
+        courierRejectedAt: null,
+      })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Kurye: Teslim edilmiş siparişin fiyatını bir kez değiştir
+router.patch("/orders/:id/total-price", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({ totalPrice: z.number().positive() }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz fiyat" });
+      return;
+    }
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    if (current.status !== "delivered") {
+      res.status(400).json({ error: "Sadece teslim edilmiş siparişlerin fiyatı değiştirilebilir" });
+      return;
+    }
+    if (current.priceEdited) {
+      res.status(400).json({ error: "Bu siparişin fiyatı zaten bir kez değiştirildi" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ totalPrice: parsed.data.totalPrice, priceEdited: true })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.delete("/orders/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+    const [deleted] = await db.delete(ordersTable).where(eq(ordersTable.id, id)).returning({ id: ordersTable.id });
+    if (!deleted) { res.status(404).json({ error: "Sipariş bulunamadı" }); return; }
+    res.json({ success: true });
+  } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
 });

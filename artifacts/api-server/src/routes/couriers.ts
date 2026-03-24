@@ -1,0 +1,243 @@
+import { Router, type IRouter } from "express";
+import { db, couriersTable, ordersTable, cashCollectionsTable } from "@workspace/db";
+import { eq, desc, gte, lt, and } from "drizzle-orm";
+import { z } from "zod";
+
+const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+function todayIstanbul(): string {
+  const now = new Date(Date.now() + ISTANBUL_OFFSET_MS);
+  return now.toISOString().slice(0, 10);
+}
+
+function dayRange(dateStr: string): { start: Date; end: Date } {
+  const start = new Date(`${dateStr}T00:00:00.000Z`);
+  start.setTime(start.getTime() - ISTANBUL_OFFSET_MS);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { start, end };
+}
+
+const router: IRouter = Router();
+
+const courierSchema = z.object({
+  firstName: z.string().min(2),
+  lastName: z.string().min(2),
+  phone: z.string().min(10),
+  isActive: z.boolean().optional().default(true),
+});
+
+router.get("/couriers", async (_req, res) => {
+  try {
+    const couriers = await db
+      .select()
+      .from(couriersTable)
+      .orderBy(desc(couriersTable.createdAt));
+    res.json(couriers);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.post("/couriers", async (req, res) => {
+  try {
+    const parsed = courierSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz kurye verisi" });
+      return;
+    }
+    const [courier] = await db.insert(couriersTable).values(parsed.data).returning();
+    res.status(201).json(courier);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.put("/couriers/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = courierSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [courier] = await db
+      .update(couriersTable)
+      .set(parsed.data)
+      .where(eq(couriersTable.id, id))
+      .returning();
+    if (!courier) {
+      res.status(404).json({ error: "Kurye bulunamadı" });
+      return;
+    }
+    res.json(courier);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.delete("/couriers/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    await db.delete(couriersTable).where(eq(couriersTable.id, id));
+    res.status(204).end();
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/couriers/login", async (req, res) => {
+  try {
+    const phone = req.query.phone as string;
+    if (!phone) {
+      res.status(400).json({ error: "Telefon numarası gerekli" });
+      return;
+    }
+    const [courier] = await db
+      .select()
+      .from(couriersTable)
+      .where(eq(couriersTable.phone, phone));
+    if (!courier) {
+      res.status(404).json({ error: "Kurye bulunamadı" });
+      return;
+    }
+    if (!courier.isActive) {
+      res.status(403).json({ error: "Hesabınız aktif değil" });
+      return;
+    }
+    res.json(courier);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/couriers/:id/orders", async (req, res) => {
+  try {
+    const courierId = Number(req.params.id);
+    const isHistory = req.query.history === "true";
+    const { start, end } = dayRange(todayIstanbul());
+
+    const whereClause = isHistory
+      ? and(eq(ordersTable.courierId, courierId), lt(ordersTable.createdAt, start))
+      : and(eq(ordersTable.courierId, courierId), gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end));
+
+    const orders = await db
+      .select()
+      .from(ordersTable)
+      .where(whereClause)
+      .orderBy(desc(ordersTable.createdAt));
+    res.json(orders);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Kurye nakit özeti: tahsil edilmiş, bekleyen bakiye
+router.get("/couriers/:id/cash-summary", async (req, res) => {
+  try {
+    const courierId = Number(req.params.id);
+
+    // Bugünün başlangıcı (UTC gece yarısı)
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const allOrders = await db
+      .select()
+      .from(ordersTable)
+      .where(eq(ordersTable.courierId, courierId));
+
+    // Sadece bugün teslim edilen siparişler
+    const todayDelivered = allOrders.filter(
+      o => o.status === "delivered" && new Date(o.createdAt) >= todayStart
+    );
+    const cashEarned = todayDelivered
+      .filter(o => o.paymentMethod === "cash")
+      .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
+    const cardEarned = todayDelivered
+      .filter(o => o.paymentMethod === "card")
+      .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
+
+    const allCollections = await db
+      .select()
+      .from(cashCollectionsTable)
+      .where(eq(cashCollectionsTable.courierId, courierId))
+      .orderBy(desc(cashCollectionsTable.collectedAt));
+
+    // Sadece bugünkü tahsilatlar → bekleyen bakiye hesabı
+    const todayCollections = allCollections.filter(
+      c => new Date(c.collectedAt) >= todayStart
+    );
+    const cashCollected = todayCollections
+      .filter(c => c.paymentType === "cash")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
+    const cardCollected = todayCollections
+      .filter(c => c.paymentType === "card")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
+
+    // Tüm zamanların toplam tahsilatı — bilgi amaçlı
+    const totalCashCollected = allCollections
+      .filter(c => c.paymentType === "cash")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
+    const totalCardCollected = allCollections
+      .filter(c => c.paymentType === "card")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
+
+    res.json({
+      cashEarned,
+      cashCollected,
+      pendingCash: Math.max(0, cashEarned - cashCollected),
+      cardEarned,
+      cardCollected,
+      pendingCard: Math.max(0, cardEarned - cardCollected),
+      totalCashCollected,
+      totalCardCollected,
+      recentCollections: allCollections.slice(0, 10),
+    });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Admin kurye tahsilatı kaydeder (nakit veya kart)
+router.post("/couriers/:id/collect-cash", async (req, res) => {
+  try {
+    const courierId = Number(req.params.id);
+    const parsed = z.object({
+      amount: z.number().positive(),
+      paymentType: z.enum(["cash", "card"]).default("cash"),
+      note: z.string().optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz tutar" });
+      return;
+    }
+    const [collection] = await db
+      .insert(cashCollectionsTable)
+      .values({
+        courierId,
+        paymentType: parsed.data.paymentType,
+        amount: parsed.data.amount,
+        note: parsed.data.note ?? null,
+      })
+      .returning();
+    res.json(collection);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Kurye tahsilat geçmişi (admin)
+router.get("/couriers/:id/collections", async (req, res) => {
+  try {
+    const courierId = Number(req.params.id);
+    const collections = await db
+      .select()
+      .from(cashCollectionsTable)
+      .where(eq(cashCollectionsTable.courierId, courierId))
+      .orderBy(desc(cashCollectionsTable.collectedAt));
+    res.json(collections);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+export default router;
