@@ -201,7 +201,7 @@ function PuanlamaTab() {
             Henüz kurye kaydı bulunmuyor
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex flex-col gap-4">
             {courierStats.map((c) => (
               <RatingCard
                 key={c.id}
