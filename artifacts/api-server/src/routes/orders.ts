@@ -545,6 +545,60 @@ router.patch("/orders/:id/total-price", async (req, res) => {
   }
 });
 
+router.post("/orders/:id/add-items", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+
+    const bodySchema = z.object({
+      items: z.array(orderItemSchema).min(1),
+    });
+    const parsed = bodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz ürün verisi" });
+      return;
+    }
+
+    const [current] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+    if (!current) {
+      res.status(404).json({ error: "Sipariş bulunamadı" }); return;
+    }
+    if (current.status === "delivered" || current.status === "rejected") {
+      res.status(400).json({ error: "Teslim edilmiş veya iptal edilmiş siparişe ürün eklenemez" }); return;
+    }
+
+    const existingItems: any[] = Array.isArray(current.items) ? current.items : [];
+    const newItems = [...existingItems];
+
+    for (const incoming of parsed.data) {
+      const idx = newItems.findIndex((it: any) => it.menuItemId === incoming.menuItemId);
+      if (idx >= 0) {
+        newItems[idx] = { ...newItems[idx], quantity: newItems[idx].quantity + incoming.quantity };
+      } else {
+        newItems.push(incoming);
+      }
+    }
+
+    const newTotal = newItems.reduce((sum: number, it: any) => sum + it.price * it.quantity, 0);
+
+    const [updated] = await db
+      .update(ordersTable)
+      .set({ items: newItems, totalPrice: newTotal, adminUpdated: true })
+      .where(eq(ordersTable.id, id))
+      .returning();
+
+    const [full] = await db
+      .select(orderWithItemsSelect)
+      .from(ordersTable)
+      .leftJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .where(eq(ordersTable.id, id));
+
+    res.json(full ?? updated);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.delete("/orders/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);

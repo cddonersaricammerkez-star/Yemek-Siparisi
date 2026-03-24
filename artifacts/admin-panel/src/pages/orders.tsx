@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -337,6 +337,10 @@ export default function Orders() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyDays, setHistoryDays] = useState<{ date: string; total: string; revenue: string }[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [addItemsOpen, setAddItemsOpen] = useState(false);
+  const [menuItemsList, setMenuItemsList] = useState<any[]>([]);
+  const [pickedItems, setPickedItems] = useState<Record<number, number>>({});
+  const [addingItems, setAddingItems] = useState(false);
   const [courierRejectAlert, setCourierRejectAlert] = useState<{
     orderId: number; orderNum: number | null; reason: string | null;
   } | null>(null);
@@ -630,6 +634,57 @@ export default function Orders() {
       toast({ title: "Hata", description: "Sipariş güncellenemedi.", variant: "destructive" });
     } finally {
       setEditSaving(false);
+    }
+  };
+
+  const openAddItemsModal = async (restaurantId: number) => {
+    setPickedItems({});
+    setAddItemsOpen(true);
+    if (menuItemsList.length === 0) {
+      const data = await fetch(`/api/menu-items?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => []);
+      setMenuItemsList(Array.isArray(data) ? data : []);
+    }
+  };
+
+  const adjustPick = (menuItemId: number, delta: number) => {
+    setPickedItems(prev => {
+      const current = prev[menuItemId] ?? 0;
+      const next = Math.max(0, current + delta);
+      if (next === 0) {
+        const { [menuItemId]: _, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [menuItemId]: next };
+    });
+  };
+
+  const submitAddItems = async () => {
+    if (!selectedOrder) return;
+    const items = menuItemsList
+      .filter(m => (pickedItems[m.id] ?? 0) > 0)
+      .map(m => ({ menuItemId: m.id, quantity: pickedItems[m.id], name: m.name, price: m.discountedPrice ?? m.price }));
+    if (items.length === 0) return;
+    setAddingItems(true);
+    try {
+      const res = await fetch(`/api/orders/${selectedOrder.id}/add-items`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast({ title: "Hata", description: err.error ?? "Ürün eklenemedi.", variant: "destructive" });
+        return;
+      }
+      const updated = await res.json();
+      setSelectedOrder((prev: any) => prev ? { ...prev, ...updated } : prev);
+      refetch();
+      setAddItemsOpen(false);
+      toast({ title: "Ürünler eklendi", description: `${items.length} ürün siparişe eklendi.` });
+    } catch {
+      toast({ title: "Hata", description: "Bağlantı hatası.", variant: "destructive" });
+    } finally {
+      setAddingItems(false);
     }
   };
 
@@ -1212,6 +1267,15 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         <span className="text-xl font-bold text-primary">{formatCurrency(order.totalPrice)}</span>
                       )}
                     </div>
+                    {order.status !== "delivered" && order.status !== "rejected" && (
+                      <button
+                        onClick={() => openAddItemsModal(order.restaurantId)}
+                        className="mt-3 w-full flex items-center justify-center gap-2 py-2 text-sm font-semibold rounded-lg border border-dashed border-primary/40 text-primary hover:bg-primary/5 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Ürün Ekle
+                      </button>
+                    )}
                   </div>
 
                   {/* Courier Assignment */}
@@ -1608,6 +1672,118 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     Siparişi İptal Et
                   </button>
                 </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Add Items Modal */}
+      <AnimatePresence>
+        {addItemsOpen && selectedOrder && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setAddItemsOpen(false)}
+              className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: "100%" }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: "100%" }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className="fixed bottom-0 left-0 right-0 z-[71] bg-card rounded-t-3xl border-t border-border shadow-2xl flex flex-col"
+              style={{ maxHeight: "80vh" }}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border flex-shrink-0">
+                <div>
+                  <h3 className="font-bold text-foreground text-lg">Ürün Ekle</h3>
+                  <p className="text-xs text-muted-foreground">
+                    #{selectedOrder.monthlyNumber ?? selectedOrder.dailyNumber} numaralı sipariş
+                  </p>
+                </div>
+                <button onClick={() => setAddItemsOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-secondary transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Items list */}
+              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-1">
+                {menuItemsList.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 gap-3">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">Menü yükleniyor...</p>
+                  </div>
+                ) : (
+                  (() => {
+                    const categories = [...new Set(menuItemsList.map((m: any) => m.category))];
+                    return categories.map(cat => (
+                      <div key={cat} className="mb-3">
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1 mb-2">{cat}</p>
+                        <div className="space-y-1">
+                          {menuItemsList.filter((m: any) => m.category === cat).map((item: any) => {
+                            const qty = pickedItems[item.id] ?? 0;
+                            const price = item.discountedPrice ?? item.price;
+                            return (
+                              <div key={item.id} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${qty > 0 ? "bg-primary/8 border border-primary/20" : "hover:bg-secondary/60"}`}>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
+                                  <p className="text-xs text-muted-foreground">{formatCurrency(price)}</p>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                  {qty > 0 && (
+                                    <>
+                                      <button
+                                        onClick={() => adjustPick(item.id, -1)}
+                                        className="w-7 h-7 rounded-full bg-secondary border border-border flex items-center justify-center hover:bg-destructive/10 hover:border-destructive/30 transition-colors"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="w-5 text-center text-sm font-bold text-primary">{qty}</span>
+                                    </>
+                                  )}
+                                  <button
+                                    onClick={() => adjustPick(item.id, 1)}
+                                    className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 transition-colors"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ));
+                  })()
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="flex-shrink-0 px-4 pb-5 pt-3 border-t border-border">
+                {(() => {
+                  const total = menuItemsList
+                    .filter((m: any) => (pickedItems[m.id] ?? 0) > 0)
+                    .reduce((s, m: any) => s + (m.discountedPrice ?? m.price) * pickedItems[m.id], 0);
+                  const count = Object.values(pickedItems).reduce((s, q) => s + q, 0);
+                  return (
+                    <button
+                      onClick={submitAddItems}
+                      disabled={count === 0 || addingItems}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-white font-bold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {addingItems ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <ShoppingBag className="w-4 h-4" />
+                      )}
+                      {count > 0 ? `${count} ürün ekle · ${formatCurrency(total)}` : "Ürün seçin"}
+                    </button>
+                  );
+                })()}
               </div>
             </motion.div>
           </>
