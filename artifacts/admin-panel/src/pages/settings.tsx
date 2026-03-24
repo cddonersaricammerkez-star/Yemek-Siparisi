@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
-  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer,
+  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -705,6 +705,13 @@ function OtomasyonTab() {
   const [deletePwError, setDeletePwError] = useState("");
   const [deletePwSaving, setDeletePwSaving] = useState(false);
 
+  const [collectionPinEnabled, setCollectionPinEnabled] = useState(false);
+  const [collectionPinLoading, setCollectionPinLoading] = useState(true);
+  const [collectionPinModalOpen, setCollectionPinModalOpen] = useState(false);
+  const [collectionPinInput, setCollectionPinInput] = useState("");
+  const [collectionPinSaving, setCollectionPinSaving] = useState(false);
+  const [collectionPinError, setCollectionPinError] = useState("");
+
   useEffect(() => {
     fetch(`${API}/restaurant-status`)
       .then(r => r.json())
@@ -714,7 +721,47 @@ function OtomasyonTab() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
+
+    fetch(`${API}/admin/collection-pin`)
+      .then(r => r.json())
+      .then(d => { setCollectionPinEnabled(d.enabled ?? false); })
+      .catch(() => {})
+      .finally(() => setCollectionPinLoading(false));
   }, []);
+
+  const handleSetCollectionPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCollectionPinError("");
+    if (collectionPinInput.trim().length < 4) { setCollectionPinError("Şifre en az 4 karakter olmalıdır."); return; }
+    setCollectionPinSaving(true);
+    try {
+      const res = await fetch(`${API}/admin/collection-pin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: collectionPinInput.trim() }),
+      });
+      if (!res.ok) { const d = await res.json(); setCollectionPinError(d.error || "Hata oluştu."); return; }
+      toast({ title: "Tahsilat şifresi kaydedildi" });
+      setCollectionPinEnabled(true);
+      setCollectionPinModalOpen(false);
+      setCollectionPinInput("");
+    } catch {
+      setCollectionPinError("Bir hata oluştu.");
+    } finally {
+      setCollectionPinSaving(false);
+    }
+  };
+
+  const handleRemoveCollectionPin = async () => {
+    if (!confirm("Tahsilat güvenlik şifresini kaldırmak istediğinize emin misiniz?")) return;
+    try {
+      await fetch(`${API}/admin/collection-pin`, { method: "DELETE" });
+      toast({ title: "Tahsilat şifresi kaldırıldı" });
+      setCollectionPinEnabled(false);
+    } catch {
+      toast({ title: "Hata", variant: "destructive" });
+    }
+  };
 
   const toggleAutoApprove = async () => {
     const next = !autoApprove;
@@ -855,6 +902,87 @@ function OtomasyonTab() {
           </div>
         )}
       </div>
+
+      {/* Tahsilat Güvenlik Şifresi */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${collectionPinEnabled ? "bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400" : "bg-secondary text-muted-foreground"}`}>
+              <Wallet className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Tahsilat Güvenlik Şifresi</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Aktif olduğunda kurye panelinde tahsilat kaydı yapılmadan önce bu şifrenin girilmesi zorunlu olur.
+              </p>
+              <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${collectionPinEnabled ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300" : "bg-secondary text-muted-foreground"}`}>
+                <span className={`w-2 h-2 rounded-full ${collectionPinEnabled ? "bg-orange-500" : "bg-muted-foreground/40"}`} />
+                {collectionPinEnabled ? "Aktif — Şifre koruması açık" : "Devre dışı — Şifresiz tahsilat"}
+              </div>
+            </div>
+          </div>
+          {collectionPinLoading ? (
+            <div className="w-24 h-9 bg-secondary/50 animate-pulse rounded-xl flex-shrink-0" />
+          ) : (
+            <div className="flex gap-2 flex-shrink-0">
+              <button
+                onClick={() => { setCollectionPinInput(""); setCollectionPinError(""); setCollectionPinModalOpen(true); }}
+                className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-bold transition-all active:scale-95"
+              >
+                <KeyRound className="w-4 h-4" />
+                {collectionPinEnabled ? "Şifreyi Değiştir" : "Şifre Oluştur"}
+              </button>
+              {collectionPinEnabled && (
+                <button
+                  onClick={handleRemoveCollectionPin}
+                  className="flex items-center gap-2 px-4 py-2 border border-border hover:bg-destructive/10 hover:border-destructive/40 hover:text-destructive text-muted-foreground rounded-xl text-sm font-bold transition-all"
+                >
+                  <Unlock className="w-4 h-4" />
+                  Kaldır
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Tahsilat PIN Modal */}
+      {collectionPinModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setCollectionPinModalOpen(false)} />
+          <div className="bg-card w-full max-w-sm rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden">
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-secondary/30">
+              <div className="flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-orange-500" />
+                <h2 className="text-lg font-bold">{collectionPinEnabled ? "Şifreyi Değiştir" : "Tahsilat Şifresi Oluştur"}</h2>
+              </div>
+              <button onClick={() => setCollectionPinModalOpen(false)} className="p-2 hover:bg-black/5 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleSetCollectionPin} className="p-6 space-y-4">
+              <p className="text-sm text-muted-foreground">Kurye panelinde tahsilat kaydı sırasında sorulacak şifreyi belirleyin (en az 4 karakter).</p>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-foreground">Şifre <span className="text-destructive">*</span></label>
+                <input
+                  type="text"
+                  value={collectionPinInput}
+                  onChange={e => setCollectionPinInput(e.target.value)}
+                  placeholder="En az 4 karakter"
+                  autoFocus
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400 text-lg font-bold tracking-widest text-center transition-all"
+                />
+              </div>
+              {collectionPinError && <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">{collectionPinError}</div>}
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setCollectionPinModalOpen(false)} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors">İptal</button>
+                <button type="submit" disabled={collectionPinSaving || collectionPinInput.trim().length < 4}
+                  className="px-7 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold shadow-md transition-all disabled:opacity-70">
+                  {collectionPinSaving ? "Kaydediliyor..." : "Kaydet"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Sipariş Silme */}
       <div className="bg-card border border-border rounded-2xl p-6">

@@ -100,4 +100,46 @@ router.post("/admin/cost-pin/verify", async (req, res) => {
   }
 });
 
+// ─── Tahsilat PIN ─────────────────────────────────────────────────────────────
+router.get("/admin/collection-pin", async (_req, res) => {
+  try {
+    const [r] = await db.select({ collectionPin: restaurantsTable.collectionPin }).from(restaurantsTable).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ enabled: !!(r?.collectionPin) });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.post("/admin/collection-pin", async (req, res) => {
+  try {
+    const parsed = z.object({ pin: z.string().min(4, "PIN en az 4 karakter olmalıdır") }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.errors[0]?.message ?? "Geçersiz PIN" }); return; }
+    await db.update(restaurantsTable).set({ collectionPin: parsed.data.pin }).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.delete("/admin/collection-pin", async (_req, res) => {
+  try {
+    await db.update(restaurantsTable).set({ collectionPin: null }).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.post("/admin/collection-pin/verify", async (req, res) => {
+  try {
+    const parsed = z.object({ pin: z.string() }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Geçersiz istek" }); return; }
+    const [r] = await db.select({ collectionPin: restaurantsTable.collectionPin }).from(restaurantsTable).where(eq(restaurantsTable.id, RESTAURANT_ID));
+    if (!r?.collectionPin) { res.json({ success: true, required: false }); return; }
+    res.json({ success: parsed.data.pin === r.collectionPin, required: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 export default router;
