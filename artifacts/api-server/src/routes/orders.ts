@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, ordersTable, restaurantsTable, couriersTable } from "@workspace/db";
-import { eq, desc, and, gte, lt, sql } from "drizzle-orm";
+import { eq, desc, and, gte, lt, sql, max } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -25,6 +25,7 @@ const createOrderSchema = z.object({
 const orderWithItemsSelect = {
   id: ordersTable.id,
   dailyNumber: ordersTable.dailyNumber,
+  monthlyNumber: ordersTable.monthlyNumber,
   phoneNumber: ordersTable.phoneNumber,
   restaurantId: ordersTable.restaurantId,
   restaurantName: restaurantsTable.name,
@@ -68,6 +69,29 @@ function dayRange(dateStr: string): { start: Date; end: Date } {
   return { start: new Date(startMs), end: new Date(startMs + 24 * 60 * 60 * 1000) };
 }
 
+// İstanbul'da şu anki ay için UTC başlangıç/bitiş döndürür
+function monthRange(): { start: Date; end: Date } {
+  const now = new Date();
+  const ist = new Date(now.getTime() + ISTANBUL_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = ist.getUTCMonth(); // 0-indexed
+  // Ayın ilk günü Istanbul gece yarısı = UTC - 3 saat
+  const startMs = Date.UTC(y, m, 1, 0, 0, 0) - ISTANBUL_OFFSET_MS;
+  const endMs = Date.UTC(y, m + 1, 1, 0, 0, 0) - ISTANBUL_OFFSET_MS;
+  return { start: new Date(startMs), end: new Date(endMs) };
+}
+
+// Bu ay için sıradaki benzersiz 6 haneli sipariş numarasını üretir (100001'den başlar, her ay sıfırlanır)
+const MONTHLY_NUMBER_START = 100001;
+async function nextMonthlyNumber(): Promise<number> {
+  const { start, end } = monthRange();
+  const [result] = await db
+    .select({ maxNum: max(ordersTable.monthlyNumber) })
+    .from(ordersTable)
+    .where(and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)));
+  return (result?.maxNum ?? MONTHLY_NUMBER_START - 1) + 1;
+}
+
 router.post("/orders", async (req, res) => {
   try {
     const parsed = createOrderSchema.safeParse(req.body);
@@ -85,11 +109,13 @@ router.post("/orders", async (req, res) => {
       .where(and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)));
 
     const dailyNumber = Number(countResult?.count ?? 0) + 1;
+    const monthlyNumber = await nextMonthlyNumber();
 
     const [order] = await db
       .insert(ordersTable)
       .values({
         dailyNumber,
+        monthlyNumber,
         phoneNumber: data.phoneNumber,
         restaurantId: data.restaurantId,
         items: data.items,

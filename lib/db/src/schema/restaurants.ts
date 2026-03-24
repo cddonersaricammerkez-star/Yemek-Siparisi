@@ -59,6 +59,7 @@ export const cashCollectionsTable = pgTable("cash_collections", {
 export const ordersTable = pgTable("orders", {
   id: serial("id").primaryKey(),
   dailyNumber: integer("daily_number"),
+  monthlyNumber: integer("monthly_number"),
   phoneNumber: text("phone_number").notNull(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
   courierId: integer("courier_id").references(() => couriersTable.id),

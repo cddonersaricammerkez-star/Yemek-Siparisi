@@ -477,7 +477,7 @@ export default function Orders() {
       ) {
         seenAutoApprovedIds.current.add(order.id);
         setTimeout(() => printOrder(order), 300);
-        toast({ title: `#${order.dailyNumber ?? order.id} otomatik onaylandı`, description: "Yazıcıya gönderildi" });
+        toast({ title: `#${(order as any).monthlyNumber ?? order.dailyNumber ?? order.id} otomatik onaylandı`, description: "Yazıcıya gönderildi" });
       }
     }
   }, [orders]);
@@ -492,7 +492,7 @@ export default function Orders() {
         playAlertSound();
         setCourierRejectAlert({
           orderId: order.id,
-          orderNum: order.dailyNumber ?? order.id,
+          orderNum: (order as any).monthlyNumber ?? order.dailyNumber ?? order.id,
           reason: order.courierRejectionReason ?? null,
         });
         break;
@@ -684,7 +684,7 @@ export default function Orders() {
   <div class="header-phone">${ps.phone}</div>
 </div>
 <div class="divider"></div>
-<div class="info">Sipariş No : #${(order as any).dailyNumber ?? order.id}</div>
+<div class="info">Sipariş No : #${(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</div>
 <div class="info">Tarih      : ${dateStr} ${timeStr}</div>
 <div class="info">Telefon    : ${order.phoneNumber}</div>
 <div class="divider"></div>
@@ -934,7 +934,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       }`}
                     >
                       <td className="px-4 py-3.5 align-middle w-16">
-                        <span className="font-bold text-foreground">#{(order as any).dailyNumber ?? order.id}</span>
+                        <span className="font-bold text-foreground">#{(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</span>
                       </td>
                       <td className="px-3 py-3.5 align-middle min-w-0 max-w-0">
                         <p className="font-semibold text-foreground truncate">{order.phoneNumber}</p>
@@ -1481,7 +1481,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   </div>
                   <hr className="border-dashed border-black my-2" />
                   <div className="text-[11px] space-y-0.5">
-                    <div>Sipariş No : #{o.id}</div>
+                    <div>Sipariş No : #{(o as any).monthlyNumber ?? (o as any).dailyNumber ?? o.id}</div>
                     <div>Tarih      : {dateStr} {timeStr}</div>
                     <div>Telefon    : {o.phoneNumber}</div>
                   </div>
