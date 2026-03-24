@@ -84,6 +84,7 @@ function NavList({
 export function Layout({ children, user, onLogout }: { children: React.ReactNode; user: AdminUser; onLogout: () => void }) {
   const [location] = useLocation();
   const [bellFlash, setBellFlash] = useState(false);
+  const [soundMuted, setSoundMuted] = useState(() => localStorage.getItem("cd_sound_muted") === "1");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
@@ -110,7 +111,13 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   useOrderNotification(orders, () => {
     setBellFlash(true);
     setTimeout(() => setBellFlash(false), 3000);
-  });
+  }, soundMuted);
+
+  const toggleSoundMuted = () => {
+    const next = !soundMuted;
+    setSoundMuted(next);
+    localStorage.setItem("cd_sound_muted", next ? "1" : "0");
+  };
 
   const fetchStatus = () => {
     fetch(`${API}/restaurant-status`)
@@ -510,14 +517,22 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
 
             {/* Bell */}
             <motion.button
-              animate={bellFlash ? { rotate: [0, -15, 15, -10, 10, 0] } : {}}
+              onClick={toggleSoundMuted}
+              animate={bellFlash && !soundMuted ? { rotate: [0, -15, 15, -10, 10, 0] } : {}}
               transition={{ duration: 0.5 }}
+              title={soundMuted ? "Sesi aç" : "Sesi kapat"}
               className={`relative p-2.5 rounded-full transition-colors ${
+                soundMuted ? "text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30" :
                 bellFlash ? "bg-primary/15 text-primary" : "hover:bg-secondary text-muted-foreground hover:text-foreground"
               }`}
             >
-              <BellRing className={`w-5 h-5 ${bellFlash ? "text-primary" : ""}`} />
-              {pendingCount > 0 && (
+              <BellRing className={`w-5 h-5 ${bellFlash && !soundMuted ? "text-primary" : ""}`} />
+              {soundMuted && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center shadow shadow-red-500/40">
+                  <X className="w-2.5 h-2.5 text-white stroke-[3]" />
+                </span>
+              )}
+              {!soundMuted && pendingCount > 0 && (
                 <motion.span
                   key={pendingCount}
                   initial={{ scale: 0 }}
