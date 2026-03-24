@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
@@ -16,6 +16,7 @@ const API = "/api";
 const NAV_ITEMS = [
   { href: "/", label: "Genel Bakış", icon: LayoutDashboard },
   { href: "/orders", label: "Siparişler", icon: ShoppingBag },
+  { href: "/salon", label: "Salon", icon: UtensilsCrossed },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
   { href: "/accounting", label: "Raporlar", icon: PieChart },
   { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
