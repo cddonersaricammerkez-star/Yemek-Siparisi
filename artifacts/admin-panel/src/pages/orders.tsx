@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2 } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1147,7 +1147,14 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       </div>
                     )}
                     {/* Edit / Save / Cancel */}
-                    {editMode ? (
+                    {(order.status === "delivered" || order.status === "rejected") ? (
+                      <div className="flex items-center gap-2 bg-secondary/60 border border-border rounded-lg px-3 py-2">
+                        <Lock className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                        <p className="text-xs text-muted-foreground font-medium">
+                          {order.status === "delivered" ? "Teslim edilmiş sipariş düzenlenemez" : "İptal edilmiş sipariş düzenlenemez"}
+                        </p>
+                      </div>
+                    ) : editMode ? (
                       <div className="flex gap-2 mt-1">
                         <button
                           onClick={() => setEditMode(false)}
