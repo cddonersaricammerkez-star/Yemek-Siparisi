@@ -31,24 +31,10 @@ export default function HomeScreen() {
 
   const [phone, setPhone] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
-  const [otpStep, setOtpStep] = useState(false);
-  const [otp, setOtp] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
 
   const { data: restaurants, isLoading } = useListRestaurants({
     query: { enabled: isLoggedIn },
   });
-
-  const startCooldown = () => {
-    setResendCooldown(60);
-    const timer = setInterval(() => {
-      setResendCooldown((prev) => {
-        if (prev <= 1) { clearInterval(timer); return 0; }
-        return prev - 1;
-      });
-    }, 1000);
-  };
 
   const handleLogin = async () => {
     const cleaned = phone.replace(/\D/g, "");
@@ -58,71 +44,11 @@ export default function HomeScreen() {
     }
     setLoggingIn(true);
     try {
-      const checkRes = await fetch(`${API_BASE}/api/auth/check-phone?phone=${cleaned}`);
-      const checkData = await checkRes.json();
-      if (checkData.verified) {
-        await login(cleaned);
-      } else {
-        const sendRes = await fetch(`${API_BASE}/api/auth/send-otp`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone: cleaned }),
-        });
-        const sendData = await sendRes.json();
-        if (sendData.alreadyVerified) {
-          await login(cleaned);
-        } else if (sendData.sent) {
-          setOtpStep(true);
-          startCooldown();
-        } else {
-          Alert.alert("Hata", "Kod gönderilemedi. Lütfen tekrar deneyin.");
-        }
-      }
+      await login(cleaned);
     } catch {
-      Alert.alert("Hata", "Bağlantı hatası. İnternet bağlantınızı kontrol edin.");
+      Alert.alert("Hata", "Giriş yapılamadı. Lütfen tekrar deneyin.");
     }
     setLoggingIn(false);
-  };
-
-  const handleVerifyOtp = async () => {
-    const cleaned = phone.replace(/\D/g, "");
-    if (otp.length !== 6) {
-      Alert.alert("Hata", "Lütfen 6 haneli kodu girin.");
-      return;
-    }
-    setVerifying(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: cleaned, code: otp }),
-      });
-      const data = await res.json();
-      if (data.verified) {
-        await login(cleaned);
-      } else {
-        Alert.alert("Hata", data.error ?? "Yanlış doğrulama kodu.");
-      }
-    } catch {
-      Alert.alert("Hata", "Bağlantı hatası.");
-    }
-    setVerifying(false);
-  };
-
-  const handleResendOtp = async () => {
-    if (resendCooldown > 0) return;
-    const cleaned = phone.replace(/\D/g, "");
-    try {
-      await fetch(`${API_BASE}/api/auth/send-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: cleaned }),
-      });
-      startCooldown();
-      Alert.alert("Tamam", "Yeni doğrulama kodu gönderildi.");
-    } catch {
-      Alert.alert("Hata", "Kod gönderilemedi.");
-    }
   };
 
   if (!isLoggedIn) {
@@ -137,94 +63,37 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.loginTitle}>Yemek Sipariş</Text>
 
-          {!otpStep ? (
-            <>
-              <Text style={styles.loginSubtitle}>Telefon numaranızla giriş yapın</Text>
+          <Text style={styles.loginSubtitle}>Telefon numaranızla giriş yapın</Text>
 
-              <View style={styles.inputWrap}>
-                <Feather name="phone" size={18} color={C.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.phoneInput}
-                  placeholder="05xx xxx xx xx"
-                  placeholderTextColor={C.textMuted}
-                  keyboardType="phone-pad"
-                  value={phone}
-                  onChangeText={setPhone}
-                  maxLength={15}
-                />
-              </View>
+          <View style={styles.inputWrap}>
+            <Feather name="phone" size={18} color={C.textMuted} style={styles.inputIcon} />
+            <TextInput
+              style={styles.phoneInput}
+              placeholder="05xx xxx xx xx"
+              placeholderTextColor={C.textMuted}
+              keyboardType="phone-pad"
+              value={phone}
+              onChangeText={setPhone}
+              maxLength={15}
+            />
+          </View>
 
-              <Pressable
-                style={({ pressed }) => [styles.loginBtn, { opacity: pressed ? 0.85 : 1 }]}
-                onPress={handleLogin}
-                disabled={loggingIn}
-              >
-                {loggingIn ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.loginBtnText}>Devam Et</Text>
-                )}
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <Text style={styles.loginSubtitle}>
-                <Text style={{ color: C.tint, fontFamily: "Inter_600SemiBold" }}>{phone}</Text>
-                {" "}numarasına SMS ile gönderilen 6 haneli kodu girin
-              </Text>
+          <Pressable
+            style={({ pressed }) => [styles.loginBtn, { opacity: pressed ? 0.85 : 1 }]}
+            onPress={handleLogin}
+            disabled={loggingIn}
+          >
+            {loggingIn ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.loginBtnText}>Devam Et</Text>
+            )}
+          </Pressable>
 
-              <View style={styles.inputWrap}>
-                <Feather name="lock" size={18} color={C.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.phoneInput, { letterSpacing: 6, fontSize: 20, fontFamily: "Inter_700Bold" }]}
-                  placeholder="• • • • • •"
-                  placeholderTextColor={C.textMuted}
-                  keyboardType="number-pad"
-                  value={otp}
-                  onChangeText={(t) => setOtp(t.replace(/\D/g, "").slice(0, 6))}
-                  maxLength={6}
-                  autoFocus
-                />
-              </View>
-
-              <Pressable
-                style={({ pressed }) => [styles.loginBtn, { opacity: pressed ? 0.85 : 1 }]}
-                onPress={handleVerifyOtp}
-                disabled={verifying}
-              >
-                {verifying ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.loginBtnText}>Doğrula ve Giriş Yap</Text>
-                )}
-              </Pressable>
-
-              <Pressable
-                onPress={handleResendOtp}
-                disabled={resendCooldown > 0}
-                style={styles.resendWrap}
-              >
-                <Text style={[styles.resendText, resendCooldown > 0 && { color: C.textMuted }]}>
-                  {resendCooldown > 0 ? `Tekrar gönder (${resendCooldown}s)` : "Kodu tekrar gönder"}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => { setOtpStep(false); setOtp(""); }}
-                style={styles.backLink}
-              >
-                <Feather name="arrow-left" size={14} color={C.textMuted} />
-                <Text style={styles.adminLinkText}>Numarayı değiştir</Text>
-              </Pressable>
-            </>
-          )}
-
-          {!otpStep && (
-            <Pressable onPress={() => router.push("/admin")} style={styles.adminLink}>
-              <Feather name="settings" size={14} color={C.textMuted} />
-              <Text style={styles.adminLinkText}>Admin Paneli</Text>
-            </Pressable>
-          )}
+          <Pressable onPress={() => router.push("/admin")} style={styles.adminLink}>
+            <Feather name="settings" size={14} color={C.textMuted} />
+            <Text style={styles.adminLinkText}>Admin Paneli</Text>
+          </Pressable>
         </View>
       </KeyboardAvoidingView>
     );
@@ -396,22 +265,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
-  },
-  resendWrap: {
-    marginTop: 16,
-    paddingVertical: 8,
-  },
-  resendText: {
-    fontSize: 14,
-    fontFamily: "Inter_500Medium",
-    color: C.tint,
-    textAlign: "center",
-  },
-  backLink: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 8,
   },
   header: {
     flexDirection: "row",
