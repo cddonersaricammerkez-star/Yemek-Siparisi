@@ -119,6 +119,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const knownNotifIds = useRef<Set<number>>(new Set());
 
   // Sipariş Seç
+  const [otomasyonOpen, setOtomasyonOpen] = useState(false);
   const [pickupNumber, setPickupNumber] = useState("");
   const [pickupLoading, setPickupLoading] = useState(false);
   const [pickupMsg, setPickupMsg] = useState<{ text: string; ok: boolean } | null>(null);
@@ -513,11 +514,19 @@ export default function Dashboard({ courier, onLogout }: Props) {
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
         {/* Otomasyon */}
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-          <div className="px-4 py-3 bg-muted/40 border-b border-border flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-500" />
-            <span className="text-sm font-bold text-foreground">Otomasyon</span>
-          </div>
-          <div className="divide-y divide-border">
+          <button
+            onClick={() => setOtomasyonOpen(o => !o)}
+            className="w-full px-4 py-3 bg-muted/40 flex items-center gap-2 hover:bg-muted/60 transition-colors text-left"
+          >
+            <Zap className="w-4 h-4 text-amber-500 flex-shrink-0" />
+            <span className="text-sm font-bold text-foreground flex-1">Otomasyon</span>
+            {otomasyonOpen
+              ? <ChevronDown className="w-4 h-4 text-muted-foreground" />
+              : <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            }
+          </button>
+          {otomasyonOpen && (
+          <div className="divide-y divide-border border-t border-border">
 
             {/* Sipariş Seç */}
             <div className="px-4 py-4 space-y-3">
@@ -613,6 +622,7 @@ export default function Dashboard({ courier, onLogout }: Props) {
             </div>
 
           </div>
+          )}
         </div>
 
         {/* Puanlama Kartları */}
