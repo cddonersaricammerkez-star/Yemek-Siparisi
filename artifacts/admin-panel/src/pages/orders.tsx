@@ -1177,6 +1177,49 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 </div>
 
                 <div className="flex-1 flex flex-col gap-5 p-6">
+
+                  {/* Discount Buttons — Top */}
+                  <div className="bg-emerald-50 dark:bg-emerald-950/20 rounded-xl p-3 border border-emerald-200 dark:border-emerald-800/50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">İndirim Belirle</span>
+                      {(order as any).discountPercent && (
+                        <button
+                          onClick={() => setOrderDiscount(order.id, null)}
+                          disabled={settingDiscountId === order.id}
+                          className="text-xs font-semibold text-red-500 hover:text-red-700 transition-colors flex items-center gap-1"
+                          title="İndirimi Kaldır"
+                        >
+                          <X className="w-3 h-3" /> Kaldır
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {[10, 20, 30, 40, 50].map(pct => (
+                        <button
+                          key={pct}
+                          onClick={() => setOrderDiscount(order.id, (order as any).discountPercent === pct ? null : pct)}
+                          disabled={settingDiscountId === order.id}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-60 ${
+                            (order as any).discountPercent === pct
+                              ? "bg-emerald-500 border-emerald-500 text-white shadow-sm"
+                              : "bg-white dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500 hover:border-emerald-500 hover:text-white"
+                          }`}
+                        >
+                          %{pct}
+                        </button>
+                      ))}
+                    </div>
+                    {(order as any).discountPercent && (
+                      <div className="mt-2 pt-2 border-t border-emerald-200 dark:border-emerald-800/50 flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</span>
+                        <span className="text-sm font-black text-emerald-600">
+                          {formatCurrency(order.totalPrice * (1 - (order as any).discountPercent / 100))}
+                          <span className="ml-1 text-xs font-bold">(%{(order as any).discountPercent} İndirim)</span>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Rejection Reason Banner */}
                   {order.status === "rejected" && (order as any).rejectionReason && (
                     <div className="flex items-start gap-3 bg-destructive/5 border border-destructive/20 rounded-xl p-3">
@@ -1316,41 +1359,6 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         Ürün Ekle
                       </button>
                     )}
-                  </div>
-
-                  {/* Discount Buttons */}
-                  <div className="bg-secondary/40 rounded-xl p-3 border border-border/50 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-muted-foreground uppercase">İndirim Belirle</span>
-                      </div>
-                      {(order as any).discountPercent && (
-                        <button
-                          onClick={() => setOrderDiscount(order.id, null)}
-                          disabled={settingDiscountId === order.id}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
-                          title="İndirimi Kaldır"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex gap-1.5 flex-wrap">
-                      {[10, 20, 30, 40, 50].map(pct => (
-                        <button
-                          key={pct}
-                          onClick={() => setOrderDiscount(order.id, (order as any).discountPercent === pct ? null : pct)}
-                          disabled={settingDiscountId === order.id}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-60 ${
-                            (order as any).discountPercent === pct
-                              ? "bg-emerald-500 border-emerald-500 text-white shadow-sm"
-                              : "bg-background border-border text-foreground hover:border-emerald-400 hover:text-emerald-600"
-                          }`}
-                        >
-                          %{pct}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   {/* Courier Assignment */}
