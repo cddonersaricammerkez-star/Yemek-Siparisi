@@ -352,6 +352,60 @@ router.patch("/orders/:id/estimated-delivery", async (req, res) => {
   }
 });
 
+// Kurye, sipariş numarasını yazarak paketi üstlenir
+router.post("/orders/pickup-by-number", async (req, res) => {
+  try {
+    const parsed = z.object({
+      monthlyNumber: z.number().int().positive(),
+      courierId: z.number().int().positive(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+
+    const { monthlyNumber, courierId } = parsed.data;
+    const { start, end } = monthRange();
+
+    // Bu ayın siparişleri içinde monthlyNumber'a göre ara
+    const [order] = await db
+      .select()
+      .from(ordersTable)
+      .where(
+        and(
+          eq(ordersTable.monthlyNumber, monthlyNumber),
+          gte(ordersTable.createdAt, start),
+          lt(ordersTable.createdAt, end)
+        )
+      );
+
+    if (!order) {
+      res.status(404).json({ error: `#${monthlyNumber} numaralı sipariş bu ay bulunamadı` });
+      return;
+    }
+
+    if (order.status === "delivered" || order.status === "rejected") {
+      res.status(409).json({ error: "Bu sipariş zaten tamamlanmış veya iptal edilmiş" });
+      return;
+    }
+
+    if (order.courierId !== null && order.courierId !== courierId) {
+      res.status(409).json({ error: "Bu sipariş başka bir kurye tarafından alınmış" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(ordersTable)
+      .set({ courierId })
+      .where(eq(ordersTable.id, order.id))
+      .returning();
+
+    res.json({ order: updated });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.patch("/orders/:id/assign-courier", async (req, res) => {
   try {
     const id = Number(req.params.id);

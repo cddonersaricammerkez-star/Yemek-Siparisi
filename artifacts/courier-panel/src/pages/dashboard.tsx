@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const API = "/api";
@@ -116,6 +116,11 @@ export default function Dashboard({ courier, onLogout }: Props) {
   const [pendingNotifs, setPendingNotifs] = useState<CNotif[]>([]);
   const [activeNotif, setActiveNotif] = useState<CNotif | null>(null);
   const knownNotifIds = useRef<Set<number>>(new Set());
+
+  // Sipariş Seç
+  const [pickupNumber, setPickupNumber] = useState("");
+  const [pickupLoading, setPickupLoading] = useState(false);
+  const [pickupMsg, setPickupMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
@@ -325,6 +330,36 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   const formatCurrency = (n: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n);
 
+  const handlePickupByNumber = async () => {
+    const num = parseInt(pickupNumber.trim(), 10);
+    if (isNaN(num) || pickupNumber.trim().length < 6) {
+      setPickupMsg({ text: "Geçerli bir 6 haneli sipariş numarası girin", ok: false });
+      return;
+    }
+    setPickupLoading(true);
+    setPickupMsg(null);
+    try {
+      const res = await fetch(`${API}/orders/pickup-by-number`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ monthlyNumber: num, courierId: courier.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPickupMsg({ text: `✓ #${num} numaralı sipariş üzerinize atandı!`, ok: true });
+        setPickupNumber("");
+        fetchOrders(false);
+      } else {
+        setPickupMsg({ text: data.error ?? "Sipariş atanamadı", ok: false });
+      }
+    } catch {
+      setPickupMsg({ text: "Bağlantı hatası", ok: false });
+    } finally {
+      setPickupLoading(false);
+      setTimeout(() => setPickupMsg(null), 4000);
+    }
+  };
+
   const cashTotal = deliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
   const cardTotal = deliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
   const grandTotal = cashTotal + cardTotal;
@@ -439,6 +474,56 @@ export default function Dashboard({ courier, onLogout }: Props) {
       )}
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+        {/* Sipariş Seç */}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="px-4 py-3 bg-primary/5 border-b border-border flex items-center gap-2">
+            <Hash className="w-4 h-4 text-primary" />
+            <span className="text-sm font-bold text-foreground">Sipariş Seç</span>
+          </div>
+          <div className="px-4 py-4 space-y-3">
+            <p className="text-xs text-muted-foreground">Sipariş numarasını girerek paketi üzerinize alın.</p>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">#</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="100001"
+                  value={pickupNumber}
+                  onChange={e => setPickupNumber(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handlePickupByNumber()}
+                  maxLength={6}
+                  className="w-full pl-7 pr-3 py-2.5 border border-border rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-widest focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                />
+              </div>
+              <button
+                onClick={handlePickupByNumber}
+                disabled={pickupLoading || !pickupNumber.trim()}
+                className="flex items-center gap-2 bg-primary text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
+              >
+                {pickupLoading
+                  ? <RefreshCw className="w-4 h-4 animate-spin" />
+                  : <Package className="w-4 h-4" />
+                }
+                {pickupLoading ? "Alınıyor…" : "Paketi Al"}
+              </button>
+            </div>
+            {pickupMsg && (
+              <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold animate-in slide-in-from-top-2 duration-200 ${
+                pickupMsg.ok
+                  ? "bg-green-50 text-green-700 border border-green-200"
+                  : "bg-red-50 text-red-700 border border-red-200"
+              }`}>
+                {pickupMsg.ok
+                  ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  : <XCircle className="w-4 h-4 flex-shrink-0" />
+                }
+                {pickupMsg.text}
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Puanlama Kartları */}
         <div className="grid grid-cols-2 gap-3">
           {/* Restoran Puanı */}
