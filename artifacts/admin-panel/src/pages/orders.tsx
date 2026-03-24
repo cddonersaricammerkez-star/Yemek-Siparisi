@@ -347,6 +347,7 @@ export default function Orders() {
   const [chatOrder, setChatOrder] = useState<{ id: number; phoneNumber: string } | null>(null);
   const [unreadMsgOrderIds, setUnreadMsgOrderIds] = useState<Set<number>>(new Set());
   const [settingDeliveryId, setSettingDeliveryId] = useState<number | null>(null);
+  const [settingDiscountId, setSettingDiscountId] = useState<number | null>(null);
   const [messagingEnabled, setMessagingEnabled] = useState(true);
   const seenRejectedIds = useRef<Set<number>>(new Set());
   const seenMsgOrderIds = useRef<Set<number>>(new Set());
@@ -560,6 +561,27 @@ export default function Orders() {
     }
   };
 
+  const setOrderDiscount = async (orderId: number, discountPercent: number | null) => {
+    setSettingDiscountId(orderId);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/set-discount`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ discountPercent }),
+      });
+      if (!res.ok) throw new Error();
+      refetch();
+      setSelectedOrder((prev: any) =>
+        prev && prev.id === orderId ? { ...prev, discountPercent } : prev
+      );
+      toast({ title: discountPercent ? `%${discountPercent} indirim uygulandı` : "İndirim kaldırıldı" });
+    } catch {
+      toast({ title: "Hata", description: "İndirim güncellenemedi.", variant: "destructive" });
+    } finally {
+      setSettingDiscountId(null);
+    }
+  };
+
   const loadHistory = () => {
     setHistoryLoading(true);
     fetch("/api/orders/admin/days")
@@ -753,7 +775,11 @@ export default function Orders() {
   <tbody>${rows}</tbody>
 </table>
 <div class="divider"></div>
-<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr></table>
+${(order as any).discountPercent ? `<table>
+<tr class="total-row" style="text-decoration:line-through;opacity:0.5"><td>ARA TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr>
+<tr><td style="font-size:${fs - 1}px">İndirim (%${(order as any).discountPercent})</td><td style="text-align:right;font-size:${fs - 1}px">-${fmt(order.totalPrice * (order as any).discountPercent / 100)}</td></tr>
+<tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice * (1 - (order as any).discountPercent / 100))}</td></tr>
+</table>` : `<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr></table>`}
 <div class="divider"></div>
 <div class="address">Adres: ${order.deliveryAddress}</div>
 <div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
@@ -1016,7 +1042,15 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         <OrderTimers order={order} />
                       </td>
                       <td className="px-3 py-3.5 align-middle w-28 text-right">
-                        <span className="font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+                        {(order as any).discountPercent ? (
+                          <div className="flex flex-col items-end">
+                            <span className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</span>
+                            <span className="font-bold text-emerald-600">{formatCurrency(order.totalPrice * (1 - (order as any).discountPercent / 100))}</span>
+                            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-1 rounded">%{(order as any).discountPercent}</span>
+                          </div>
+                        ) : (
+                          <span className="font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 align-middle w-24" onClick={e => e.stopPropagation()}>
                         <div className="flex justify-end items-center gap-1.5">
@@ -1264,9 +1298,15 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           <span className="text-sm text-muted-foreground">₺</span>
                         </div>
                       ) : (
-                        <span className="text-xl font-bold text-primary">{formatCurrency(order.totalPrice)}</span>
+                        <span className={`text-xl font-bold ${(order as any).discountPercent ? "line-through text-muted-foreground text-base" : "text-primary"}`}>{formatCurrency(order.totalPrice)}</span>
                       )}
                     </div>
+                    {!editMode && (order as any).discountPercent && (
+                      <div className="flex justify-between items-center mt-1">
+                        <span className="text-sm font-semibold text-emerald-600">İndirimli Toplam <span className="text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded-full">%{(order as any).discountPercent}</span></span>
+                        <span className="text-xl font-bold text-emerald-600">{formatCurrency(order.totalPrice * (1 - (order as any).discountPercent / 100))}</span>
+                      </div>
+                    )}
                     {order.status !== "delivered" && order.status !== "rejected" && (
                       <button
                         onClick={() => openAddItemsModal(order.restaurantId)}
@@ -1276,6 +1316,41 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         Ürün Ekle
                       </button>
                     )}
+                  </div>
+
+                  {/* Discount Buttons */}
+                  <div className="bg-secondary/40 rounded-xl p-3 border border-border/50 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-muted-foreground uppercase">İndirim Belirle</span>
+                      </div>
+                      {(order as any).discountPercent && (
+                        <button
+                          onClick={() => setOrderDiscount(order.id, null)}
+                          disabled={settingDiscountId === order.id}
+                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          title="İndirimi Kaldır"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {[10, 20, 30, 40, 50].map(pct => (
+                        <button
+                          key={pct}
+                          onClick={() => setOrderDiscount(order.id, (order as any).discountPercent === pct ? null : pct)}
+                          disabled={settingDiscountId === order.id}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-60 ${
+                            (order as any).discountPercent === pct
+                              ? "bg-emerald-500 border-emerald-500 text-white shadow-sm"
+                              : "bg-background border-border text-foreground hover:border-emerald-400 hover:text-emerald-600"
+                          }`}
+                        >
+                          %{pct}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Courier Assignment */}
@@ -1578,10 +1653,27 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </tbody>
                   </table>
                   <hr className="border-dashed border-black my-2" />
-                  <div className="flex justify-between font-black text-[13px]">
-                    <span>TOPLAM</span>
-                    <span>{fmtTL(o.totalPrice)}</span>
-                  </div>
+                  {(o as any).discountPercent ? (
+                    <>
+                      <div className="flex justify-between text-[11px] opacity-50 line-through">
+                        <span>ARA TOPLAM</span>
+                        <span>{fmtTL(o.totalPrice)}</span>
+                      </div>
+                      <div className="flex justify-between text-[11px]">
+                        <span>İndirim (%{(o as any).discountPercent})</span>
+                        <span>-{fmtTL(o.totalPrice * (o as any).discountPercent / 100)}</span>
+                      </div>
+                      <div className="flex justify-between font-black text-[13px] mt-1">
+                        <span>TOPLAM</span>
+                        <span>{fmtTL(o.totalPrice * (1 - (o as any).discountPercent / 100))}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between font-black text-[13px]">
+                      <span>TOPLAM</span>
+                      <span>{fmtTL(o.totalPrice)}</span>
+                    </div>
+                  )}
                   <hr className="border-dashed border-black my-2" />
                   <div className="text-[10px] space-y-0.5">
                     <div>Adres: {o.deliveryAddress}</div>

@@ -77,6 +77,7 @@ export const ordersTable = pgTable("orders", {
   messagingClosed: boolean("messaging_closed").notNull().default(false),
   estimatedDeliveryMinutes: integer("estimated_delivery_minutes"),
   priceEdited: boolean("price_edited").notNull().default(false),
+  discountPercent: integer("discount_percent"),
   autoApproved: boolean("auto_approved").notNull().default(false),
   acceptedAt: timestamp("accepted_at"),
   departedAt: timestamp("departed_at"),

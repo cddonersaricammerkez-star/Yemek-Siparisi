@@ -42,6 +42,7 @@ const orderWithItemsSelect = {
   courierRejectedAt: ordersTable.courierRejectedAt,
   pendingCourierRejection: ordersTable.pendingCourierRejection,
   estimatedDeliveryMinutes: ordersTable.estimatedDeliveryMinutes,
+  discountPercent: ordersTable.discountPercent,
   acceptedAt: ordersTable.acceptedAt,
   departedAt: ordersTable.departedAt,
   deliveredAt: ordersTable.deliveredAt,
@@ -340,6 +341,32 @@ router.patch("/orders/:id/estimated-delivery", async (req, res) => {
     const [order] = await db
       .update(ordersTable)
       .set({ estimatedDeliveryMinutes: parsed.data.estimatedDeliveryMinutes })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Admin sipariş indirim yüzdesi ayarlar
+router.patch("/orders/:id/set-discount", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      discountPercent: z.number().int().min(0).max(90).nullable(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ discountPercent: parsed.data.discountPercent })
       .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {

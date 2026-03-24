@@ -61,6 +61,7 @@ type Order = {
   createdAt: string;
   pendingCourierRejection: boolean;
   priceEdited: boolean;
+  discountPercent?: number | null;
 };
 
 type Props = { courier: CourierUser; onLogout: () => void };
@@ -1067,8 +1068,16 @@ function PastOrderCard({
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {order.discountPercent ? (
+              <>
+                <span className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</span>
+                <span className="text-xs font-bold text-emerald-600">{formatCurrency(order.totalPrice * (1 - order.discountPercent / 100))}</span>
+                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded-full">%{order.discountPercent} İndirim</span>
+              </>
+            ) : (
+              <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+            )}
             {isDelivered && !order.priceEdited && onPriceEdit && (
               <button
                 onClick={() => { setEditingPrice(true); setPriceInput(String(order.totalPrice)); }}
@@ -1137,7 +1146,15 @@ function HistoryOrderCard({
       </div>
       <p className="text-xs text-muted-foreground line-clamp-1">{order.deliveryAddress}</p>
       <div className="flex items-center justify-between mt-0.5">
-        <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+        {order.discountPercent ? (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</span>
+            <span className="text-xs font-bold text-emerald-600">{formatCurrency(order.totalPrice * (1 - order.discountPercent / 100))}</span>
+            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-1 rounded">%{order.discountPercent}</span>
+          </div>
+        ) : (
+          <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+        )}
         <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
           {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
         </span>
@@ -1193,7 +1210,15 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverReques
             </div>
           </div>
           <div className="text-right flex-shrink-0">
-            <p className="font-black text-primary text-sm">{formatCurrency(order.totalPrice)}</p>
+            {order.discountPercent ? (
+              <>
+                <p className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</p>
+                <p className="font-black text-emerald-600 text-sm">{formatCurrency(order.totalPrice * (1 - order.discountPercent / 100))}</p>
+                <span className="text-[10px] font-bold text-emerald-600">%{order.discountPercent} İndirim</span>
+              </>
+            ) : (
+              <p className="font-black text-primary text-sm">{formatCurrency(order.totalPrice)}</p>
+            )}
             <p className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</p>
           </div>
         </div>
