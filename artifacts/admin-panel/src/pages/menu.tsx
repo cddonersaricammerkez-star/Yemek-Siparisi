@@ -83,6 +83,7 @@ export default function Menu() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsedCats, setCollapsedCats] = useState<Set<string>>(new Set());
+  const [collapsedInactive, setCollapsedInactive] = useState<Set<string>>(new Set());
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
@@ -172,6 +173,15 @@ export default function Menu() {
     });
   };
 
+  const toggleInactive = (cat: string) => {
+    setCollapsedInactive(prev => {
+      const next = new Set(prev);
+      if (next.has(cat)) next.delete(cat);
+      else next.add(cat);
+      return next;
+    });
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -249,9 +259,12 @@ export default function Menu() {
         <div className="space-y-4">
           {categories.map((category, catIdx) => {
             const items = menuItems.filter(i => i.category === category);
+            const activeItems = items.filter(i => i.available);
+            const inactiveItems = items.filter(i => !i.available);
             const isCollapsed = collapsedCats.has(category);
+            const isInactiveCollapsed = collapsedInactive.has(category);
             const colorClass = getCategoryColor(category, catIdx);
-            const activeCount = items.filter(i => i.available).length;
+            const activeCount = activeItems.length;
 
             return (
               <div
@@ -307,12 +320,12 @@ export default function Menu() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border/40">
-                            {items.map(item => {
+                            {activeItems.map(item => {
                               const imgUrl = imageServingUrl(item.imageUrl);
                               return (
                                 <tr
                                   key={item.id}
-                                  className={`group transition-colors hover:bg-secondary/20 ${!item.available ? "opacity-60" : ""}`}
+                                  className="group transition-colors hover:bg-secondary/20"
                                 >
                                   <td className="px-5 py-2.5">
                                     {imgUrl ? (
@@ -384,6 +397,82 @@ export default function Menu() {
                           </tbody>
                         </table>
                       </div>
+
+                      {/* Pasif Ürünler */}
+                      {inactiveItems.length > 0 && (
+                        <div className="border-t border-dashed border-border/60">
+                          <button
+                            onClick={() => toggleInactive(category)}
+                            className="w-full flex items-center gap-2 px-5 py-2.5 text-left hover:bg-secondary/20 transition-colors"
+                          >
+                            {isInactiveCollapsed
+                              ? <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/60 flex-shrink-0" />
+                              : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/60 flex-shrink-0" />
+                            }
+                            <EyeOff className="w-3 h-3 text-muted-foreground/50" />
+                            <span className="text-xs font-semibold text-muted-foreground/70">
+                              Pasif Ürünler ({inactiveItems.length})
+                            </span>
+                          </button>
+                          {!isInactiveCollapsed && (
+                            <table className="w-full opacity-60">
+                              <tbody className="divide-y divide-border/30">
+                                {inactiveItems.map(item => {
+                                  const imgUrl = imageServingUrl(item.imageUrl);
+                                  return (
+                                    <tr key={item.id} className="group transition-colors hover:bg-secondary/10">
+                                      <td className="px-5 py-2">
+                                        {imgUrl ? (
+                                          <img src={imgUrl} alt={item.name} className="w-8 h-8 rounded-lg object-cover border border-border/40 grayscale" />
+                                        ) : (
+                                          <div className="w-8 h-8 rounded-lg bg-secondary/50 flex items-center justify-center border border-dashed border-border/40">
+                                            <ImagePlus className="w-3.5 h-3.5 text-muted-foreground/30" />
+                                          </div>
+                                        )}
+                                      </td>
+                                      <td className="px-3 py-2">
+                                        <span className="font-medium text-sm text-muted-foreground line-through">{item.name}</span>
+                                      </td>
+                                      <td className="px-4 py-2 hidden md:table-cell">
+                                        <span className="text-xs text-muted-foreground/60 line-clamp-1 max-w-xs">{item.description}</span>
+                                      </td>
+                                      <td className="px-4 py-2 text-right">
+                                        <span className="font-semibold text-sm text-muted-foreground tabular-nums">{formatCurrency(item.price)}</span>
+                                      </td>
+                                      <td className="px-4 py-2 text-center">
+                                        <button
+                                          onClick={() => handleToggleAvailable(item)}
+                                          className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-600 transition-all"
+                                        >
+                                          <EyeOff className="w-3 h-3" /> Pasif
+                                        </button>
+                                      </td>
+                                      <td className="px-5 py-2 text-right">
+                                        <div className="flex items-center justify-end gap-1">
+                                          <button
+                                            onClick={() => handleEdit(item)}
+                                            className="p-1.5 rounded-lg text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors"
+                                            title="Düzenle"
+                                          >
+                                            <Edit2 className="w-3.5 h-3.5" />
+                                          </button>
+                                          <button
+                                            onClick={() => handleDelete(item.id)}
+                                            className="p-1.5 rounded-lg text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                            title="Sil"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          )}
+                        </div>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>
