@@ -1,18 +1,21 @@
 import { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
-  UtensilsCrossed, RefreshCw, X, Banknote, CreditCard,
-  CheckCircle, ChefHat, FileText, Trash2
+  UtensilsCrossed, Plus, Minus, X, Printer, Trash2,
+  ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
+import { loadPrinterSettings } from "./settings";
 
-const RESTAURANT_ID = 3;
 const TABLE_COUNT = 20;
-const API = "/api";
-
+const STORAGE_KEY = "cd_salon_tables";
 export const CLOSED_ORDERS_KEY = "cd_salon_closed_orders";
 
 export type TableItem = { id: number; name: string; qty: number; price: number };
+type TableData = { items: TableItem[] };
+type TablesState = Record<number, TableData>;
+
 export type ClosedSalonOrder = {
   id: string;
   tableNum: number;
@@ -22,321 +25,572 @@ export type ClosedSalonOrder = {
   closedAt: string;
 };
 
+function loadTables(): TablesState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveTables(state: TablesState) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
 export function loadClosedSalonOrders(): ClosedSalonOrder[] {
   try {
     const raw = localStorage.getItem(CLOSED_ORDERS_KEY);
     return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
-type OrderItem = {
-  menuItemId: number;
-  name: string;
-  price: number;
-  quantity: number;
-  note?: string;
-};
+function saveClosedSalonOrders(orders: ClosedSalonOrder[]) {
+  localStorage.setItem(CLOSED_ORDERS_KEY, JSON.stringify(orders));
+}
 
-type TableOrder = {
-  id: number;
-  tableNumber: number;
-  items: OrderItem[];
-  totalPrice: number;
-  status: string;
-  createdAt: string;
-};
+function tableTotal(data: TableData): number {
+  return data.items.reduce((s, i) => s + i.price * i.qty, 0);
+}
 
-function formatCurrencyInt(n: number) {
-  return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(n);
+function tableItemCount(data: TableData): number {
+  return data.items.reduce((s, i) => s + i.qty, 0);
 }
 
 export default function Salon() {
-  const [activeTables, setActiveTables] = useState<TableOrder[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedTable, setSelectedTable] = useState<TableOrder | null>(null);
+  const [tables, setTables] = useState<TablesState>(() => loadTables());
+  const [activeTable, setActiveTable] = useState<number | null>(null);
+  const [menuItems, setMenuItems] = useState<any[]>([]);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [confirmClear, setConfirmClear] = useState<number | null>(null);
+  const [checkoutTable, setCheckoutTable] = useState<number | null>(null);
   const [checkoutPayment, setCheckoutPayment] = useState<"cash" | "card">("cash");
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [clearConfirm, setClearConfirm] = useState(false);
   const { toast } = useToast();
 
-  const fetchTables = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const r = await fetch(`${API}/salon/tables?restaurantId=${RESTAURANT_ID}`);
-      const data = await r.json();
-      const tables = Array.isArray(data) ? data : [];
-      setActiveTables(tables);
-      // Seçili masanın verisini güncelle
-      if (selectedTable) {
-        const updated = tables.find((t: TableOrder) => t.tableNumber === selectedTable.tableNumber);
-        setSelectedTable(updated ?? null);
-      }
-    } catch {
-      if (!silent) toast({ title: "Hata", description: "Masalar yüklenemedi", variant: "destructive" });
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [selectedTable, toast]);
+  const updateTables = useCallback((next: TablesState) => {
+    setTables(next);
+    saveTables(next);
+  }, []);
 
-  useEffect(() => {
-    fetchTables();
-    const interval = setInterval(() => fetchTables(true), 8000);
-    return () => clearInterval(interval);
-  }, [fetchTables]);
-
-  async function handleCheckout() {
-    if (!selectedTable) return;
-    setCheckoutLoading(true);
+  const fetchMenu = useCallback(async () => {
+    if (menuItems.length > 0) return;
+    setMenuLoading(true);
     try {
-      const r = await fetch(`${API}/salon/tables/${selectedTable.tableNumber}/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: RESTAURANT_ID, paymentMethod: checkoutPayment }),
-      });
-      if (!r.ok) throw new Error();
-      toast({ title: `Masa ${selectedTable.tableNumber} kapatıldı`, description: `${formatCurrency(selectedTable.totalPrice)} · ${checkoutPayment === "cash" ? "Nakit" : "Kart"}` });
-      setSelectedTable(null);
-      await fetchTables(true);
-    } catch {
-      toast({ title: "Hata", description: "Hesap alınamadı", variant: "destructive" });
-    } finally {
-      setCheckoutLoading(false);
-    }
-  }
+      const data = await fetch("/api/menu-items?restaurantId=3").then(r => r.json());
+      setMenuItems(Array.isArray(data) ? data : []);
+    } catch {}
+    setMenuLoading(false);
+  }, [menuItems.length]);
 
-  async function handleClearTable() {
-    if (!selectedTable) return;
-    try {
-      await fetch(`${API}/salon/tables/${selectedTable.tableNumber}?restaurantId=${RESTAURANT_ID}`, { method: "DELETE" });
-      toast({ title: `Masa ${selectedTable.tableNumber} iptal edildi` });
-      setSelectedTable(null);
-      setClearConfirm(false);
-      await fetchTables(true);
-    } catch {
-      toast({ title: "Hata", description: "Masa iptal edilemedi", variant: "destructive" });
+  const openTable = (num: number) => {
+    setActiveTable(num);
+    fetchMenu();
+  };
+
+  const addItem = (tableNum: number, item: any) => {
+    const price = item.discountedPrice ?? item.price;
+    const prev = tables[tableNum] ?? { items: [] };
+    const existing = prev.items.findIndex(i => i.id === item.id);
+    let nextItems: TableItem[];
+    if (existing >= 0) {
+      nextItems = prev.items.map((it, idx) =>
+        idx === existing ? { ...it, qty: it.qty + 1 } : it
+      );
+    } else {
+      nextItems = [...prev.items, { id: item.id, name: item.name, qty: 1, price }];
     }
-  }
+    updateTables({ ...tables, [tableNum]: { items: nextItems } });
+  };
+
+  const changeQty = (tableNum: number, itemId: number, delta: number) => {
+    const prev = tables[tableNum] ?? { items: [] };
+    const nextItems = prev.items
+      .map(it => it.id === itemId ? { ...it, qty: it.qty + delta } : it)
+      .filter(it => it.qty > 0);
+    const next = { ...tables, [tableNum]: { items: nextItems } };
+    if (nextItems.length === 0) {
+      const { [tableNum]: _, ...rest } = next;
+      updateTables(rest);
+    } else {
+      updateTables(next);
+    }
+  };
+
+  const clearTable = (tableNum: number) => {
+    const { [tableNum]: _, ...rest } = tables;
+    updateTables(rest);
+    setConfirmClear(null);
+    if (activeTable === tableNum) setActiveTable(null);
+    toast({ title: `Masa ${tableNum} temizlendi` });
+  };
+
+  const openCheckout = (tableNum: number) => {
+    setCheckoutPayment("cash");
+    setCheckoutTable(tableNum);
+  };
+
+  const confirmCheckout = (paymentMethod: "cash" | "card") => {
+    const tableNum = checkoutTable;
+    if (tableNum === null) return;
+    const data = tables[tableNum];
+    if (!data || data.items.length === 0) return;
+    const total = tableTotal(data);
+    const order: ClosedSalonOrder = {
+      id: `${Date.now()}-${tableNum}`,
+      tableNum,
+      items: [...data.items],
+      total,
+      paymentMethod,
+      closedAt: new Date().toISOString(),
+    };
+    saveClosedSalonOrders([...loadClosedSalonOrders(), order]);
+    const { [tableNum]: _, ...rest } = tables;
+    updateTables(rest);
+    setCheckoutTable(null);
+    setActiveTable(null);
+    toast({
+      title: `Masa ${tableNum} hesabı alındı`,
+      description: `${formatCurrency(total)} · ${paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}`,
+    });
+  };
+
+  const printAdisyon = (tableNum: number) => {
+    const data = tables[tableNum];
+    if (!data || data.items.length === 0) {
+      toast({ title: "Boş masa", description: "Yazdırmak için ürün ekleyin.", variant: "destructive" });
+      return;
+    }
+    const ps = loadPrinterSettings();
+    const fs = { small: 13, medium: 15, large: 17 }[ps.fontSize] ?? 15;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const fmt = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
+    const num = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",");
+    const total = tableTotal(data);
+
+    const rows = data.items.map(it => `<tr>
+      <td style="width:40%">${it.name}</td>
+      <td style="text-align:center;width:10%">${it.qty}</td>
+      <td style="text-align:right;width:25%">${num(it.price)}</td>
+      <td style="text-align:right;width:25%">${num(it.price * it.qty)}</td>
+    </tr>`).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon - Masa ${tableNum}</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;font-weight:600;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word}
+  .center{text-align:center}
+  .title{font-size:${fs + 8}px;font-weight:900;letter-spacing:2px}
+  .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
+  .header-addr{font-size:${fs - 1}px;margin-top:2px}
+  .header-phone{font-size:${fs}px;font-weight:700;margin-top:3px}
+  .divider{border-top:1px dashed #000;margin:6px 0}
+  .info{font-size:${fs - 1}px;margin:3px 0}
+  .masa{font-size:${fs + 4}px;font-weight:900;margin:4px 0}
+  table{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}
+  td{padding:3px 0;font-size:${fs}px;vertical-align:top;word-break:break-word}
+  .total-row td{font-size:${fs + 2}px;font-weight:900;padding-top:6px}
+  @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
+</style></head><body>
+<div class="center">
+  <div class="title">${ps.title}</div>
+  <div class="subtitle">${ps.subtitle}</div>
+  <div class="header-addr">${ps.address1}</div>
+  <div class="header-addr">${ps.address2}</div>
+  <div class="header-phone">${ps.phone}</div>
+</div>
+<div class="divider"></div>
+<div class="center"><div class="masa">MASA ${tableNum}</div></div>
+<div class="info">Tarih: ${dateStr} ${timeStr}</div>
+<div class="divider"></div>
+<table>
+  <thead><tr>
+    <td style="width:40%"><b>Ürün</b></td>
+    <td style="text-align:center;width:10%"><b>Adet</b></td>
+    <td style="text-align:right;width:25%"><b>Fiyat</b></td>
+    <td style="text-align:right;width:25%"><b>Toplam</b></td>
+  </tr></thead>
+  <tbody>${rows}</tbody>
+</table>
+<div class="divider"></div>
+<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(total)}</td></tr></table>
+<div class="divider"></div>
+<div class="center" style="font-size:${fs - 1}px;margin-top:4px">${ps.footer}</div>
+</body></html>`;
+
+    const old = document.getElementById("__cd-print-frame");
+    if (old) old.remove();
+    const iframe = document.createElement("iframe");
+    iframe.id = "__cd-print-frame";
+    iframe.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:none;opacity:0;";
+    document.body.appendChild(iframe);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    iframe.src = url;
+    iframe.onload = () => {
+      try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch {}
+      URL.revokeObjectURL(url);
+      setTimeout(() => iframe.remove(), 3000);
+    };
+  };
+
+  const activeData = activeTable !== null ? (tables[activeTable] ?? { items: [] }) : null;
+  const categories = [...new Set(menuItems.map((m: any) => m.category))];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-
-      {/* Sol: Masa grid */}
-      <div className="flex flex-col w-72 flex-shrink-0 border-r border-border overflow-hidden">
-        {/* Başlık */}
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <UtensilsCrossed className="w-5 h-5 text-primary" />
-            <h1 className="font-bold text-base">Salon Masaları</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              <span className="font-semibold text-green-600">{activeTables.length}</span>/{TABLE_COUNT} dolu
-            </span>
-            <button
-              onClick={() => fetchTables()}
-              className="p-1.5 rounded-lg hover:bg-secondary transition-colors"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
-        </div>
-
-        {/* Grid */}
-        <div className="flex-1 overflow-y-auto p-4">
-          <div className="grid grid-cols-4 gap-2">
-            {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
-              const order = activeTables.find(t => t.tableNumber === num);
-              const isActive = !!order;
-              const isSelected = selectedTable?.tableNumber === num;
-
-              return (
-                <button
-                  key={num}
-                  onClick={() => {
-                    if (isActive) setSelectedTable(order!);
-                    else setSelectedTable(null);
-                  }}
-                  className={`
-                    relative flex flex-col items-center justify-center rounded-xl p-2 aspect-square text-center
-                    transition-all font-semibold hover:scale-105 active:scale-95 shadow-sm text-sm
-                    ${isSelected
-                      ? "ring-2 ring-primary scale-105 shadow-lg"
-                      : ""}
-                    ${isActive
-                      ? "bg-green-500 text-white shadow-green-100 dark:shadow-green-900/30"
-                      : "bg-card border border-border text-foreground hover:border-primary/30"}
-                  `}
-                >
-                  <span className="font-display font-bold leading-none">{num}</span>
-                  {isActive && (
-                    <span className="text-[9px] font-normal opacity-90 mt-0.5 leading-tight">
-                      {formatCurrencyInt(order?.totalPrice ?? 0)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Renk açıklama */}
-          <div className="mt-4 flex items-center gap-4 text-[11px] text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
-              <span>Dolu</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-card border border-border" />
-              <span>Boş</span>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-3xl font-display font-bold text-foreground">Salon</h1>
+        <p className="text-muted-foreground mt-1">Masalara tıklayarak sipariş ekleyin ve adisyon çıkarın</p>
       </div>
 
-      {/* Sağ: Masa detayı */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {selectedTable === null ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center gap-4 text-muted-foreground">
-            <div className="w-16 h-16 rounded-2xl bg-secondary flex items-center justify-center">
-              <UtensilsCrossed className="w-8 h-8 opacity-30" />
-            </div>
-            <div>
-              <p className="font-semibold text-foreground">Masa Seçin</p>
-              <p className="text-sm mt-1">Soldaki listeden dolu bir masaya tıklayın.</p>
-            </div>
-          </div>
-        ) : (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Masa başlık */}
-            <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-card">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center">
-                  <span className="text-green-600 font-display font-bold">{selectedTable.tableNumber}</span>
+      {/* Table grid */}
+      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-5 lg:grid-cols-5 gap-3">
+        {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
+          const data = tables[num];
+          const occupied = data && data.items.length > 0;
+          const total = occupied ? tableTotal(data) : 0;
+          const itemCount = occupied ? tableItemCount(data) : 0;
+          return (
+            <motion.button
+              key={num}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => openTable(num)}
+              className={`relative flex flex-col items-center justify-center rounded-2xl border-2 p-4 gap-2 transition-all shadow-sm cursor-pointer text-center ${
+                occupied
+                  ? "bg-primary/8 border-primary/30 shadow-primary/10 shadow-md"
+                  : "bg-card border-border hover:border-primary/30 hover:bg-secondary/40"
+              }`}
+            >
+              <UtensilsCrossed className={`w-6 h-6 ${occupied ? "text-primary" : "text-muted-foreground"}`} />
+              <div>
+                <p className={`text-base font-bold leading-tight ${occupied ? "text-primary" : "text-foreground"}`}>
+                  Masa {num}
+                </p>
+                {occupied ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">{itemCount} ürün</p>
+                    <p className="text-sm font-bold text-primary mt-0.5">{formatCurrency(total)}</p>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Boş</p>
+                )}
+              </div>
+              {occupied && (
+                <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-primary" />
+              )}
+            </motion.button>
+          );
+        })}
+      </div>
+
+      {/* Table modal */}
+      <AnimatePresence>
+        {activeTable !== null && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setActiveTable(null)}
+              className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ type: "spring", stiffness: 350, damping: 30 }}
+              className="fixed inset-0 z-[71] flex items-center justify-center p-4"
+              style={{ pointerEvents: "none" }}
+            >
+              <div
+                className="bg-card border border-border rounded-2xl shadow-2xl w-full flex flex-col overflow-hidden"
+                style={{ maxWidth: 860, maxHeight: "90vh", pointerEvents: "auto" }}
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <UtensilsCrossed className="w-4 h-4 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-foreground">Masa {activeTable}</h3>
+                      {activeData && activeData.items.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {tableItemCount(activeData)} ürün · {formatCurrency(tableTotal(activeData))}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {activeData && activeData.items.length > 0 && (
+                      <>
+                        <button
+                          onClick={() => openCheckout(activeTable)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 transition-colors shadow-sm"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          Hesap Al
+                        </button>
+                        <button
+                          onClick={() => printAdisyon(activeTable)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          Adisyon
+                        </button>
+                        <button
+                          onClick={() => setConfirmClear(activeTable)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-destructive hover:border-destructive/30 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Temizle
+                        </button>
+                      </>
+                    )}
+                    <button
+                      onClick={() => setActiveTable(null)}
+                      className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors ml-1"
+                    >
+                      <X className="w-4 h-4 text-muted-foreground" />
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="font-bold text-base">Masa {selectedTable.tableNumber}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Toplam: <span className="font-semibold text-primary">{formatCurrency(selectedTable.totalPrice)}</span>
-                  </p>
+
+                {/* Body: two columns */}
+                <div className="flex flex-1 min-h-0">
+                  {/* Left: current order */}
+                  <div className="w-56 flex-shrink-0 border-r border-border flex flex-col">
+                    <div className="px-4 pt-3 pb-2 flex-shrink-0">
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Sipariş</p>
+                    </div>
+                    <div className="flex-1 overflow-y-auto px-3 pb-3">
+                      {(!activeData || activeData.items.length === 0) ? (
+                        <div className="flex flex-col items-center justify-center py-12 gap-2 text-center">
+                          <ShoppingBag className="w-8 h-8 text-muted-foreground opacity-30" />
+                          <p className="text-xs text-muted-foreground">Sağdan ürün ekleyin</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          {activeData.items.map(item => (
+                            <div key={item.id} className="flex items-center gap-2 px-2 py-2 rounded-xl bg-secondary/40 border border-border/50">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-semibold text-foreground truncate leading-tight">{item.name}</p>
+                                <p className="text-[10px] text-muted-foreground">{formatCurrency(item.price * item.qty)}</p>
+                              </div>
+                              <div className="flex items-center gap-1 flex-shrink-0">
+                                <button
+                                  onClick={() => changeQty(activeTable, item.id, -1)}
+                                  className="w-5 h-5 rounded-full bg-secondary border border-border flex items-center justify-center hover:bg-destructive/10 transition-colors"
+                                >
+                                  <Minus className="w-2.5 h-2.5" />
+                                </button>
+                                <span className="w-4 text-center text-xs font-bold text-primary">{item.qty}</span>
+                                <button
+                                  onClick={() => changeQty(activeTable, item.id, 1)}
+                                  className="w-5 h-5 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center hover:bg-primary/20 transition-colors"
+                                >
+                                  <Plus className="w-2.5 h-2.5 text-primary" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Total */}
+                    {activeData && activeData.items.length > 0 && (
+                      <div className="flex-shrink-0 px-4 py-3 border-t border-border">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-bold text-foreground">Toplam</span>
+                          <span className="text-base font-bold text-primary">{formatCurrency(tableTotal(activeData))}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right: menu */}
+                  <div className="flex-1 flex flex-col min-h-0">
+                    <div className="px-4 pt-3 pb-1 flex-shrink-0">
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Menü — Tıklayarak ekle</p>
+                    </div>
+                    <div className="flex-1 overflow-y-auto px-3 pb-3">
+                      {menuLoading ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-3">
+                          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                          <p className="text-sm text-muted-foreground">Menü yükleniyor...</p>
+                        </div>
+                      ) : menuItems.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-2">
+                          <AlertCircle className="w-8 h-8 text-muted-foreground opacity-40" />
+                          <p className="text-sm text-muted-foreground">Menü bulunamadı</p>
+                        </div>
+                      ) : (
+                        categories.map(cat => (
+                          <div key={cat} className="mb-4">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-1 mb-1.5 sticky top-0 bg-card py-1">{cat}</p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {menuItems.filter((m: any) => m.category === cat && m.isAvailable !== false).map((item: any) => {
+                                const inOrder = activeData?.items.find(i => i.id === item.id);
+                                const price = item.discountedPrice ?? item.price;
+                                return (
+                                  <button
+                                    key={item.id}
+                                    onClick={() => addItem(activeTable, item)}
+                                    className={`relative flex items-center gap-2 px-3 py-2.5 rounded-xl border text-left transition-all active:scale-95 ${
+                                      inOrder
+                                        ? "bg-primary/8 border-primary/30 shadow-sm"
+                                        : "border-border hover:border-primary/30 hover:bg-secondary/50"
+                                    }`}
+                                  >
+                                    {inOrder && (
+                                      <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
+                                        {inOrder.qty}
+                                      </span>
+                                    )}
+                                    <div className="flex-1 min-w-0 pr-5">
+                                      <p className="text-sm font-semibold text-foreground leading-tight truncate">{item.name}</p>
+                                      <p className="text-xs text-muted-foreground mt-0.5">{formatCurrency(price)}</p>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Checkout Modal */}
+      <AnimatePresence>
+        {checkoutTable !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 350, damping: 30 }}
+              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                  <CheckCircle className="w-5 h-5 text-emerald-500" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-foreground">Hesap Al</h3>
+                  <p className="text-sm text-muted-foreground">Masa {checkoutTable}</p>
+                </div>
+              </div>
+
+              {(() => {
+                const data = tables[checkoutTable];
+                const total = data ? tableTotal(data) : 0;
+                return (
+                  <div className="my-4 p-4 bg-secondary/40 rounded-xl space-y-1.5">
+                    {data?.items.map(item => (
+                      <div key={item.id} className="flex justify-between text-sm">
+                        <span className="text-foreground">{item.qty}× {item.name}</span>
+                        <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</span>
+                      </div>
+                    ))}
+                    <div className="border-t border-border pt-2 mt-2 flex justify-between font-bold text-base">
+                      <span className="text-foreground">Toplam</span>
+                      <span className="text-emerald-600">{formatCurrency(total)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <p className="text-sm font-semibold text-foreground mb-3">Ödeme yöntemi seçin:</p>
+              <div className="grid grid-cols-2 gap-3 mb-5">
                 <button
-                  onClick={() => setClearConfirm(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-destructive border border-destructive/30 hover:bg-destructive/10 transition-colors"
+                  onClick={() => confirmCheckout("cash")}
+                  className="flex flex-col items-center gap-2 py-4 rounded-xl border-2 border-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all active:scale-95"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Banknote className="w-7 h-7" />
+                  <span className="text-sm">Nakit</span>
+                </button>
+                <button
+                  onClick={() => confirmCheckout("card")}
+                  className="flex flex-col items-center gap-2 py-4 rounded-xl border-2 border-blue-400 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 font-bold hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-all active:scale-95"
+                >
+                  <CreditCard className="w-7 h-7" />
+                  <span className="text-sm">Kredi Kartı</span>
+                </button>
+              </div>
+
+              <button
+                onClick={() => setCheckoutTable(null)}
+                className="w-full py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              >
+                İptal
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Confirm clear modal */}
+      <AnimatePresence>
+        {confirmClear !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              className="bg-card border border-border rounded-2xl shadow-2xl p-6 w-full max-w-sm"
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center">
+                  <Trash2 className="w-5 h-5 text-destructive" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-foreground">Masayı Temizle</h3>
+                  <p className="text-sm text-muted-foreground">Masa {confirmClear}</p>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground mb-5">
+                Bu masadaki tüm siparişler silinecek. Devam etmek istiyor musunuz?
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setConfirmClear(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                >
                   İptal
                 </button>
                 <button
-                  onClick={() => setSelectedTable(null)}
-                  className="p-1.5 rounded-lg hover:bg-secondary transition-colors"
+                  onClick={() => clearTable(confirmClear)}
+                  className="flex-1 py-2.5 rounded-xl bg-destructive text-white text-sm font-bold hover:bg-red-600 transition-colors"
                 >
-                  <X className="w-4 h-4 text-muted-foreground" />
+                  Temizle
                 </button>
               </div>
-            </div>
-
-            {/* Sipariş kalemleri */}
-            <div className="flex-1 overflow-y-auto p-6">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                <ChefHat className="w-3.5 h-3.5" />
-                Sipariş İçeriği
-              </p>
-              <div className="space-y-2">
-                {selectedTable.items.map((item, i) => (
-                  <div key={i} className="rounded-xl border border-border bg-card px-4 py-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center flex-shrink-0">
-                          {item.quantity}
-                        </span>
-                        <span className="font-medium text-sm">{item.name}</span>
-                      </div>
-                      <span className="font-bold text-sm text-primary">
-                        {formatCurrencyInt(item.price * item.quantity)}
-                      </span>
-                    </div>
-                    {item.note && (
-                      <p className="mt-1.5 text-xs text-amber-600 flex items-center gap-1 pl-8">
-                        <FileText className="w-3 h-3 flex-shrink-0" />
-                        {item.note}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Toplam */}
-              <div className="mt-4 pt-4 border-t border-border flex items-center justify-between">
-                <span className="text-sm text-muted-foreground font-medium">Toplam Tutar</span>
-                <span className="text-xl font-display font-bold text-primary">{formatCurrency(selectedTable.totalPrice)}</span>
-              </div>
-            </div>
-
-            {/* Hesap Al */}
-            <div className="px-6 py-4 border-t border-border bg-card space-y-3">
-              <p className="text-sm font-semibold">Ödeme Yöntemi</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setCheckoutPayment("cash")}
-                  className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 transition-colors text-sm font-semibold ${checkoutPayment === "cash" ? "border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "border-border hover:border-border/70"}`}
-                >
-                  <Banknote className="w-4 h-4" />
-                  Nakit
-                </button>
-                <button
-                  onClick={() => setCheckoutPayment("card")}
-                  className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 transition-colors text-sm font-semibold ${checkoutPayment === "card" ? "border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "border-border hover:border-border/70"}`}
-                >
-                  <CreditCard className="w-4 h-4" />
-                  Kart
-                </button>
-              </div>
-              <button
-                onClick={handleCheckout}
-                disabled={checkoutLoading}
-                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-green-600 text-white font-bold text-sm hover:bg-green-700 disabled:opacity-60 transition-colors"
-              >
-                <CheckCircle className="w-4 h-4" />
-                {checkoutLoading ? "İşleniyor..." : `Hesap Al · ${formatCurrency(selectedTable.totalPrice)}`}
-              </button>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         )}
-      </div>
-
-      {/* İptal Onayı */}
-      {clearConfirm && selectedTable && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-card rounded-2xl shadow-xl p-6 w-72 border border-border">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center flex-shrink-0">
-                <Trash2 className="w-5 h-5 text-destructive" />
-              </div>
-              <div>
-                <h3 className="font-bold">Masa {selectedTable.tableNumber} İptal</h3>
-                <p className="text-xs text-muted-foreground">Tüm sipariş silinecek!</p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setClearConfirm(false)}
-                className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-secondary transition-colors"
-              >
-                Vazgeç
-              </button>
-              <button
-                onClick={handleClearTable}
-                className="flex-1 py-2.5 rounded-xl bg-destructive text-white text-sm font-bold hover:bg-destructive/90 transition-colors"
-              >
-                İptal Et
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </AnimatePresence>
     </div>
   );
 }
