@@ -9,7 +9,7 @@ import {
 } from "@/hooks/use-menu-items";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
-import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent, Settings2, Users, Phone } from "lucide-react";
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent, Settings2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -287,23 +287,6 @@ export default function Menu() {
     fetchOptions();
     toast({ title: "Opsiyon silindi" });
   };
-
-  type CustomerStat = { phoneNumber: string; orderCount: number; lastOrderDate: string };
-  const [customerStats, setCustomerStats] = useState<CustomerStat[]>([]);
-  const [statsLoading, setStatsLoading] = useState(false);
-  const [statsDays, setStatsDays] = useState(30);
-
-  const fetchCustomerStats = async (days = statsDays) => {
-    setStatsLoading(true);
-    try {
-      const r = await fetch(`${API}/api/orders/customer-stats?restaurantId=${restaurantId}&days=${days}`);
-      const d = await r.json();
-      setCustomerStats(Array.isArray(d) ? d : []);
-    } catch { /* ignore */ }
-    finally { setStatsLoading(false); }
-  };
-
-  useEffect(() => { fetchCustomerStats(statsDays); }, [restaurantId, statsDays]);
 
   const categories = Array.from(new Set(menuItems.map(item => item.category))).sort((a, b) => {
     const ai = PREDEFINED_CATEGORIES.indexOf(a);
@@ -639,85 +622,6 @@ export default function Menu() {
           )}
           <p className="text-xs text-muted-foreground">💡 İsme tıklayarak aktif/pasif yapabilirsiniz. Aktif opsiyonlar garson panelinde görünür.</p>
         </div>
-      </div>
-
-      {/* Müşteri Sipariş Sıklığı */}
-      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-secondary/30">
-          <div className="flex items-center gap-3">
-            <Users className="w-5 h-5 text-primary" />
-            <div>
-              <h2 className="font-bold text-foreground">Müşteri Sipariş Sıklığı</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Son {statsDays} günde en çok sipariş veren müşteriler</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {([7, 15, 30, 60] as const).map(d => (
-              <button
-                key={d}
-                onClick={() => setStatsDays(d)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all ${statsDays === d ? "bg-primary text-white border-primary" : "border-border text-muted-foreground hover:border-primary/40"}`}
-              >
-                {d} gün
-              </button>
-            ))}
-            <button
-              onClick={() => fetchCustomerStats(statsDays)}
-              disabled={statsLoading}
-              className="ml-1 px-3 py-1 rounded-lg text-xs font-semibold border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all"
-            >
-              {statsLoading ? <Loader2 className="w-3 h-3 animate-spin inline" /> : "↻"}
-            </button>
-          </div>
-        </div>
-
-        <div className="divide-y divide-border">
-          {statsLoading ? (
-            <div className="flex items-center justify-center py-12 gap-3 text-muted-foreground">
-              <Loader2 className="w-5 h-5 animate-spin" />
-              <span className="text-sm">Yükleniyor...</span>
-            </div>
-          ) : customerStats.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground">
-              <Users className="w-8 h-8 opacity-25" />
-              <p className="text-sm">Bu dönemde sipariş bulunamadı</p>
-            </div>
-          ) : (
-            customerStats.map((s, i) => (
-              <div key={s.phoneNumber} className="flex items-center gap-4 px-6 py-3 hover:bg-secondary/30 transition-colors">
-                <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                  i === 0 ? "bg-amber-400/20 text-amber-600" :
-                  i === 1 ? "bg-slate-300/30 text-slate-500" :
-                  i === 2 ? "bg-orange-400/15 text-orange-600" :
-                  "bg-secondary text-muted-foreground"
-                }`}>
-                  {i + 1}
-                </span>
-                <Phone className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-                <span className="flex-1 font-mono text-sm font-medium tracking-wide text-foreground">
-                  {s.phoneNumber}
-                </span>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-foreground">
-                    <span className="text-primary text-base">{s.orderCount}</span>
-                    <span className="text-muted-foreground font-normal text-xs ml-1">sipariş</span>
-                  </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">
-                    Son: {new Date(s.lastOrderDate).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}
-                  </p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {customerStats.length > 0 && (
-          <div className="px-6 py-3 border-t border-border bg-secondary/20">
-            <p className="text-xs text-muted-foreground">
-              Toplam <span className="font-bold text-foreground">{customerStats.length}</span> farklı müşteri · <span className="font-bold text-foreground">{customerStats.reduce((s, c) => s + c.orderCount, 0)}</span> sipariş
-            </p>
-          </div>
-        )}
       </div>
 
       {/* Modal */}
