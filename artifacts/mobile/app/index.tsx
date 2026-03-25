@@ -97,6 +97,8 @@ export default function HomeScreen() {
           />
         </View>
 
+        <Text style={styles.addressHint}>📍 Gültele Mah. Elifsu Uludağ Cad. No: 138 Sarıçam / ADANA</Text>
+
         {error ? (
           <Text style={styles.errorText}>{error}</Text>
         ) : null}
@@ -218,6 +220,14 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: C.error,
     marginBottom: 12,
+    marginLeft: 4,
+  },
+  addressHint: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    marginTop: 8,
+    marginBottom: 4,
     marginLeft: 4,
   },
   loginBtn: {
