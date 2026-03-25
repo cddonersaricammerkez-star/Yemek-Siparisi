@@ -78,6 +78,7 @@ export const ordersTable = pgTable("orders", {
   waiterName: text("waiter_name"),
   rejectionReason: text("rejection_reason"),
   adminUpdated: boolean("admin_updated").notNull().default(false),
+  courierName: text("courier_name"),
   courierRejectionReason: text("courier_rejection_reason"),
   courierRejectedAt: timestamp("courier_rejected_at"),
   pendingCourierRejection: boolean("pending_courier_rejection").notNull().default(false),

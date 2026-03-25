@@ -50,6 +50,7 @@ const orderWithItemsSelect = {
   orderType: ordersTable.orderType,
   tableNumber: ordersTable.tableNumber,
   waiterName: ordersTable.waiterName,
+  courierName: ordersTable.courierName,
 };
 
 // UTC+3 İstanbul — sabit offset, DST yok
@@ -428,9 +429,12 @@ router.post("/orders/pickup-by-number", async (req, res) => {
       return;
     }
 
+    const [courier] = await db.select().from(couriersTable).where(eq(couriersTable.id, courierId));
+    const courierName = courier ? `${courier.firstName} ${courier.lastName}` : null;
+
     const [updated] = await db
       .update(ordersTable)
-      .set({ courierId })
+      .set({ courierId, courierName })
       .where(eq(ordersTable.id, order.id))
       .returning();
 
@@ -450,9 +454,14 @@ router.patch("/orders/:id/assign-courier", async (req, res) => {
       res.status(400).json({ error: "Geçersiz veri" });
       return;
     }
+    let courierName: string | null = null;
+    if (parsed.data.courierId !== null) {
+      const [courier] = await db.select().from(couriersTable).where(eq(couriersTable.id, parsed.data.courierId));
+      if (courier) courierName = `${courier.firstName} ${courier.lastName}`;
+    }
     const [order] = await db
       .update(ordersTable)
-      .set({ courierId: parsed.data.courierId })
+      .set({ courierId: parsed.data.courierId, ...(courierName !== null ? { courierName } : {}) })
       .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {

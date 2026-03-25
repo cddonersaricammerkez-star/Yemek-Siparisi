@@ -1158,10 +1158,14 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         )}
                       </td>
                       <td className="px-3 py-3.5 align-middle w-44">
-                        {(order as any).courierFirstName && (
+                        {((order as any).courierFirstName || (order as any).courierName) && (
                           <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mb-0.5">
                             <span>🛵</span>
-                            <span className="truncate max-w-[120px]">{(order as any).courierFirstName} {(order as any).courierLastName}</span>
+                            <span className="truncate max-w-[120px]">
+                              {(order as any).courierFirstName
+                                ? `${(order as any).courierFirstName} ${(order as any).courierLastName}`
+                                : (order as any).courierName}
+                            </span>
                           </p>
                         )}
                         <ElapsedSince createdAt={order.createdAt} stoppedAt={(order as any).deliveredAt} freeze={order.status === "delivered"} />
@@ -1531,10 +1535,14 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </div>
                   )}
 
-                  {(order.status === "delivered" || order.status === "rejected") && (order as any).courierFirstName && (
+                  {(order.status === "delivered" || order.status === "rejected") && ((order as any).courierFirstName || (order as any).courierName) && (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Bike className="w-3.5 h-3.5" />
-                      <span>Kurye: <span className="font-semibold text-foreground">{(order as any).courierFirstName} {(order as any).courierLastName}</span></span>
+                      <span>Kurye: <span className="font-semibold text-foreground">
+                        {(order as any).courierFirstName
+                          ? `${(order as any).courierFirstName} ${(order as any).courierLastName}`
+                          : (order as any).courierName}
+                      </span></span>
                     </div>
                   )}
 

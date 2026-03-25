@@ -81,7 +81,7 @@ router.post("/courier-transfers/accept", async (req, res) => {
 
     const toCourierName = `${toCourier.firstName} ${toCourier.lastName}`;
 
-    await db.update(ordersTable).set({ courierId }).where(eq(ordersTable.id, transfer.orderId));
+    await db.update(ordersTable).set({ courierId, courierName: toCourierName }).where(eq(ordersTable.id, transfer.orderId));
 
     await db.update(courierTransfersTable).set({
       status: "completed",
