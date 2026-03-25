@@ -106,8 +106,29 @@
   h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); @apply tracking-tight font-bold; }
 }
 
+/* Ekranda gizli, yazdırmada görünür */
+#kitchen-ticket {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 280px;
+  visibility: hidden;
+}
+
 @media print {
-  body * { visibility: hidden !important; }
-  #kitchen-ticket { display: block !important; visibility: visible !important; position: fixed !important; top: 0; left: 0; width: 100%; z-index: 9999; background: white; padding: 16px; }
+  html, body { height: auto !important; overflow: visible !important; }
+  body > * { display: none !important; }
+  #kitchen-ticket {
+    display: block !important;
+    position: static !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    visibility: visible !important;
+    background: white;
+    color: black;
+    font-size: 14px;
+    font-family: monospace;
+  }
   #kitchen-ticket * { visibility: visible !important; }
 }

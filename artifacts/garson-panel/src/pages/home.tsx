@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import {
   UtensilsCrossed, Plus, Minus, Trash2, Printer,
   CreditCard, Banknote, CheckCircle, X, ChefHat,
-  RefreshCw, ShoppingBag, AlertCircle
+  RefreshCw, ShoppingBag, AlertCircle, StickyNote,
+  ArrowLeft, FileText
 } from "lucide-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 
@@ -17,7 +18,6 @@ type MenuItem = {
   discountPrice?: number | null;
   category: string;
   available: boolean;
-  imageUrl?: string | null;
 };
 
 type OrderItem = {
@@ -34,9 +34,11 @@ type TableOrder = {
   items: OrderItem[];
   totalPrice: number;
   status: string;
-  note?: string | null;
   createdAt: string;
 };
+
+// Masa modu: boş masa seçili → "masa aç" göster; sipariş modu → menü göster
+type TableMode = "idle" | "open_prompt" | "ordering";
 
 function tableTotal(items: OrderItem[]): number {
   return items.reduce((s, i) => s + i.price * i.quantity, 0);
@@ -45,36 +47,39 @@ function tableTotal(items: OrderItem[]): number {
 export default function Home() {
   const [activeTables, setActiveTables] = useState<TableOrder[]>([]);
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
+  const [tableMode, setTableMode] = useState<TableMode>("idle");
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
   const [tablesLoading, setTablesLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("Tümü");
   const [pendingItems, setPendingItems] = useState<OrderItem[]>([]);
+  // Ürün notu modalı
+  const [itemModal, setItemModal] = useState<{ item: MenuItem; qty: number; note: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutPayment, setCheckoutPayment] = useState<"cash" | "card">("cash");
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [clearConfirm, setClearConfirm] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [noteText, setNoteText] = useState("");
-  const ticketRef = useRef<HTMLDivElement>(null);
+  // Yazdırılacak ürünleri geçici saklıyoruz
+  const printItemsRef = useRef<OrderItem[]>([]);
+  const printTableRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string, type: "ok" | "err" = "ok") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const fetchTables = useCallback(async () => {
-    setTablesLoading(true);
+  const fetchTables = useCallback(async (silent = false) => {
+    if (!silent) setTablesLoading(true);
     try {
       const r = await fetch(`${API}/salon/tables?restaurantId=${RESTAURANT_ID}`);
       const data = await r.json();
       setActiveTables(Array.isArray(data) ? data : []);
     } catch {
-      showToast("Masalar yüklenemedi", "err");
+      if (!silent) showToast("Masalar yüklenemedi", "err");
     } finally {
-      setTablesLoading(false);
+      if (!silent) setTablesLoading(false);
     }
   }, [showToast]);
 
@@ -95,7 +100,7 @@ export default function Home() {
   useEffect(() => {
     fetchTables();
     fetchMenu();
-    const interval = setInterval(fetchTables, 15000);
+    const interval = setInterval(() => fetchTables(true), 15000);
     return () => clearInterval(interval);
   }, [fetchTables, fetchMenu]);
 
@@ -107,28 +112,64 @@ export default function Home() {
     ? menuItems
     : menuItems.filter(m => m.category === selectedCategory);
 
-  function addToPending(item: MenuItem) {
-    const price = item.discountPrice ?? item.price;
-    setPendingItems(prev => {
-      const idx = prev.findIndex(i => i.menuItemId === item.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
-        return next;
-      }
-      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: 1 }];
-    });
+  // Masa tıklandığında
+  function handleTableClick(num: number) {
+    const isActive = activeTables.some(t => t.tableNumber === num);
+    setSelectedTable(num);
+    setPendingItems([]);
+    setSelectedCategory("Tümü");
+    if (isActive) {
+      // Dolu masa → direkt sipariş moduna gir
+      setTableMode("ordering");
+    } else {
+      // Boş masa → "Masa Aç" ekranı göster
+      setTableMode("open_prompt");
+    }
   }
 
-  function changePendingQty(menuItemId: number, delta: number) {
+  // "Masa Aç" butonuna basınca
+  function handleOpenTable() {
+    setTableMode("ordering");
+  }
+
+  // Menüden ürün tıklandı → not modalı aç
+  function handleItemClick(item: MenuItem) {
+    setItemModal({ item, qty: 1, note: "" });
+  }
+
+  // Modaldan ürünü ekle
+  function confirmAddItem() {
+    if (!itemModal) return;
+    const { item, qty, note } = itemModal;
+    const price = item.discountPrice ?? item.price;
     setPendingItems(prev => {
-      const next = prev.map(i =>
-        i.menuItemId === menuItemId ? { ...i, quantity: i.quantity + delta } : i
-      ).filter(i => i.quantity > 0);
+      // Aynı ürün + aynı not varsa miktarı artır, yoksa yeni satır ekle
+      const existingIdx = prev.findIndex(p => p.menuItemId === item.id && (p.note ?? "") === (note ?? ""));
+      if (existingIdx >= 0) {
+        const next = [...prev];
+        next[existingIdx] = { ...next[existingIdx], quantity: next[existingIdx].quantity + qty };
+        return next;
+      }
+      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: qty, note: note || undefined }];
+    });
+    setItemModal(null);
+  }
+
+  // Bekleyen sipariş miktarını değiştir
+  function changePendingQty(idx: number, delta: number) {
+    setPendingItems(prev => {
+      const next = [...prev];
+      const newQty = (next[idx].quantity ?? 1) + delta;
+      if (newQty <= 0) {
+        next.splice(idx, 1);
+      } else {
+        next[idx] = { ...next[idx], quantity: newQty };
+      }
       return next;
     });
   }
 
+  // DB'deki masadaki ürün adetini güncelle
   async function updateItemQty(menuItemId: number, quantity: number) {
     if (!selectedTable) return;
     try {
@@ -137,39 +178,36 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ restaurantId: RESTAURANT_ID, menuItemId, quantity }),
       });
-      await fetchTables();
+      await fetchTables(true);
     } catch {
       showToast("Güncelleme başarısız", "err");
     }
   }
 
+  // Mutfağa gönder + otomatik yazdır
   async function submitOrder() {
     if (!selectedTable || pendingItems.length === 0) return;
     setSubmitting(true);
+    // Yazdırma için ürünleri ve masayı sakla
+    printItemsRef.current = [...pendingItems];
+    printTableRef.current = selectedTable;
     try {
       const r = await fetch(`${API}/salon/tables/${selectedTable}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          restaurantId: RESTAURANT_ID,
-          items: pendingItems,
-          note: noteText || undefined,
-        }),
+        body: JSON.stringify({ restaurantId: RESTAURANT_ID, items: pendingItems }),
       });
       if (!r.ok) throw new Error();
       setPendingItems([]);
-      setNoteText("");
-      await fetchTables();
-      showToast(`Masa ${selectedTable} siparişi eklendi`);
+      await fetchTables(true);
+      showToast(`Masa ${selectedTable} mutfağa gönderildi`);
+      // Otomatik yazdır
+      setTimeout(() => window.print(), 100);
     } catch {
       showToast("Sipariş gönderilemedi", "err");
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function printKitchen() {
-    window.print();
   }
 
   async function handleCheckout() {
@@ -184,8 +222,9 @@ export default function Home() {
       if (!r.ok) throw new Error();
       setCheckoutOpen(false);
       setSelectedTable(null);
+      setTableMode("idle");
       setPendingItems([]);
-      await fetchTables();
+      await fetchTables(true);
       showToast(`Masa ${selectedTable} kapatıldı`);
     } catch {
       showToast("Hesap alınamadı", "err");
@@ -199,30 +238,21 @@ export default function Home() {
     try {
       await fetch(`${API}/salon/tables/${selectedTable}?restaurantId=${RESTAURANT_ID}`, { method: "DELETE" });
       setSelectedTable(null);
+      setTableMode("idle");
       setPendingItems([]);
       setClearConfirm(false);
-      await fetchTables();
+      await fetchTables(true);
       showToast(`Masa ${selectedTable} iptal edildi`);
     } catch {
       showToast("Masa iptal edilemedi", "err");
     }
   }
 
-  const allOrderItems = [
-    ...currentItems,
-    ...pendingItems.filter(p => !currentItems.find(c => c.menuItemId === p.menuItemId)),
-    ...pendingItems
-      .filter(p => currentItems.find(c => c.menuItemId === p.menuItemId))
-      .map(p => {
-        const cur = currentItems.find(c => c.menuItemId === p.menuItemId)!;
-        return { ...cur, quantity: cur.quantity + p.quantity, _pending: true };
-      }),
-  ].filter(Boolean);
-
   const pendingTotal = pendingItems.reduce((s, i) => s + i.price * i.quantity, 0);
   const tableTotal_ = tableTotal(currentItems);
   const grandTotal = tableTotal_ + pendingTotal;
 
+  // Yazdırma için
   const now = new Date();
   const nowStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   const dateStr = now.toLocaleDateString("tr-TR");
@@ -232,33 +262,33 @@ export default function Home() {
 
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-4 py-2 rounded-lg text-white text-sm font-medium shadow-lg transition-all ${toast.type === "ok" ? "bg-green-600" : "bg-red-600"}`}>
+        <div className={`fixed top-4 right-4 z-50 px-4 py-2 rounded-lg text-white text-sm font-medium shadow-lg ${toast.type === "ok" ? "bg-green-600" : "bg-red-600"}`}>
           {toast.msg}
         </div>
       )}
 
-      {/* Gizli Mutfak Fişi */}
-      <div id="kitchen-ticket" ref={ticketRef} style={{ display: "none" }} className="p-4 text-sm font-mono">
-        <div className="text-center font-bold text-lg mb-1">MUTFAK FİŞİ</div>
-        <div className="text-center mb-1">Masa {selectedTable}</div>
-        <div className="text-center text-xs mb-2">{dateStr} {nowStr}</div>
-        <div className="border-t border-dashed border-black pt-2">
-          {pendingItems.length > 0 ? pendingItems.map(it => (
-            <div key={it.menuItemId} className="flex justify-between">
-              <span>{it.quantity}x {it.name}</span>
-            </div>
-          )) : currentItems.map(it => (
-            <div key={it.menuItemId} className="flex justify-between">
-              <span>{it.quantity}x {it.name}</span>
+      {/* Gizli mutfak fişi — @media print ile görünür hale geliyor */}
+      <div id="kitchen-ticket" className="p-4 text-sm font-mono">
+        <div className="text-center font-bold text-xl mb-1">MUTFAK FİŞİ</div>
+        <div className="text-center font-bold mb-1">Masa {printTableRef.current ?? selectedTable}</div>
+        <div className="text-center text-xs mb-3">{dateStr} {nowStr}</div>
+        <div className="border-t-2 border-dashed border-black pt-2 space-y-1">
+          {(printItemsRef.current.length > 0 ? printItemsRef.current : pendingItems).map((it, i) => (
+            <div key={i}>
+              <div className="flex justify-between font-medium">
+                <span>{it.quantity}x {it.name}</span>
+              </div>
+              {it.note && (
+                <div className="text-xs pl-4 italic text-gray-600">Not: {it.note}</div>
+              )}
             </div>
           ))}
         </div>
-        <div className="border-t border-dashed border-black mt-2 pt-1 text-center text-xs">ÇD Döner</div>
+        <div className="border-t-2 border-dashed border-black mt-3 pt-2 text-center text-xs font-bold">ÇD Döner</div>
       </div>
 
       {/* Sol Panel - Masalar */}
       <div className="w-56 flex-shrink-0 flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border overflow-hidden">
-        {/* Header */}
         <div className="px-4 py-4 border-b border-sidebar-border">
           <div className="flex items-center gap-2 mb-1">
             <UtensilsCrossed className="w-5 h-5 text-primary" />
@@ -267,14 +297,10 @@ export default function Home() {
           <p className="text-xs text-sidebar-foreground/60">Garson Paneli</p>
         </div>
 
-        {/* Masa grid */}
         <div className="flex-1 overflow-y-auto p-3">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs text-sidebar-foreground/50 uppercase tracking-wider">Masalar</span>
-            <button
-              onClick={fetchTables}
-              className="p-1 rounded hover:bg-sidebar-accent transition-colors"
-            >
+            <button onClick={() => fetchTables()} className="p-1 rounded hover:bg-sidebar-accent transition-colors">
               <RefreshCw className={`w-3 h-3 text-sidebar-foreground/50 ${tablesLoading ? "animate-spin" : ""}`} />
             </button>
           </div>
@@ -286,10 +312,7 @@ export default function Home() {
               return (
                 <button
                   key={num}
-                  onClick={() => {
-                    setSelectedTable(num);
-                    setPendingItems([]);
-                  }}
+                  onClick={() => handleTableClick(num)}
                   className={`
                     relative rounded-lg p-2 text-center transition-all text-sm font-semibold
                     ${isSelected
@@ -314,7 +337,6 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Legend */}
         <div className="px-3 py-2 border-t border-sidebar-border text-[10px] text-sidebar-foreground/40 space-y-1">
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0" />
@@ -331,7 +353,7 @@ export default function Home() {
       </div>
 
       {/* Sağ Panel */}
-      {selectedTable === null ? (
+      {tableMode === "idle" && (
         <div className="flex-1 flex flex-col items-center justify-center bg-background text-center gap-4">
           <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
             <UtensilsCrossed className="w-8 h-8 text-primary" />
@@ -341,21 +363,51 @@ export default function Home() {
             <p className="text-muted-foreground text-sm mt-1">Soldaki listeden bir masa seçin.</p>
           </div>
         </div>
-      ) : (
+      )}
+
+      {/* Boş masa → Masa Aç ekranı */}
+      {tableMode === "open_prompt" && selectedTable !== null && (
+        <div className="flex-1 flex flex-col items-center justify-center bg-background text-center gap-6 px-8">
+          <div className="w-20 h-20 rounded-2xl bg-secondary flex items-center justify-center border-2 border-border">
+            <span className="text-4xl font-display font-bold text-foreground">{selectedTable}</span>
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-foreground">Masa {selectedTable}</h2>
+            <p className="text-muted-foreground text-sm mt-1">Bu masa şu an boş.</p>
+          </div>
+          <button
+            onClick={handleOpenTable}
+            className="flex items-center gap-2 px-8 py-4 rounded-2xl bg-primary text-white text-lg font-bold hover:bg-primary/90 transition-all shadow-lg hover:shadow-xl active:scale-95"
+          >
+            <UtensilsCrossed className="w-5 h-5" />
+            Masa Aç
+          </button>
+          <p className="text-xs text-muted-foreground">Sipariş almak için masayı açın</p>
+        </div>
+      )}
+
+      {/* Sipariş modu → menü + sipariş özeti */}
+      {tableMode === "ordering" && selectedTable !== null && (
         <div className="flex-1 flex overflow-hidden">
 
           {/* Menü Paneli */}
           <div className="flex-1 flex flex-col overflow-hidden border-r border-border bg-background">
-            {/* Masa başlık */}
+            {/* Başlık */}
             <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-card">
               <div className="flex items-center gap-3">
+                <button
+                  onClick={() => { setSelectedTable(null); setTableMode("idle"); setPendingItems([]); }}
+                  className="p-1.5 rounded-lg hover:bg-secondary transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4 text-muted-foreground" />
+                </button>
                 <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
                   <span className="text-primary font-bold text-sm">{selectedTable}</span>
                 </div>
                 <div>
                   <h2 className="font-bold text-base">Masa {selectedTable}</h2>
                   <p className="text-xs text-muted-foreground">
-                    {currentTableOrder ? `Aktif · ${formatCurrencyInt(tableTotal_)}` : "Boş"}
+                    {currentTableOrder ? `Aktif · ${formatCurrencyInt(tableTotal_)}` : "Yeni Sipariş"}
                   </p>
                 </div>
               </div>
@@ -363,7 +415,7 @@ export default function Home() {
                 {currentTableOrder && (
                   <>
                     <button
-                      onClick={printKitchen}
+                      onClick={() => { printItemsRef.current = currentItems; printTableRef.current = selectedTable; setTimeout(() => window.print(), 50); }}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-secondary transition-colors"
                     >
                       <Printer className="w-3.5 h-3.5" />
@@ -390,9 +442,9 @@ export default function Home() {
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0 ${selectedCategory === cat
-                      ? "bg-primary text-white"
-                      : "bg-secondary text-secondary-foreground hover:bg-secondary/70"}`}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
+                      selectedCategory === cat ? "bg-primary text-white" : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
+                    }`}
                   >
                     {cat}
                   </button>
@@ -415,12 +467,14 @@ export default function Home() {
                 <div className="grid grid-cols-2 xl:grid-cols-3 gap-2">
                   {filteredMenu.map(item => {
                     const price = item.discountPrice ?? item.price;
-                    const pendingQty = pendingItems.find(p => p.menuItemId === item.id)?.quantity ?? 0;
+                    const pendingQty = pendingItems
+                      .filter(p => p.menuItemId === item.id)
+                      .reduce((s, p) => s + p.quantity, 0);
                     return (
                       <button
                         key={item.id}
-                        onClick={() => addToPending(item)}
-                        className="relative text-left p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-md transition-all group"
+                        onClick={() => handleItemClick(item)}
+                        className="relative text-left p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-md transition-all group active:scale-95"
                       >
                         {pendingQty > 0 && (
                           <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-primary text-white rounded-full text-[10px] font-bold flex items-center justify-center">
@@ -445,33 +499,41 @@ export default function Home() {
               <h3 className="font-bold text-sm">Sipariş</h3>
             </div>
 
-            {/* Mevcut sipariş */}
             <div className="flex-1 overflow-y-auto">
+              {/* Masadaki mevcut sipariş */}
               {currentItems.length > 0 && (
                 <div className="p-3">
                   <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2 font-medium">Masadaki Sipariş</p>
                   <div className="space-y-1.5">
                     {currentItems.map(it => (
-                      <div key={it.menuItemId} className="flex items-center gap-2 rounded-lg bg-secondary/50 px-2.5 py-1.5">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium truncate">{it.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)} × {it.quantity}</p>
+                      <div key={`${it.menuItemId}-${it.note}`} className="rounded-lg bg-secondary/50 px-2.5 py-1.5">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate">{it.name}</p>
+                            <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)} × {it.quantity}</p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => updateItemQty(it.menuItemId, it.quantity - 1)}
+                              className="w-5 h-5 rounded-full bg-border hover:bg-destructive/20 text-destructive flex items-center justify-center transition-colors"
+                            >
+                              <Minus className="w-2.5 h-2.5" />
+                            </button>
+                            <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
+                            <button
+                              onClick={() => updateItemQty(it.menuItemId, it.quantity + 1)}
+                              className="w-5 h-5 rounded-full bg-border hover:bg-primary/20 text-primary flex items-center justify-center transition-colors"
+                            >
+                              <Plus className="w-2.5 h-2.5" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => updateItemQty(it.menuItemId, it.quantity - 1)}
-                            className="w-5 h-5 rounded-full bg-border hover:bg-destructive/20 text-destructive flex items-center justify-center transition-colors"
-                          >
-                            <Minus className="w-2.5 h-2.5" />
-                          </button>
-                          <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
-                          <button
-                            onClick={() => updateItemQty(it.menuItemId, it.quantity + 1)}
-                            className="w-5 h-5 rounded-full bg-border hover:bg-primary/20 text-primary flex items-center justify-center transition-colors"
-                          >
-                            <Plus className="w-2.5 h-2.5" />
-                          </button>
-                        </div>
+                        {it.note && (
+                          <p className="text-[10px] text-amber-600 mt-0.5 pl-0.5 flex items-center gap-1">
+                            <FileText className="w-2.5 h-2.5 flex-shrink-0" />
+                            {it.note}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -483,27 +545,35 @@ export default function Home() {
                 <div className="p-3">
                   <p className="text-[10px] text-orange-500 uppercase tracking-wider mb-2 font-medium">Eklenecek</p>
                   <div className="space-y-1.5">
-                    {pendingItems.map(it => (
-                      <div key={it.menuItemId} className="flex items-center gap-2 rounded-lg bg-orange-500/10 border border-orange-500/20 px-2.5 py-1.5">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium truncate">{it.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)} × {it.quantity}</p>
+                    {pendingItems.map((it, idx) => (
+                      <div key={idx} className="rounded-lg bg-orange-500/10 border border-orange-500/20 px-2.5 py-1.5">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate">{it.name}</p>
+                            <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)} × {it.quantity}</p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => changePendingQty(idx, -1)}
+                              className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
+                            >
+                              <Minus className="w-2.5 h-2.5" />
+                            </button>
+                            <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
+                            <button
+                              onClick={() => changePendingQty(idx, 1)}
+                              className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
+                            >
+                              <Plus className="w-2.5 h-2.5" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => changePendingQty(it.menuItemId, -1)}
-                            className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
-                          >
-                            <Minus className="w-2.5 h-2.5" />
-                          </button>
-                          <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
-                          <button
-                            onClick={() => changePendingQty(it.menuItemId, 1)}
-                            className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
-                          >
-                            <Plus className="w-2.5 h-2.5" />
-                          </button>
-                        </div>
+                        {it.note && (
+                          <p className="text-[10px] text-amber-600 mt-0.5 flex items-center gap-1">
+                            <FileText className="w-2.5 h-2.5 flex-shrink-0" />
+                            {it.note}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -513,23 +583,10 @@ export default function Home() {
               {currentItems.length === 0 && pendingItems.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
                   <ShoppingBag className="w-6 h-6 opacity-30" />
-                  <p className="text-xs">Menüden ürün ekleyin</p>
+                  <p className="text-xs">Menüden ürün seçin</p>
                 </div>
               )}
             </div>
-
-            {/* Notlar */}
-            {noteOpen && (
-              <div className="px-3 pb-2">
-                <textarea
-                  value={noteText}
-                  onChange={e => setNoteText(e.target.value)}
-                  placeholder="Sipariş notu..."
-                  rows={2}
-                  className="w-full text-xs border border-border rounded-lg px-2 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-primary bg-background"
-                />
-              </div>
-            )}
 
             {/* Alt - toplam ve butonlar */}
             <div className="border-t border-border p-3 space-y-2">
@@ -541,28 +598,20 @@ export default function Home() {
               )}
 
               {pendingItems.length > 0 && (
-                <>
-                  <button
-                    onClick={() => setNoteOpen(v => !v)}
-                    className="w-full py-1.5 rounded-lg text-xs text-muted-foreground hover:bg-secondary border border-border transition-colors"
-                  >
-                    {noteOpen ? "Notu Kapat" : "+ Not Ekle"}
-                  </button>
-                  <button
-                    onClick={submitOrder}
-                    disabled={submitting}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors"
-                  >
-                    <ChefHat className="w-4 h-4" />
-                    {submitting ? "Gönderiliyor..." : "Mutfağa Gönder"}
-                  </button>
-                </>
+                <button
+                  onClick={submitOrder}
+                  disabled={submitting}
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors active:scale-95"
+                >
+                  <ChefHat className="w-4 h-4" />
+                  {submitting ? "Gönderiliyor..." : "Mutfağa Gönder"}
+                </button>
               )}
 
               {currentTableOrder && pendingItems.length === 0 && (
                 <button
                   onClick={() => setCheckoutOpen(true)}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-green-600 text-white text-sm font-bold hover:bg-green-700 transition-colors"
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-green-600 text-white text-sm font-bold hover:bg-green-700 transition-colors active:scale-95"
                 >
                   <CheckCircle className="w-4 h-4" />
                   Hesap Al
@@ -579,12 +628,92 @@ export default function Home() {
         </div>
       )}
 
+      {/* Ürün Notu Modalı */}
+      {itemModal && (
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-card rounded-2xl shadow-2xl w-full max-w-sm border border-border overflow-hidden">
+            {/* Modal başlık */}
+            <div className="px-5 py-4 border-b border-border flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <h3 className="font-bold text-base text-foreground leading-tight">{itemModal.item.name}</h3>
+                <p className="text-sm font-bold text-primary mt-0.5">
+                  {formatCurrencyInt(itemModal.item.discountPrice ?? itemModal.item.price)}
+                </p>
+              </div>
+              <button
+                onClick={() => setItemModal(null)}
+                className="p-1.5 rounded-lg hover:bg-secondary transition-colors flex-shrink-0"
+              >
+                <X className="w-4 h-4 text-muted-foreground" />
+              </button>
+            </div>
+
+            <div className="px-5 py-4 space-y-4">
+              {/* Adet */}
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Adet</p>
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => setItemModal(prev => prev && prev.qty > 1 ? { ...prev, qty: prev.qty - 1 } : prev)}
+                    className="w-10 h-10 rounded-xl border border-border bg-secondary flex items-center justify-center hover:bg-secondary/70 transition-colors active:scale-95"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="text-2xl font-bold text-foreground w-8 text-center tabular-nums">{itemModal.qty}</span>
+                  <button
+                    onClick={() => setItemModal(prev => prev ? { ...prev, qty: prev.qty + 1 } : prev)}
+                    className="w-10 h-10 rounded-xl border border-border bg-secondary flex items-center justify-center hover:bg-secondary/70 transition-colors active:scale-95"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                  <span className="text-sm text-muted-foreground ml-2">
+                    = {formatCurrencyInt((itemModal.item.discountPrice ?? itemModal.item.price) * itemModal.qty)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Sipariş Notu */}
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <StickyNote className="w-3.5 h-3.5" />
+                  Sipariş Notu
+                </p>
+                <textarea
+                  value={itemModal.note}
+                  onChange={e => setItemModal(prev => prev ? { ...prev, note: e.target.value } : prev)}
+                  placeholder="Örn: az acılı, soğansız, ekstra sos..."
+                  rows={3}
+                  autoFocus
+                  className="w-full text-sm border border-border rounded-xl px-3 py-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-primary bg-background placeholder:text-muted-foreground/50"
+                />
+              </div>
+            </div>
+
+            {/* Butonlar */}
+            <div className="px-5 pb-5 flex gap-2">
+              <button
+                onClick={() => setItemModal(null)}
+                className="flex-1 py-3 rounded-xl border border-border text-sm font-semibold hover:bg-secondary transition-colors"
+              >
+                Vazgeç
+              </button>
+              <button
+                onClick={confirmAddItem}
+                className="flex-1 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors active:scale-95"
+              >
+                Ekle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Hesap Alma Modalı */}
       {checkoutOpen && selectedTable && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-sm">
           <div className="bg-card rounded-2xl shadow-xl p-6 w-80 border border-border">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-lg">Hesap Al — Masa {selectedTable}</h3>
+              <h3 className="font-bold text-lg">Hesap — Masa {selectedTable}</h3>
               <button onClick={() => setCheckoutOpen(false)} className="p-1 hover:bg-secondary rounded-lg">
                 <X className="w-4 h-4" />
               </button>
@@ -623,7 +752,7 @@ export default function Home() {
 
       {/* İptal Onayı */}
       {clearConfirm && selectedTable && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-sm">
           <div className="bg-card rounded-2xl shadow-xl p-6 w-72 border border-border">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center flex-shrink-0">
