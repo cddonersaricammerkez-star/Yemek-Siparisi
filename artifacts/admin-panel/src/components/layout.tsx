@@ -1,8 +1,9 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
 import { useOrderNotification } from "@/hooks/use-order-notification";
@@ -101,6 +102,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [showOpenMenu, setShowOpenMenu] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
+  const [showCustomerQR, setShowCustomerQR] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [busyUntil, setBusyUntilDate] = useState<Date | null>(null);
   const [togglingBusy, setTogglingBusy] = useState(false);
@@ -300,7 +302,14 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
 
         <NavList location={location} pendingCount={pendingCount} />
 
-        <div className="p-4 mt-auto border-t border-sidebar-border/50">
+        <div className="p-4 mt-auto border-t border-sidebar-border/50 space-y-1.5">
+          <button
+            onClick={() => setShowCustomerQR(true)}
+            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
+          >
+            <Smartphone className="w-4 h-4 flex-shrink-0" />
+            Müşteri Uygulaması Linki
+          </button>
           <button
             onClick={onLogout}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors text-sm font-medium"
@@ -354,11 +363,18 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                 onNavigate={() => setMobileMenuOpen(false)}
               />
 
-              <div className="p-4 border-t border-sidebar-border/50">
-                <div className="px-4 py-3 mb-2 bg-sidebar-accent/40 rounded-xl">
+              <div className="p-4 border-t border-sidebar-border/50 space-y-1.5">
+                <div className="px-4 py-3 bg-sidebar-accent/40 rounded-xl">
                   <p className="text-xs text-sidebar-foreground/60">Giriş yapıldı</p>
                   <p className="font-bold text-sm text-sidebar-foreground">{user.username}</p>
                 </div>
+                <button
+                  onClick={() => { setMobileMenuOpen(false); setShowCustomerQR(true); }}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
+                >
+                  <Smartphone className="w-4 h-4 flex-shrink-0" />
+                  Müşteri Uygulaması Linki
+                </button>
                 <button
                   onClick={() => { setMobileMenuOpen(false); onLogout(); }}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-destructive hover:bg-destructive/10 transition-colors text-sm font-semibold"
@@ -669,6 +685,73 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
       {campaignModalOpen && (
         <CampaignModal onClose={() => setCampaignModalOpen(false)} />
       )}
+
+      {/* Müşteri Uygulaması QR Kod Modal */}
+      {showCustomerQR && (() => {
+        const customerUrl = `${window.location.origin}/mobile/`;
+        return (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setShowCustomerQR(false)} />
+            <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6 flex flex-col items-center gap-5">
+              <button
+                onClick={() => setShowCustomerQR(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-secondary text-muted-foreground"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="text-center">
+                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                  <span className="text-2xl">🍔</span>
+                </div>
+                <h2 className="text-lg font-bold text-foreground">Müşteri Sipariş Uygulaması</h2>
+                <p className="text-sm text-muted-foreground mt-1">Müşteriler QR kodu okutarak sipariş verebilir</p>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
+                <QRCodeSVG value={customerUrl} size={180} bgColor="#ffffff" fgColor="#1a1a1a" level="M" />
+              </div>
+
+              <div className="w-full bg-secondary/50 rounded-xl px-4 py-3 flex items-center gap-3 border border-border">
+                <span className="flex-1 text-xs text-muted-foreground font-mono truncate">{customerUrl}</span>
+                <button
+                  onClick={() => navigator.clipboard.writeText(customerUrl)}
+                  className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
+                  title="Kopyala"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+                <a
+                  href={customerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
+                  title="Aç"
+                >
+                  <Share2 className="w-4 h-4" />
+                </a>
+              </div>
+
+              <div className="w-full space-y-2">
+                <div className="flex items-start gap-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3">
+                  <span className="text-lg leading-none mt-0.5">🤖</span>
+                  <div className="text-xs text-blue-700 dark:text-blue-300">
+                    <span className="font-bold block mb-0.5">Android — Ana Ekrana Ekle</span>
+                    Chrome'da açın → Menü (⋮) → <strong>Ana ekrana ekle</strong>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 bg-slate-50 dark:bg-slate-900/30 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
+                  <span className="text-lg leading-none mt-0.5">🍎</span>
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    <span className="font-bold block mb-0.5">iPhone — Ana Ekrana Ekle</span>
+                    Safari'de açın → Paylaş (□↑) → <strong>Ana Ekrana Ekle</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
