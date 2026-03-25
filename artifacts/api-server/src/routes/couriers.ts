@@ -136,23 +136,33 @@ router.get("/couriers/:id/cash-summary", async (req, res) => {
   try {
     const courierId = Number(req.params.id);
 
-    // Bugünün başlangıcı (UTC gece yarısı)
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    // Bugünün İstanbul zaman dilimine göre aralığı
+    const { start: todayStart, end: todayEnd } = dayRange(todayIstanbul());
 
     const allOrders = await db
       .select()
       .from(ordersTable)
       .where(eq(ordersTable.courierId, courierId));
 
-    // Sadece bugün teslim edilen siparişler
-    const todayDelivered = allOrders.filter(
-      o => o.status === "delivered" && new Date(o.createdAt) >= todayStart
-    );
+    const deliveredOrders = allOrders.filter(o => o.status === "delivered");
+
+    // Bugün teslim edilen siparişler (İstanbul saatine göre)
+    const todayDelivered = deliveredOrders.filter(o => {
+      const t = new Date(o.createdAt);
+      return t >= todayStart && t < todayEnd;
+    });
     const cashEarned = todayDelivered
       .filter(o => o.paymentMethod === "cash")
       .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
     const cardEarned = todayDelivered
+      .filter(o => o.paymentMethod === "card")
+      .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
+
+    // Tüm zamanlık toplam kazanç (bekleyen bakiye hesabı için)
+    const totalCashEarned = deliveredOrders
+      .filter(o => o.paymentMethod === "cash")
+      .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
+    const totalCardEarned = deliveredOrders
       .filter(o => o.paymentMethod === "card")
       .reduce((s, o) => s + (o.totalPrice ?? 0), 0);
 
@@ -162,18 +172,7 @@ router.get("/couriers/:id/cash-summary", async (req, res) => {
       .where(eq(cashCollectionsTable.courierId, courierId))
       .orderBy(desc(cashCollectionsTable.collectedAt));
 
-    // Sadece bugünkü tahsilatlar → bekleyen bakiye hesabı
-    const todayCollections = allCollections.filter(
-      c => new Date(c.collectedAt) >= todayStart
-    );
-    const cashCollected = todayCollections
-      .filter(c => c.paymentType === "cash")
-      .reduce((s, c) => s + (c.amount ?? 0), 0);
-    const cardCollected = todayCollections
-      .filter(c => c.paymentType === "card")
-      .reduce((s, c) => s + (c.amount ?? 0), 0);
-
-    // Tüm zamanların toplam tahsilatı — bilgi amaçlı
+    // Tüm zamanlık tahsilatlar — bekleyen bakiye buradan hesaplanır
     const totalCashCollected = allCollections
       .filter(c => c.paymentType === "cash")
       .reduce((s, c) => s + (c.amount ?? 0), 0);
@@ -181,16 +180,30 @@ router.get("/couriers/:id/cash-summary", async (req, res) => {
       .filter(c => c.paymentType === "card")
       .reduce((s, c) => s + (c.amount ?? 0), 0);
 
+    // Bugünkü tahsilatlar — bilgi amaçlı
+    const todayCollections = allCollections.filter(c => {
+      const t = new Date(c.collectedAt);
+      return t >= todayStart && t < todayEnd;
+    });
+    const cashCollected = todayCollections
+      .filter(c => c.paymentType === "cash")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
+    const cardCollected = todayCollections
+      .filter(c => c.paymentType === "card")
+      .reduce((s, c) => s + (c.amount ?? 0), 0);
+
     res.json({
+      // Bugünün özeti
       cashEarned,
       cashCollected,
-      pendingCash: Math.max(0, cashEarned - cashCollected),
       cardEarned,
       cardCollected,
-      pendingCard: Math.max(0, cardEarned - cardCollected),
+      // Bekleyen bakiye = tüm zamanlık kazanç - tüm zamanlık tahsilat
+      pendingCash: Math.max(0, totalCashEarned - totalCashCollected),
+      pendingCard: Math.max(0, totalCardEarned - totalCardCollected),
       totalCashCollected,
       totalCardCollected,
-      recentCollections: allCollections.slice(0, 10),
+      collections: allCollections.slice(0, 10),
     });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });

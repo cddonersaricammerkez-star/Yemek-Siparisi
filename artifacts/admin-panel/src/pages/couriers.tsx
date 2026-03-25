@@ -898,15 +898,15 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
             <p className="text-xs font-bold text-muted-foreground uppercase mb-2">💵 Nakit</p>
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="bg-secondary/40 rounded-xl p-2.5">
-                <p className="text-xs text-muted-foreground mb-0.5">Kazandı</p>
+                <p className="text-xs text-muted-foreground mb-0.5">Bugün Kazandı</p>
                 <p className="font-bold text-sm">{formatCurrency(summary.cashEarned)}</p>
               </div>
               <div className="bg-green-50 dark:bg-green-950/20 rounded-xl p-2.5">
-                <p className="text-xs text-muted-foreground mb-0.5">Teslim</p>
+                <p className="text-xs text-muted-foreground mb-0.5">Bugün Teslim</p>
                 <p className="font-bold text-sm text-green-600">{formatCurrency(summary.cashCollected)}</p>
               </div>
               <div className="bg-amber-50 dark:bg-amber-950/20 rounded-xl p-2.5">
-                <p className="text-xs text-muted-foreground mb-0.5">Bekleyen</p>
+                <p className="text-xs text-muted-foreground mb-0.5">Genel Bakiye</p>
                 <p className="font-bold text-sm text-amber-600">{formatCurrency(summary.pendingCash)}</p>
               </div>
             </div>
@@ -916,15 +916,15 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
             <p className="text-xs font-bold text-muted-foreground uppercase mb-2">💳 Kart (POS)</p>
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="bg-secondary/40 rounded-xl p-2.5">
-                <p className="text-xs text-muted-foreground mb-0.5">Kazandı</p>
+                <p className="text-xs text-muted-foreground mb-0.5">Bugün Kazandı</p>
                 <p className="font-bold text-sm">{formatCurrency(summary.cardEarned)}</p>
               </div>
               <div className="bg-blue-50 dark:bg-blue-950/20 rounded-xl p-2.5">
-                <p className="text-xs text-muted-foreground mb-0.5">Slip Teslim</p>
+                <p className="text-xs text-muted-foreground mb-0.5">Bugün Slip</p>
                 <p className="font-bold text-sm text-blue-600">{formatCurrency(summary.cardCollected)}</p>
               </div>
               <div className="bg-amber-50 dark:bg-amber-950/20 rounded-xl p-2.5">
-                <p className="text-xs text-muted-foreground mb-0.5">Bekleyen</p>
+                <p className="text-xs text-muted-foreground mb-0.5">Genel Bakiye</p>
                 <p className="font-bold text-sm text-amber-600">{formatCurrency(summary.pendingCard)}</p>
               </div>
             </div>
