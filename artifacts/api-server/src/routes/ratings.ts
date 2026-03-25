@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, ratingsTable, courierRatingsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -8,13 +8,18 @@ const router: IRouter = Router();
 
 router.post("/ratings", async (req, res) => {
   try {
-    const { rating, orderId } = req.body;
+    const { rating, orderId, comment, phoneNumber } = req.body;
     if (typeof rating !== "number" || rating < 1 || rating > 5) {
       return res.status(400).json({ error: "Geçersiz puan (1-5 arası olmalı)" });
     }
     const [row] = await db
       .insert(ratingsTable)
-      .values({ rating: Math.round(rating), orderId: typeof orderId === "number" ? orderId : null })
+      .values({
+        rating: Math.round(rating),
+        orderId: typeof orderId === "number" ? orderId : null,
+        comment: typeof comment === "string" && comment.trim() ? comment.trim() : null,
+        phoneNumber: typeof phoneNumber === "string" && phoneNumber.trim() ? phoneNumber.trim() : null,
+      })
       .returning();
     res.json({ id: row.id, rating: row.rating });
   } catch {
@@ -40,6 +45,47 @@ router.get("/ratings/stats", async (_req, res) => {
     res.status(500).json({ error: "DB hatası" });
   }
 });
+
+// Yorum olan en son 20 değerlendirmeyi döndürür
+router.get("/ratings/comments", async (_req, res) => {
+  try {
+    const rows = await db
+      .select({
+        id: ratingsTable.id,
+        rating: ratingsTable.rating,
+        comment: ratingsTable.comment,
+        phoneNumber: ratingsTable.phoneNumber,
+        createdAt: ratingsTable.createdAt,
+      })
+      .from(ratingsTable)
+      .orderBy(desc(ratingsTable.createdAt))
+      .limit(50);
+
+    // Yorumu olmayanları filtrele
+    const withComments = rows.filter(r => r.comment && r.comment.trim().length > 0);
+
+    // Telefon numarasını maskele: 05** *** **34
+    const masked = withComments.map(r => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      displayName: maskPhone(r.phoneNumber),
+      createdAt: r.createdAt,
+    }));
+
+    res.json(masked);
+  } catch {
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
+function maskPhone(phone: string | null): string {
+  if (!phone) return "Misafir";
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10) return "Misafir";
+  // 05** *** **34 formatı
+  return `${digits.slice(0, 2)}** *** **${digits.slice(-2)}`;
+}
 
 /* ─── Kurye Puanları ─── */
 

@@ -81,6 +81,29 @@ export default function RestaurantScreen() {
   const [showTrackModal, setShowTrackModal] = useState(false);
   const rejectionShownRef = useRef(false);
 
+  type ReviewItem = {
+    id: number;
+    rating: number;
+    comment: string | null;
+    displayName: string;
+    createdAt: string;
+  };
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+
+  const fetchReviews = () => {
+    setReviewsLoading(true);
+    fetch(`${API_BASE}/api/ratings/comments`)
+      .then(r => r.json())
+      .then((data: ReviewItem[]) => setReviews(Array.isArray(data) ? data : []))
+      .catch(() => setReviews([]))
+      .finally(() => setReviewsLoading(false));
+  };
+
+  useEffect(() => {
+    fetchReviews();
+  }, []);
+
   useEffect(() => {
     fetch(`${API_BASE}/api/marquee-text`)
       .then(r => r.json())
@@ -301,6 +324,69 @@ export default function RestaurantScreen() {
           paddingTop: 4,
         }}
         showsVerticalScrollIndicator={false}
+        ListFooterComponent={
+          <View style={styles.reviewsSection}>
+            {/* Bölüm başlığı */}
+            <View style={styles.reviewsHeader}>
+              <View>
+                <Text style={styles.reviewsTitle}>Müşteri Yorumları</Text>
+                {!reviewsLoading && (
+                  <Text style={styles.reviewsSubtitle}>
+                    {reviews.length > 0 ? `${reviews.length} yorum` : "Henüz yorum yok"}
+                  </Text>
+                )}
+              </View>
+              <Pressable
+                style={({ pressed }) => [styles.writeReviewBtn, { opacity: pressed ? 0.8 : 1 }]}
+                onPress={() => router.push("/rate-restaurant")}
+              >
+                <Feather name="edit-2" size={13} color={C.tint} />
+                <Text style={styles.writeReviewBtnText}>Yorum Yaz</Text>
+              </Pressable>
+            </View>
+
+            {reviewsLoading ? (
+              <ActivityIndicator size="small" color={C.tint} style={{ marginVertical: 16 }} />
+            ) : reviews.length === 0 ? (
+              <View style={styles.reviewsEmpty}>
+                <Text style={styles.reviewsEmptyIcon}>💬</Text>
+                <Text style={styles.reviewsEmptyText}>
+                  İlk yorumu sen yap! Deneyimini diğer müşterilerle paylaş.
+                </Text>
+              </View>
+            ) : (
+              reviews.map((review) => (
+                <View key={review.id} style={styles.reviewCard}>
+                  <View style={styles.reviewCardTop}>
+                    <View style={styles.reviewAvatar}>
+                      <Text style={styles.reviewAvatarText}>
+                        {review.displayName.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.reviewMeta}>
+                      <Text style={styles.reviewName}>{review.displayName}</Text>
+                      <Text style={styles.reviewDate}>
+                        {new Date(review.createdAt).toLocaleDateString("tr-TR", {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </Text>
+                    </View>
+                    <View style={styles.reviewStars}>
+                      {[1,2,3,4,5].map(s => (
+                        <Text key={s} style={[styles.reviewStar, s <= review.rating && styles.reviewStarActive]}>★</Text>
+                      ))}
+                    </View>
+                  </View>
+                  {review.comment ? (
+                    <Text style={styles.reviewComment}>{review.comment}</Text>
+                  ) : null}
+                </View>
+              ))
+            )}
+          </View>
+        }
         renderItem={({ item: row }) => {
           if (row.type === "header") {
             return (
@@ -715,4 +801,115 @@ const styles = StyleSheet.create({
   noMapContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 },
   noMapIcon: { fontSize: 48 },
   noMapText: { fontSize: 15, fontFamily: "Inter_400Regular", color: C.textSecondary, textAlign: "center" },
+
+  // Müşteri Yorumları
+  reviewsSection: {
+    marginTop: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 16,
+    backgroundColor: C.backgroundSecondary,
+    borderRadius: 18,
+  },
+  reviewsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  reviewsTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+  },
+  reviewsSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    marginTop: 2,
+  },
+  writeReviewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: `${C.tint}18`,
+    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: `${C.tint}40`,
+  },
+  writeReviewBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
+  },
+  reviewsEmpty: {
+    alignItems: "center",
+    paddingVertical: 20,
+    gap: 8,
+  },
+  reviewsEmptyIcon: { fontSize: 32 },
+  reviewsEmptyText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    textAlign: "center",
+    lineHeight: 19,
+    maxWidth: 220,
+  },
+  reviewCard: {
+    backgroundColor: C.background,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    gap: 10,
+  },
+  reviewCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  reviewAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: `${C.tint}20`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  reviewAvatarText: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+    color: C.tint,
+  },
+  reviewMeta: { flex: 1 },
+  reviewName: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: C.text,
+  },
+  reviewDate: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    marginTop: 1,
+  },
+  reviewStars: {
+    flexDirection: "row",
+    gap: 1,
+  },
+  reviewStar: {
+    fontSize: 14,
+    color: C.border,
+  },
+  reviewStarActive: {
+    color: "#FFA000",
+  },
+  reviewComment: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    lineHeight: 19,
+  },
 });
