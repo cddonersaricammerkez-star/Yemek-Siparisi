@@ -1,14 +1,15 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
-  Loader2, AlertCircle, Trash2, CheckCircle
+  Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 
 export const PAKET_ORDERS_KEY = "cd_paket_orders";
+const CUSTOMER_BOOK_KEY = "cd_customer_book";
 
 export type PaketOrderItem = { id: number; name: string; qty: number; price: number };
 
@@ -18,6 +19,8 @@ export type PaketOrder = {
   total: number;
   paymentMethod: "cash" | "card";
   createdAt: string;
+  phone?: string;
+  address?: string;
 };
 
 export function loadPaketOrders(): PaketOrder[] {
@@ -29,6 +32,17 @@ export function loadPaketOrders(): PaketOrder[] {
 
 function savePaketOrders(orders: PaketOrder[]) {
   localStorage.setItem(PAKET_ORDERS_KEY, JSON.stringify(orders));
+}
+
+function loadCustomerBook(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(CUSTOMER_BOOK_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+}
+
+function saveCustomerBook(book: Record<string, string>) {
+  localStorage.setItem(CUSTOMER_BOOK_KEY, JSON.stringify(book));
 }
 
 function cartTotal(items: PaketOrderItem[]): number {
@@ -45,6 +59,12 @@ export default function Paket() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [paidModal, setPaidModal] = useState<"cash" | "card" | null>(null);
   const { toast } = useToast();
+
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [lookingUp, setLookingUp] = useState(false);
+  const [customerFound, setCustomerFound] = useState(false);
+  const lookupRef = useRef<string>("");
 
   useEffect(() => {
     setMenuLoading(true);
@@ -87,6 +107,49 @@ export default function Paket() {
 
   const total = cartTotal(cart);
 
+  // Müşteri arama: önce yerel rehber, sonra API
+  const lookupCustomer = useCallback(async (phoneVal: string) => {
+    const normalized = phoneVal.trim();
+    if (!normalized || normalized.length < 10) { setCustomerFound(false); return; }
+
+    lookupRef.current = normalized;
+
+    // 1. Yerel rehber
+    const book = loadCustomerBook();
+    if (book[normalized]) {
+      setAddress(book[normalized]);
+      setCustomerFound(true);
+      return;
+    }
+
+    // 2. API'den son sipariş adresi
+    setLookingUp(true);
+    setCustomerFound(false);
+    try {
+      const res = await fetch(`/api/orders/history?phone=${encodeURIComponent(normalized)}`);
+      if (lookupRef.current !== normalized) return; // stale request
+      if (res.ok) {
+        const orders = await res.json();
+        if (Array.isArray(orders) && orders.length > 0 && orders[0].deliveryAddress) {
+          setAddress(orders[0].deliveryAddress);
+          setCustomerFound(true);
+          // Yerel rehbere de kaydet
+          const updated = { ...loadCustomerBook(), [normalized]: orders[0].deliveryAddress };
+          saveCustomerBook(updated);
+        }
+      }
+    } catch {}
+    finally { if (lookupRef.current === normalized) setLookingUp(false); }
+  }, []);
+
+  const handlePhoneBlur = () => lookupCustomer(phone);
+
+  const handlePhoneChange = (v: string) => {
+    setPhone(v);
+    setCustomerFound(false);
+    if (!v.trim()) setAddress("");
+  };
+
   const buildReceiptHtml = (paymentMethod: "cash" | "card") => {
     const ps = loadPrinterSettings();
     const now = new Date();
@@ -96,11 +159,14 @@ export default function Paket() {
       `<tr><td>${i.qty}x ${i.name}</td><td style="text-align:right">${(i.price * i.qty).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr>`
     ).join("");
     const pmLabel = paymentMethod === "cash" ? "NAKİT" : "KREDİ KARTI";
+    const phoneRow = phone.trim() ? `<div class="info">📞 ${phone.trim()}</div>` : "";
+    const addrRow = address.trim() ? `<div class="info">📍 ${address.trim()}</div>` : "";
     return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <style>
   body { font-family: monospace; font-size: ${ps.fontSize ?? 13}px; width: ${ps.paperWidth ?? 80}mm; margin: 0 auto; padding: 8px; color: #111; }
   h2 { text-align: center; font-size: 15px; margin: 0 0 2px; }
   .sub { text-align: center; font-size: 11px; color: #555; margin-bottom: 10px; }
+  .info { font-size: 11px; color: #333; margin: 2px 0; }
   hr { border: none; border-top: 1px dashed #aaa; margin: 6px 0; }
   table { width: 100%; border-collapse: collapse; }
   td { padding: 2px 0; font-size: 12px; }
@@ -110,6 +176,7 @@ export default function Paket() {
 </style></head><body>
 <h2>${ps.restaurantName ?? "ÇD Döner GO"}</h2>
 <div class="sub">Paket Sipariş · ${dateStr} ${timeStr}</div>
+${phoneRow}${addrRow}
 <hr/>
 <table><tbody>${itemRows}</tbody>
 <tfoot><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${total.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr></tfoot>
@@ -140,15 +207,29 @@ export default function Paket() {
 
   const completeOrder = (paymentMethod: "cash" | "card") => {
     if (cart.length === 0) return;
+
+    // Müşteri rehberini güncelle
+    const phoneTrimmed = phone.trim();
+    const addressTrimmed = address.trim();
+    if (phoneTrimmed && addressTrimmed) {
+      const book = loadCustomerBook();
+      saveCustomerBook({ ...book, [phoneTrimmed]: addressTrimmed });
+    }
+
     const order: PaketOrder = {
       id: `${Date.now()}`,
       items: [...cart],
       total,
       paymentMethod,
       createdAt: new Date().toISOString(),
+      phone: phoneTrimmed || undefined,
+      address: addressTrimmed || undefined,
     };
     savePaketOrders([...loadPaketOrders(), order]);
     setCart([]);
+    setPhone("");
+    setAddress("");
+    setCustomerFound(false);
     setPaidModal(null);
     toast({
       title: "Paket sipariş tamamlandı",
@@ -242,10 +323,46 @@ export default function Paket() {
           </div>
         </div>
 
-        {/* RIGHT — Cart + payment */}
+        {/* RIGHT — Customer info + Cart + payment */}
         <div className="lg:col-span-2 bg-card border border-border/50 rounded-2xl flex flex-col overflow-hidden shadow-subtle">
+
+          {/* Müşteri Bilgileri */}
+          <div className="px-4 py-3 border-b border-border/60 space-y-2 flex-shrink-0">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Müşteri</p>
+            {/* Telefon */}
+            <div className="relative">
+              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <input
+                type="tel"
+                inputMode="numeric"
+                placeholder="Telefon numarası"
+                value={phone}
+                onChange={e => handlePhoneChange(e.target.value)}
+                onBlur={handlePhoneBlur}
+                className="w-full pl-8 pr-8 py-2 text-sm bg-secondary border border-border rounded-xl focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all"
+              />
+              {lookingUp && (
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground animate-spin" />
+              )}
+              {customerFound && !lookingUp && (
+                <UserCheck className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-emerald-500" />
+              )}
+            </div>
+            {/* Adres */}
+            <div className="relative">
+              <MapPin className="absolute left-3 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
+              <textarea
+                placeholder="Teslimat adresi (opsiyonel)"
+                value={address}
+                onChange={e => setAddress(e.target.value)}
+                rows={2}
+                className="w-full pl-8 pr-3 py-2 text-sm bg-secondary border border-border rounded-xl focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all resize-none"
+              />
+            </div>
+          </div>
+
           {/* Cart header */}
-          <div className="flex items-center justify-between px-4 py-3.5 border-b border-border flex-shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border flex-shrink-0">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
                 <ShoppingBag className="w-4 h-4 text-primary" />
@@ -271,7 +388,7 @@ export default function Paket() {
           {/* Cart items */}
           <div className="flex-1 overflow-y-auto px-3 py-2">
             {cart.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground py-12">
+              <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground py-8">
                 <ShoppingBag className="w-10 h-10 opacity-20" />
                 <p className="text-sm text-center">Menüden ürün seçin</p>
               </div>
@@ -321,13 +438,11 @@ export default function Paket() {
 
           {/* Total + Payment buttons */}
           <div className="border-t border-border p-4 flex-shrink-0 space-y-3">
-            {/* Total */}
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-muted-foreground">Toplam</span>
               <span className="text-2xl font-display font-bold text-foreground">{formatCurrency(total)}</span>
             </div>
 
-            {/* Payment buttons */}
             <div className="grid grid-cols-2 gap-2">
               <button
                 disabled={cart.length === 0}
@@ -347,7 +462,6 @@ export default function Paket() {
               </button>
             </div>
 
-            {/* Print only button */}
             <button
               disabled={cart.length === 0}
               onClick={() => doPrint("cash")}
