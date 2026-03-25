@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock, Hash, Copy, Clock } from "lucide-react";
+import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock, Hash, Copy, Clock, Share2, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useToast } from "@/hooks/use-toast";
 import { formatPhone, rawPhone } from "@/lib/format";
 
@@ -104,6 +105,7 @@ function PinInput({
 
 export default function Couriers() {
   const { couriers, loading, refresh } = useCouriers();
+  const [showLinkModal, setShowLinkModal] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState({ firstName: "", lastName: "", phone: "", isActive: true });
@@ -379,12 +381,20 @@ export default function Couriers() {
           <h1 className="text-3xl font-display font-bold text-foreground">Kurye Yönetimi</h1>
           <p className="text-muted-foreground mt-1">{activeCouriers.length} aktif · {inactiveCouriers.length} pasif kurye</p>
         </div>
-        <button
-          onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-lg shadow-primary/25 transition-all flex items-center gap-2 active:scale-95"
-        >
-          <Plus className="w-5 h-5" /> Kurye Ekle
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowLinkModal(true)}
+            className="px-5 py-3 bg-card hover:bg-secondary border border-border text-foreground rounded-xl font-semibold transition-all flex items-center gap-2 active:scale-95 shadow-sm"
+          >
+            <QrCode className="w-4 h-4 text-primary" /> Kurye Paneli Linki
+          </button>
+          <button
+            onClick={() => { resetForm(); setIsModalOpen(true); }}
+            className="px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-lg shadow-primary/25 transition-all flex items-center gap-2 active:scale-95"
+          >
+            <Plus className="w-5 h-5" /> Kurye Ekle
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -803,6 +813,77 @@ export default function Couriers() {
           </div>
         </div>
       )}
+
+      {/* Kurye Paneli Link & QR Kod Modal */}
+      {showLinkModal && (() => {
+        const courierUrl = `${window.location.origin}/courier-panel/`;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setShowLinkModal(false)} />
+            <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6 flex flex-col items-center gap-5">
+              <button
+                onClick={() => setShowLinkModal(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-secondary text-muted-foreground"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="text-center">
+                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                  <span className="text-2xl">🛵</span>
+                </div>
+                <h2 className="text-lg font-bold text-foreground">Kurye Paneli Linki</h2>
+                <p className="text-sm text-muted-foreground mt-1">QR kodu okutun veya linki paylaşın</p>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
+                <QRCodeSVG value={courierUrl} size={180} bgColor="#ffffff" fgColor="#1a1a1a" level="M" />
+              </div>
+
+              <div className="w-full bg-secondary/50 rounded-xl px-4 py-3 flex items-center gap-3 border border-border">
+                <span className="flex-1 text-xs text-muted-foreground font-mono truncate">{courierUrl}</span>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(courierUrl).then(() =>
+                      toast({ title: "Link kopyalandı!", description: courierUrl })
+                    );
+                  }}
+                  className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
+                  title="Kopyala"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+                <a
+                  href={courierUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
+                  title="Aç"
+                >
+                  <Share2 className="w-4 h-4" />
+                </a>
+              </div>
+
+              <div className="w-full space-y-2">
+                <div className="flex items-start gap-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3">
+                  <span className="text-lg leading-none mt-0.5">🤖</span>
+                  <div className="text-xs text-blue-700 dark:text-blue-300">
+                    <span className="font-bold block mb-0.5">Android</span>
+                    Chrome'da açın → Menü (⋮) → <strong>Ana ekrana ekle</strong>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 bg-slate-50 dark:bg-slate-900/30 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
+                  <span className="text-lg leading-none mt-0.5">🍎</span>
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    <span className="font-bold block mb-0.5">iPhone</span>
+                    Safari'de açın → Paylaş (□↑) → <strong>Ana Ekrana Ekle</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
