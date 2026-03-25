@@ -84,6 +84,7 @@ router.delete("/couriers/:id", async (req, res) => {
     await db.delete(courierTransfersTable).where(eq(courierTransfersTable.fromCourierId, id));
     await db.delete(courierTransfersTable).where(eq(courierTransfersTable.toCourierId, id));
     await db.delete(courierRatingsTable).where(eq(courierRatingsTable.courierId, id));
+    await db.delete(courierNotificationReadsTable).where(eq(courierNotificationReadsTable.courierId, id));
     const notifIds = await db.select({ id: courierNotificationsTable.id }).from(courierNotificationsTable).where(eq(courierNotificationsTable.courierId, id));
     for (const n of notifIds) {
       await db.delete(courierNotificationReadsTable).where(eq(courierNotificationReadsTable.notificationId, n.id));
