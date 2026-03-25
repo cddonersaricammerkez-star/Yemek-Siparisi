@@ -29,25 +29,34 @@ function hasLocation(c: CourierLocation): c is CourierWithLocation {
 }
 
 function makeCourierIcon(name: string, online: boolean) {
-  const initials = name.slice(0, 2).toUpperCase();
   const color = online ? "#22c55e" : "#94a3b8";
-  const bg = online ? "#dcfce7" : "#f1f5f9";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="54" viewBox="0 0 44 54">
-    <filter id="sh">
-      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,.25)"/>
-    </filter>
-    <g filter="url(#sh)">
-      <circle cx="22" cy="22" r="19" fill="${bg}" stroke="${color}" stroke-width="3"/>
-      <text x="22" y="27" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="700" fill="${color}">${initials}</text>
-      <path d="M22 41 L16 33 Q22 35 28 33 Z" fill="${color}"/>
-    </g>
-    <circle cx="35" cy="9" r="7" fill="${online ? "#22c55e" : "#94a3b8"}"/>
-  </svg>`;
+  const bg = online ? "#fff9f7" : "#f8fafc";
+  const border = online ? "#FF5722" : "#cbd5e1";
+  const pulse = online
+    ? `<circle cx="22" cy="22" r="21" fill="none" stroke="#FF5722" stroke-width="2" opacity="0.35">
+        <animate attributeName="r" from="21" to="30" dur="1.5s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" from="0.35" to="0" dur="1.5s" repeatCount="indefinite"/>
+      </circle>`
+    : "";
+  const html = `<div style="position:relative;width:48px;height:56px">
+    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="56" viewBox="0 0 48 56" style="overflow:visible">
+      ${pulse}
+      <filter id="sh${name.replace(/\s/g,"")}">
+        <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="rgba(0,0,0,.22)"/>
+      </filter>
+      <g filter="url(#sh${name.replace(/\s/g,"")})">
+        <circle cx="24" cy="24" r="21" fill="${bg}" stroke="${border}" stroke-width="2.5"/>
+      </g>
+      <text x="24" y="31" text-anchor="middle" font-size="22" font-family="system-ui">🛵</text>
+      <path d="M24 45 L18 36 Q24 38.5 30 36 Z" fill="${border}"/>
+    </svg>
+    <div style="position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2)"></div>
+  </div>`;
   return L.divIcon({
-    html: svg,
-    iconSize: [44, 54],
-    iconAnchor: [22, 50],
-    popupAnchor: [0, -52],
+    html,
+    iconSize: [48, 56],
+    iconAnchor: [24, 52],
+    popupAnchor: [0, -54],
     className: "",
   });
 }
