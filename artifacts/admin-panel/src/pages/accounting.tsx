@@ -1636,7 +1636,7 @@ export default function Accounting() {
                     </span>
                     <Phone className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
                     <span className="flex-1 font-mono text-sm font-medium tracking-wide text-foreground">
-                      {s.phoneNumber || <span className="italic text-muted-foreground">Telefon yok</span>}
+                      {s.phoneNumber}
                     </span>
                     <div className="text-right">
                       <p className="text-sm font-bold text-foreground">

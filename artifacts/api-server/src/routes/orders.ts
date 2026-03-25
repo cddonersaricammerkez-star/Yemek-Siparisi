@@ -238,6 +238,8 @@ router.get("/orders/customer-stats", async (req, res) => {
       FROM orders
       WHERE restaurant_id = ${restaurantId}
         AND created_at >= ${sinceStr}::timestamptz
+        AND phone_number IS NOT NULL
+        AND phone_number != ''
       GROUP BY phone_number
       ORDER BY COUNT(*) DESC
     `);
