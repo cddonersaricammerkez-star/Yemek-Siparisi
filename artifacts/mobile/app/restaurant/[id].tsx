@@ -132,7 +132,7 @@ export default function RestaurantScreen() {
           <View style={styles.heroLogo}>
             <Image source={cdLogoImg} style={styles.heroLogoImg} resizeMode="cover" />
           </View>
-          <Text style={styles.heroTitle}>{restaurant.name}</Text>
+          <Text style={styles.heroTitle}>ÇD - GO</Text>
           {restaurant.description ? (
             <Text style={styles.heroDesc} numberOfLines={2}>{restaurant.description}</Text>
           ) : null}
