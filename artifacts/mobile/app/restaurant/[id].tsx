@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
 import { useGetRestaurant } from "@workspace/api-client-react";
@@ -56,6 +57,26 @@ export default function RestaurantScreen() {
     fetch(`${API_BASE}/api/marquee-text`)
       .then(r => r.json())
       .then(d => setMarqueeText(d.marqueeText ?? ""))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/restaurant-status`)
+      .then(r => r.json())
+      .then(async (data: { isBusy: boolean; busyUntil: string | null }) => {
+        if (data.isBusy && data.busyUntil) {
+          const key = `busyAlertShown_${data.busyUntil}`;
+          const seen = await AsyncStorage.getItem(key);
+          if (!seen) {
+            await AsyncStorage.setItem(key, "1");
+            Alert.alert(
+              "⚡ Anlık Yoğunluk",
+              "Şu anda yoğun sipariş dönemindeyiz. Siparişiniz biraz daha uzun sürebilir. Anlayışınız için teşekkür ederiz. 🙏",
+              [{ text: "Tamam", style: "default" }]
+            );
+          }
+        }
+      })
       .catch(() => {});
   }, []);
 
