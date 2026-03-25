@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useListAdminOrders } from "@workspace/api-client-react";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPhone } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isToday, isThisWeek, isThisMonth, isThisYear, format, startOfDay, endOfDay } from "date-fns";
 import { tr } from "date-fns/locale";
@@ -91,7 +91,7 @@ function exportReport(
       .map((o) => `
         <tr>
           <td>${format(new Date(o.createdAt), "d MMM HH:mm", { locale: tr })}</td>
-          <td>${o.phoneNumber}</td>
+          <td>${formatPhone(o.phoneNumber)}</td>
           <td>${o.deliveryAddress}</td>
           <td class="${o.paymentMethod === "cash" ? "cash" : "card"}">${o.paymentMethod === "cash" ? "Nakit" : "Kart"}</td>
           <td class="amount">${fmt(Number(o.totalPrice))}</td>
@@ -573,7 +573,7 @@ export default function CourierStats() {
                                 className="px-6 py-3.5 sm:grid sm:grid-cols-[2fr_3fr_90px_100px] sm:gap-4 sm:items-center flex flex-col gap-1"
                               >
                                 <div>
-                                  <p className="text-sm font-semibold text-foreground">{order.phoneNumber}</p>
+                                  <p className="text-sm font-semibold text-foreground">{formatPhone(order.phoneNumber)}</p>
                                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                                     <Clock className="w-3 h-3" />
                                     {format(new Date(order.createdAt), "d MMM, HH:mm", { locale: tr })}

@@ -1,4 +1,5 @@
-export function formatPhone(phone: string): string {
+export function formatPhone(phone: string | null | undefined): string {
+  if (!phone || phone.trim() === "") return "Salon Paketi";
   const d = phone.replace(/\D/g, "").slice(0, 11);
   if (d.length <= 4) return d;
   if (d.length <= 7) return `${d.slice(0, 4)} ${d.slice(4)}`;

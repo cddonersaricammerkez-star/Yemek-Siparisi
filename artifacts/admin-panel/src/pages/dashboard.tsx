@@ -1,5 +1,5 @@
 import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatPhone } from "@/lib/format";
 import { 
   TrendingUp, 
   ShoppingBag, 
@@ -108,7 +108,7 @@ export default function Dashboard() {
                 recentOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-secondary/20 transition-colors group">
                     <td className="px-6 py-4 font-semibold text-foreground">#{order.id}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{order.phoneNumber}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{formatPhone(order.phoneNumber)}</td>
                     <td className="px-6 py-4 font-bold text-foreground">{formatCurrency(order.totalPrice)}</td>
                     <td className="px-6 py-4 text-muted-foreground">{formatDate(order.createdAt)}</td>
                     <td className="px-6 py-4">
