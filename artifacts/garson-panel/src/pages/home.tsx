@@ -413,7 +413,7 @@ export default function Home() {
                     <p className="text-sm">Bu kategoride ürün yok</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  <div className="flex flex-col divide-y divide-border">
                     {filteredMenu.map(item => {
                       const price = item.discountPrice ?? item.price;
                       const pendingQty = pendingItems
@@ -423,16 +423,20 @@ export default function Home() {
                         <button
                           key={item.id}
                           onClick={() => handleItemClick(item)}
-                          className="relative text-left p-3 rounded-xl border border-border bg-card hover:border-primary/50 hover:shadow-md transition-all group active:scale-95"
+                          className="relative flex items-center justify-between px-4 py-3 hover:bg-secondary/60 transition-colors group text-left"
                         >
-                          {pendingQty > 0 && (
-                            <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-primary text-white rounded-full text-[10px] font-bold flex items-center justify-center">
-                              {pendingQty}
-                            </span>
-                          )}
-                          <p className="font-medium text-sm leading-tight group-hover:text-primary transition-colors">{item.name}</p>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">{item.category}</p>
-                          <p className="text-sm font-bold text-primary mt-1">{formatCurrencyInt(price)}</p>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm group-hover:text-primary transition-colors">{item.name}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">{item.category}</p>
+                          </div>
+                          <div className="flex items-center gap-3 flex-shrink-0 ml-3">
+                            {pendingQty > 0 && (
+                              <span className="w-5 h-5 bg-primary text-white rounded-full text-[10px] font-bold flex items-center justify-center">
+                                {pendingQty}
+                              </span>
+                            )}
+                            <span className="text-sm font-bold text-primary">{formatCurrencyInt(price)}</span>
+                          </div>
                         </button>
                       );
                     })}
