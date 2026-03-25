@@ -372,10 +372,10 @@ export default function Menu() {
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleCategoryAvailability(category, items); }}
                     disabled={isCatLoading}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50 flex-shrink-0 ${
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 flex-shrink-0 shadow-sm active:scale-95 ${
                       allActive
-                        ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950/30"
-                        : "border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                        ? "bg-red-500 hover:bg-red-600 text-white"
+                        : "bg-emerald-500 hover:bg-emerald-600 text-white"
                     }`}
                     title={allActive ? "Tüm ürünleri pasif yap" : "Tüm ürünleri aktif yap"}
                   >
@@ -386,7 +386,7 @@ export default function Menu() {
                     ) : (
                       <Eye className="w-3 h-3" />
                     )}
-                    {allActive ? "Ürünleri Kapat" : "Ürünleri Aç"}
+                    {allActive ? "Kapat" : "Aç"}
                   </button>
                 </div>
 
