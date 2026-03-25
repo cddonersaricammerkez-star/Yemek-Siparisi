@@ -221,6 +221,34 @@ router.get("/orders/history", async (req, res) => {
   }
 });
 
+// GET /api/orders/customer-stats?restaurantId=3&days=30
+router.get("/orders/customer-stats", async (req, res) => {
+  try {
+    const restaurantId = parseInt((req.query.restaurantId as string) || "3");
+    const days = parseInt((req.query.days as string) || "30");
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+    const sinceStr = since.toISOString();
+
+    const rows = await db.execute(sql`
+      SELECT
+        phone_number AS "phoneNumber",
+        CAST(COUNT(*) AS INT) AS "orderCount",
+        TO_CHAR(MAX(created_at), 'YYYY-MM-DD') AS "lastOrderDate"
+      FROM orders
+      WHERE restaurant_id = ${restaurantId}
+        AND created_at >= ${sinceStr}::timestamptz
+      GROUP BY phone_number
+      ORDER BY COUNT(*) DESC
+    `);
+
+    res.json(rows.rows);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.get("/orders/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
