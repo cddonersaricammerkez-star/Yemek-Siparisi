@@ -1,5 +1,11 @@
 import { useEffect, useRef } from "react";
 
+// Admin panelinden manuel girilen siparişlerin ID'leri — bunlar için ses çalınmaz
+const _adminCreatedIds = new Set<number>();
+export function addAdminCreatedOrder(id: number) {
+  _adminCreatedIds.add(id);
+}
+
 function playDingSound() {
   try {
     const ctx = new AudioContext();
@@ -85,7 +91,9 @@ export function useOrderNotification(
     if (!orders) return;
 
     const pendingIds = new Set(
-      orders.filter((o) => o.status === "pending").map((o) => o.id)
+      orders
+        .filter((o) => o.status === "pending" && !_adminCreatedIds.has(o.id))
+        .map((o) => o.id)
     );
 
     if (knownIdsRef.current === null) {

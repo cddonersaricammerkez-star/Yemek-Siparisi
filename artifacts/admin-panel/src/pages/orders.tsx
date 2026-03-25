@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
+import { addAdminCreatedOrder } from "@/hooks/use-order-notification";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function todayStr() {
@@ -785,6 +786,8 @@ export default function Orders() {
         return;
       }
       const created = await res.json();
+      // Bu siparişin ID'si ses uyarısı listesine alınmasın — admin tarafından manuel girildi
+      addAdminCreatedOrder(created.id);
       setManualOrderOpen(false);
       refetch();
       const orderLabel = `#${created.monthlyNumber ?? created.id}`;
