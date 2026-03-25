@@ -4,7 +4,7 @@ import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
   Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck
 } from "lucide-react";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 
@@ -129,7 +129,7 @@ export default function Paket() {
 
   // Müşteri arama: önce yerel rehber, sonra API
   const lookupCustomer = useCallback(async (phoneVal: string) => {
-    const normalized = phoneVal.trim();
+    const normalized = rawPhone(phoneVal.trim());
     if (!normalized || normalized.length < 10) { setCustomerFound(false); return; }
 
     lookupRef.current = normalized;
@@ -165,9 +165,10 @@ export default function Paket() {
   const handlePhoneBlur = () => lookupCustomer(phone);
 
   const handlePhoneChange = (v: string) => {
-    setPhone(v);
+    const formatted = formatPhone(v);
+    setPhone(formatted);
     setCustomerFound(false);
-    if (!v.trim()) setAddress("");
+    if (!rawPhone(formatted)) setAddress("");
   };
 
   const buildReceiptHtml = (paymentMethod: "cash" | "card") => {
@@ -229,7 +230,7 @@ ${phoneRow}${addrRow}
     if (cart.length === 0) return;
 
     // Müşteri rehberini güncelle
-    const phoneTrimmed = phone.trim();
+    const phoneTrimmed = rawPhone(phone);
     const addressTrimmed = address.trim();
     if (phoneTrimmed && addressTrimmed) {
       const book = loadCustomerBook();

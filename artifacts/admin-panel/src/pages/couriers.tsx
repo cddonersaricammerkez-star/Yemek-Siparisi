@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock, Hash, Copy, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { formatPhone, rawPhone } from "@/lib/format";
 
 type Courier = {
   id: number;
@@ -224,7 +225,7 @@ export default function Couriers() {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, phone: rawPhone(form.phone) }),
       });
       if (!res.ok) throw new Error();
       toast({ title: editingId ? "Kurye güncellendi" : "Kurye eklendi" });
@@ -768,8 +769,8 @@ export default function Couriers() {
                 <input
                   type="tel"
                   value={form.phone}
-                  onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-                  placeholder="05xx xxx xx xx"
+                  onChange={e => setForm(f => ({ ...f, phone: formatPhone(e.target.value) }))}
+                  placeholder="0532 720 31 33"
                   className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                 />
               </div>
@@ -837,7 +838,7 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
             <p className="font-bold text-sm text-foreground">{courier.firstName} {courier.lastName}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <Phone className="w-3 h-3 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground">{courier.phone}</span>
+              <span className="text-xs text-muted-foreground">{formatPhone(courier.phone)}</span>
             </div>
           </div>
         </div>

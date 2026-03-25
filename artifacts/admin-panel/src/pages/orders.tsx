@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatPhone, rawPhone } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText } from "lucide-react";
@@ -245,7 +245,7 @@ function ChatModal({ orderId, phoneNumber, onClose, onMessagesRead }: {
               <MessageCircle className="w-4 h-4 text-primary" />
               Sipariş #{orderId} — Mesajlar
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">{phoneNumber}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{formatPhone(phoneNumber)}</p>
           </div>
           <div className="flex items-center gap-2">
             {!closed && (
@@ -744,11 +744,11 @@ export default function Orders() {
   };
 
   const submitManualOrder = async () => {
-    if (!manualPhone.trim() || !manualAddress.trim()) {
+    if (!rawPhone(manualPhone) || !manualAddress.trim()) {
       toast({ title: "Eksik bilgi", description: "Telefon numarası ve adres zorunludur.", variant: "destructive" });
       return;
     }
-    if (manualPhone.trim().length < 10) {
+    if (rawPhone(manualPhone).length < 10) {
       toast({ title: "Geçersiz telefon", description: "En az 10 haneli telefon numarası girin.", variant: "destructive" });
       return;
     }
@@ -766,7 +766,7 @@ export default function Orders() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          phoneNumber: manualPhone.trim(),
+          phoneNumber: rawPhone(manualPhone),
           restaurantId: 3,
           items,
           deliveryAddress: manualAddress.trim(),
@@ -846,7 +846,7 @@ export default function Orders() {
 <div class="divider"></div>
 <div class="info">Sipariş No : #${(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</div>
 <div class="info">Tarih      : ${dateStr} ${timeStr}</div>
-<div class="info">Telefon    : ${order.phoneNumber}</div>
+<div class="info">Telefon    : ${formatPhone(order.phoneNumber)}</div>
 <div class="divider"></div>
 <table>
   <thead><tr>
@@ -1110,7 +1110,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         <span className="font-bold text-foreground">#{(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</span>
                       </td>
                       <td className="px-3 py-3.5 align-middle min-w-0 max-w-0">
-                        <p className="font-semibold text-foreground truncate">{order.phoneNumber}</p>
+                        <p className="font-semibold text-foreground truncate">{formatPhone(order.phoneNumber)}</p>
                         <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
                       </td>
                       <td className="px-3 py-3.5 align-middle w-44">
@@ -1329,7 +1329,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       <Phone className="w-4 h-4 text-muted-foreground mt-0.5" />
                       <div>
                         <p className="text-xs font-medium text-muted-foreground uppercase">Telefon</p>
-                        <p className="text-sm font-semibold mt-0.5">{order.phoneNumber}</p>
+                        <p className="text-sm font-semibold mt-0.5">{formatPhone(order.phoneNumber)}</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-3">
@@ -1729,7 +1729,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   <div className="text-[11px] space-y-0.5">
                     <div>Sipariş No : #{(o as any).monthlyNumber ?? (o as any).dailyNumber ?? o.id}</div>
                     <div>Tarih      : {dateStr} {timeStr}</div>
-                    <div>Telefon    : {o.phoneNumber}</div>
+                    <div>Telefon    : {formatPhone(o.phoneNumber)}</div>
                   </div>
                   <hr className="border-dashed border-black my-2" />
                   <table className="w-full text-[11px] border-collapse">
@@ -1918,8 +1918,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       <input
                         type="tel"
                         value={manualPhone}
-                        onChange={e => setManualPhone(e.target.value)}
-                        placeholder="Telefon (05xx...)"
+                        onChange={e => setManualPhone(formatPhone(e.target.value))}
+                        placeholder="0532 720 31 33"
                         className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none min-w-0"
                       />
                     </div>

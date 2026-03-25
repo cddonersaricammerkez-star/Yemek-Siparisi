@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Phone, Home, Briefcase, Trash2, ShoppingBag, Save, X, BookUser, Search
 } from "lucide-react";
+import { formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 
 const BOOK_KEY = "cd_address_book";
@@ -61,7 +62,7 @@ export default function AddressBook() {
       toast({ title: "Telefon numarası giriniz", variant: "destructive" });
       return;
     }
-    localStorage.setItem(PREFILL_KEY, JSON.stringify({ phone: customer.phone.trim(), address: address.trim() }));
+    localStorage.setItem(PREFILL_KEY, JSON.stringify({ phone: rawPhone(customer.phone), address: address.trim() }));
     navigate("/paket");
   };
 
@@ -158,7 +159,7 @@ export default function AddressBook() {
                   inputMode="numeric"
                   placeholder="Telefon numarası *"
                   value={customer.phone}
-                  onChange={e => update(customer.id, "phone", e.target.value)}
+                  onChange={e => update(customer.id, "phone", formatPhone(e.target.value))}
                   className="flex-1 min-w-0 bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground/60 placeholder:font-normal"
                 />
                 <input

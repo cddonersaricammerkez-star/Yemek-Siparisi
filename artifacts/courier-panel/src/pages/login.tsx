@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CourierUser } from "@/App";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { Download, Sun, Moon } from "lucide-react";
+import { formatPhone, rawPhone } from "@/lib/format";
 
 const API = "/api";
 const SAVED_PHONE_KEY = "cd_courier_last_phone";
@@ -22,7 +23,7 @@ export default function Login({ onLogin, darkMode, onToggleDark }: Props) {
     if (!phone.trim()) { setError("Telefon numarası girin"); return; }
     setLoading(true);
     try {
-      const res = await fetch(`${API}/couriers/login?phone=${encodeURIComponent(phone.trim())}`);
+      const res = await fetch(`${API}/couriers/login?phone=${encodeURIComponent(rawPhone(phone))}`);
       if (res.status === 404) { setError("Bu numarayla kayıtlı kurye bulunamadı."); return; }
       if (res.status === 403) { setError("Hesabınız aktif değil. Yönetici ile iletişime geçin."); return; }
       if (!res.ok) throw new Error();
@@ -82,8 +83,8 @@ export default function Login({ onLogin, darkMode, onToggleDark }: Props) {
               <input
                 type="tel"
                 value={phone}
-                onChange={e => setPhone(e.target.value)}
-                placeholder="05xx xxx xx xx"
+                onChange={e => setPhone(formatPhone(e.target.value))}
+                placeholder="0532 720 31 33"
                 className="w-full px-4 py-3 bg-secondary border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all"
                 autoFocus
               />

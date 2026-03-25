@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
 import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap, Sun, Moon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { formatPhone } from "@/lib/format";
 
 const API = "/api";
 
@@ -455,7 +456,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
             </div>
             <div>
               <p className="font-bold text-sm">{courier.firstName} {courier.lastName}</p>
-              <p className="text-xs text-muted-foreground">{courier.phone}</p>
+              <p className="text-xs text-muted-foreground">{formatPhone(courier.phone)}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -1267,7 +1268,7 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverReques
             <div className="flex items-center gap-2">
               <Phone className="w-4 h-4 text-primary flex-shrink-0" />
               <a href={`tel:${order.phoneNumber}`} className="text-sm text-primary font-semibold">
-                {order.phoneNumber}
+                {formatPhone(order.phoneNumber)}
               </a>
             </div>
           </div>
