@@ -2,11 +2,31 @@ import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   UtensilsCrossed, Plus, Minus, X, Printer, Trash2,
-  ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle
+  ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle, ChefHat, FileText
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
+
+type ApiOrderItem = { menuItemId: number; name: string; price: number; quantity: number; note?: string };
+type ApiTable = { id: number; tableNumber: number; items: ApiOrderItem[]; totalPrice: number; status: string };
+
+function useApiTables() {
+  const [apiTables, setApiTables] = useState<ApiTable[]>([]);
+  const fetch_ = useCallback(async () => {
+    try {
+      const r = await fetch("/api/salon/tables?restaurantId=3");
+      const data = await r.json();
+      setApiTables(Array.isArray(data) ? data : []);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    fetch_();
+    const id = setInterval(fetch_, 8000);
+    return () => clearInterval(id);
+  }, [fetch_]);
+  return { apiTables, refetchApiTables: fetch_ };
+}
 
 const TABLE_COUNT = 20;
 const STORAGE_KEY = "cd_salon_tables";
@@ -65,6 +85,10 @@ export default function Salon() {
   const [confirmClear, setConfirmClear] = useState<number | null>(null);
   const [checkoutTable, setCheckoutTable] = useState<number | null>(null);
   const [checkoutPayment, setCheckoutPayment] = useState<"cash" | "card">("cash");
+  const [garsonTable, setGarsonTable] = useState<ApiTable | null>(null);
+  const [garsonCheckoutPayment, setGarsonCheckoutPayment] = useState<"cash" | "card">("cash");
+  const [garsonCheckoutLoading, setGarsonCheckoutLoading] = useState(false);
+  const { apiTables, refetchApiTables } = useApiTables();
   const { toast } = useToast();
 
   const updateTables = useCallback((next: TablesState) => {
@@ -82,7 +106,46 @@ export default function Salon() {
     setMenuLoading(false);
   }, [menuItems.length]);
 
+  const garsonCheckout = async (payment: "cash" | "card") => {
+    if (!garsonTable) return;
+    setGarsonCheckoutLoading(true);
+    try {
+      const r = await fetch(`/api/salon/tables/${garsonTable.tableNumber}/checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: 3, paymentMethod: payment }),
+      });
+      if (!r.ok) throw new Error();
+      toast({ title: `Masa ${garsonTable.tableNumber} hesabı alındı`, description: `${formatCurrency(garsonTable.totalPrice)} · ${payment === "cash" ? "Nakit" : "Kredi Kartı"}` });
+      setGarsonTable(null);
+      refetchApiTables();
+    } catch {
+      toast({ title: "Hata", description: "Hesap alınamadı", variant: "destructive" });
+    } finally {
+      setGarsonCheckoutLoading(false);
+    }
+  };
+
+  const garsonClearTable = async () => {
+    if (!garsonTable) return;
+    try {
+      await fetch(`/api/salon/tables/${garsonTable.tableNumber}?restaurantId=3`, { method: "DELETE" });
+      toast({ title: `Masa ${garsonTable.tableNumber} iptal edildi` });
+      setGarsonTable(null);
+      refetchApiTables();
+    } catch {
+      toast({ title: "Hata", description: "İptal edilemedi", variant: "destructive" });
+    }
+  };
+
   const openTable = (num: number) => {
+    // Önce garson API'sinde açık mı bak
+    const apiT = apiTables.find(t => t.tableNumber === num);
+    if (apiT) {
+      setGarsonCheckoutPayment("cash");
+      setGarsonTable(apiT);
+      return;
+    }
     setActiveTable(num);
     fetchMenu();
   };
@@ -249,10 +312,15 @@ export default function Salon() {
       {/* Table grid */}
       <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-5 lg:grid-cols-5 gap-3">
         {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
-          const data = tables[num];
-          const occupied = data && data.items.length > 0;
-          const total = occupied ? tableTotal(data) : 0;
-          const itemCount = occupied ? tableItemCount(data) : 0;
+          const localData = tables[num];
+          const localOccupied = localData && localData.items.length > 0;
+          const apiData = apiTables.find(t => t.tableNumber === num);
+          const occupied = localOccupied || !!apiData;
+          const isGarson = !!apiData && !localOccupied;
+          const total = isGarson ? (apiData?.totalPrice ?? 0) : (localOccupied ? tableTotal(localData) : 0);
+          const itemCount = isGarson
+            ? (apiData?.items.reduce((s, i) => s + i.quantity, 0) ?? 0)
+            : (localOccupied ? tableItemCount(localData) : 0);
           return (
             <motion.button
               key={num}
@@ -260,27 +328,30 @@ export default function Salon() {
               whileTap={{ scale: 0.97 }}
               onClick={() => openTable(num)}
               className={`relative flex flex-col items-center justify-center rounded-2xl border-2 p-4 gap-2 transition-all shadow-sm cursor-pointer text-center ${
-                occupied
+                isGarson
+                  ? "bg-green-500/10 border-green-500/40 shadow-green-500/10 shadow-md"
+                  : occupied
                   ? "bg-primary/8 border-primary/30 shadow-primary/10 shadow-md"
                   : "bg-card border-border hover:border-primary/30 hover:bg-secondary/40"
               }`}
             >
-              <UtensilsCrossed className={`w-6 h-6 ${occupied ? "text-primary" : "text-muted-foreground"}`} />
+              <UtensilsCrossed className={`w-6 h-6 ${isGarson ? "text-green-600" : occupied ? "text-primary" : "text-muted-foreground"}`} />
               <div>
-                <p className={`text-base font-bold leading-tight ${occupied ? "text-primary" : "text-foreground"}`}>
+                <p className={`text-base font-bold leading-tight ${isGarson ? "text-green-600" : occupied ? "text-primary" : "text-foreground"}`}>
                   Masa {num}
                 </p>
                 {occupied ? (
                   <>
                     <p className="text-xs text-muted-foreground">{itemCount} ürün</p>
-                    <p className="text-sm font-bold text-primary mt-0.5">{formatCurrency(total)}</p>
+                    <p className={`text-sm font-bold mt-0.5 ${isGarson ? "text-green-600" : "text-primary"}`}>{formatCurrency(total)}</p>
+                    {isGarson && <p className="text-[10px] text-green-600 font-semibold mt-0.5">GARSON</p>}
                   </>
                 ) : (
                   <p className="text-xs text-muted-foreground">Boş</p>
                 )}
               </div>
               {occupied && (
-                <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-primary" />
+                <span className={`absolute top-2 right-2 w-2.5 h-2.5 rounded-full ${isGarson ? "bg-green-500" : "bg-primary"}`} />
               )}
             </motion.button>
           );
@@ -469,6 +540,107 @@ export default function Salon() {
               </div>
             </motion.div>
           </>
+        )}
+      </AnimatePresence>
+
+      {/* Garson Sipariş Modalı */}
+      <AnimatePresence>
+        {garsonTable !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 350, damping: 30 }}
+              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm flex flex-col overflow-hidden"
+              style={{ maxHeight: "85vh" }}
+            >
+              {/* Başlık */}
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-green-500/10 flex items-center justify-center">
+                    <ChefHat className="w-4 h-4 text-green-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-foreground">Masa {garsonTable.tableNumber}</h3>
+                    <p className="text-xs text-muted-foreground text-green-600 font-semibold">Garson Siparişi</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setGarsonTable(null)}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors"
+                >
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+
+              {/* İçerik */}
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2">
+                {garsonTable.items.map((item, i) => (
+                  <div key={i} className="flex items-start justify-between gap-3 py-2 border-b border-border/50 last:border-0">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-primary">{item.quantity}×</span>
+                        <span className="text-sm font-semibold text-foreground truncate">{item.name}</span>
+                      </div>
+                      {item.note && (
+                        <p className="mt-0.5 text-xs text-amber-600 flex items-center gap-1 pl-5">
+                          <FileText className="w-3 h-3 flex-shrink-0" />
+                          {item.note}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-sm font-bold text-foreground flex-shrink-0">{formatCurrency(item.price * item.quantity)}</span>
+                  </div>
+                ))}
+                <div className="pt-2 flex justify-between items-center font-bold">
+                  <span className="text-sm">Toplam</span>
+                  <span className="text-base text-green-600">{formatCurrency(garsonTable.totalPrice)}</span>
+                </div>
+              </div>
+
+              {/* Ödeme */}
+              <div className="px-5 py-4 border-t border-border space-y-3 flex-shrink-0">
+                <p className="text-sm font-semibold text-foreground">Ödeme yöntemi seçin:</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setGarsonCheckoutPayment("cash")}
+                    className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 font-bold text-sm transition-all active:scale-95 ${garsonCheckoutPayment === "cash" ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400" : "border-border text-muted-foreground hover:border-emerald-300"}`}
+                  >
+                    <Banknote className="w-5 h-5" />
+                    Nakit
+                  </button>
+                  <button
+                    onClick={() => setGarsonCheckoutPayment("card")}
+                    className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 font-bold text-sm transition-all active:scale-95 ${garsonCheckoutPayment === "card" ? "border-blue-400 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400" : "border-border text-muted-foreground hover:border-blue-300"}`}
+                  >
+                    <CreditCard className="w-5 h-5" />
+                    Kredi Kartı
+                  </button>
+                </div>
+                <button
+                  onClick={() => garsonCheckout(garsonCheckoutPayment)}
+                  disabled={garsonCheckoutLoading}
+                  className="w-full py-3 rounded-xl bg-emerald-500 text-white font-bold text-sm hover:bg-emerald-600 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  {garsonCheckoutLoading ? "İşleniyor..." : `Hesap Al · ${formatCurrency(garsonTable.totalPrice)}`}
+                </button>
+                <button
+                  onClick={garsonClearTable}
+                  className="w-full py-2.5 rounded-xl border border-destructive/30 text-destructive text-sm font-semibold hover:bg-destructive/5 transition-colors flex items-center justify-center gap-2"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Masayı İptal Et
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
 
