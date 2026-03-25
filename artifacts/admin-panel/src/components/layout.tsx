@@ -64,7 +64,7 @@ function NavList({
                 }`}
               >
                 <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
-                <span className="flex-1 text-sm">{item.label}</span>
+                <span className="flex-1 text-xs">{item.label}</span>
                 {isPending && (
                   <motion.span
                     key={pendingCount}
