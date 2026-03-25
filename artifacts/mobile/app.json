@@ -18,7 +18,15 @@
     },
     "android": {},
     "web": {
-      "favicon": "./assets/images/icon.png"
+      "favicon": "./assets/images/icon.png",
+      "name": "ÇD Döner GO",
+      "shortName": "ÇD - GO",
+      "description": "Lezzetin adresi kapınızda",
+      "themeColor": "#FF5722",
+      "backgroundColor": "#FF5722",
+      "display": "standalone",
+      "orientation": "portrait",
+      "lang": "tr"
     },
     "plugins": [
       [
