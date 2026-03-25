@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 
 type ApiOrderItem = { menuItemId: number; name: string; price: number; quantity: number; note?: string };
-type ApiTable = { id: number; tableNumber: number; items: ApiOrderItem[]; totalPrice: number; status: string };
+type ApiTable = { id: number; tableNumber: number; items: ApiOrderItem[]; totalPrice: number; status: string; waiterName?: string | null };
 
 function useApiTables() {
   const [apiTables, setApiTables] = useState<ApiTable[]>([]);
@@ -568,7 +568,9 @@ export default function Salon() {
                   </div>
                   <div>
                     <h3 className="font-bold text-foreground">Masa {garsonTable.tableNumber}</h3>
-                    <p className="text-xs text-muted-foreground text-green-600 font-semibold">Garson Siparişi</p>
+                    <p className="text-xs text-green-600 font-semibold">
+                      {garsonTable.waiterName ? `Garson: ${garsonTable.waiterName}` : "Garson Siparişi"}
+                    </p>
                   </div>
                 </div>
                 <button

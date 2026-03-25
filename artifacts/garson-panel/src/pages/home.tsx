@@ -10,6 +10,7 @@ import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 const RESTAURANT_ID = 3;
 const TABLE_COUNT = 20;
 const API = "/api";
+const GARSON_NAME_KEY = "garson_panel_waiter_name";
 
 type MenuItem = {
   id: number;
@@ -48,6 +49,8 @@ function tableTotal(items: OrderItem[]): number {
 }
 
 export default function Home() {
+  const [waiterName, setWaiterName] = useState<string>(() => localStorage.getItem(GARSON_NAME_KEY) ?? "");
+  const [loginInput, setLoginInput] = useState("");
   const [activeTables, setActiveTables] = useState<TableOrder[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
@@ -62,6 +65,21 @@ export default function Home() {
   const printTableRef = useRef<number | null>(null);
   // Garsonun açtığı masa DB'ye kaydedildiyse true — sadece o zaman admin kapatınca auto-close yapıyoruz
   const tableCommittedRef = useRef(false);
+
+  function handleLogin() {
+    const name = loginInput.trim();
+    if (!name) return;
+    localStorage.setItem(GARSON_NAME_KEY, name);
+    setWaiterName(name);
+  }
+
+  function handleLogout() {
+    localStorage.removeItem(GARSON_NAME_KEY);
+    setWaiterName("");
+    setLoginInput("");
+    setOverlay({ mode: "closed" });
+    setPendingItems([]);
+  }
 
   const showToast = useCallback((msg: string, type: "ok" | "err" = "ok") => {
     setToast({ msg, type });
@@ -175,7 +193,7 @@ export default function Home() {
       const r = await fetch(`${API}/salon/tables/${tableNum}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: RESTAURANT_ID, items: pendingItems }),
+        body: JSON.stringify({ restaurantId: RESTAURANT_ID, items: pendingItems, waiterName: waiterName || undefined }),
       });
       if (!r.ok) throw new Error();
       const sentItems = [...pendingItems];
@@ -214,6 +232,44 @@ export default function Home() {
   const now = new Date();
   const nowStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   const dateStr = now.toLocaleDateString("tr-TR");
+
+  // Giriş yapılmamışsa login ekranı göster
+  if (!waiterName) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-6">
+        <div className="w-full max-w-xs">
+          <div className="flex flex-col items-center mb-8">
+            <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center shadow-lg mb-4">
+              <UtensilsCrossed className="w-8 h-8 text-white" />
+            </div>
+            <h1 className="font-display font-bold text-2xl">ÇD-GO</h1>
+            <p className="text-muted-foreground text-sm mt-1">Garson Paneli</p>
+          </div>
+          <div className="bg-card border border-border rounded-2xl shadow-sm p-6 space-y-4">
+            <div>
+              <label className="text-sm font-semibold text-foreground block mb-1.5">Adınız</label>
+              <input
+                type="text"
+                value={loginInput}
+                onChange={e => setLoginInput(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleLogin()}
+                placeholder="Garson adını girin..."
+                autoFocus
+                className="w-full px-4 py-3 rounded-xl border border-border bg-background text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
+              />
+            </div>
+            <button
+              onClick={handleLogin}
+              disabled={!loginInput.trim()}
+              className="w-full py-3 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary/90 disabled:opacity-40 transition-colors"
+            >
+              Giriş Yap
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background font-sans">
@@ -255,7 +311,9 @@ export default function Home() {
             </div>
             <div>
               <h1 className="font-display font-bold text-xl leading-tight">ÇD-GO</h1>
-              <p className="text-xs text-muted-foreground">Garson Paneli</p>
+              <p className="text-xs text-muted-foreground">
+                Garson: <span className="font-semibold text-foreground">{waiterName}</span>
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -272,6 +330,14 @@ export default function Home() {
               title="Yenile"
             >
               <RefreshCw className={`w-4 h-4 text-muted-foreground ${tablesLoading ? "animate-spin" : ""}`} />
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-destructive hover:border-destructive/30 transition-colors"
+              title="Çıkış Yap"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Çıkış
             </button>
           </div>
         </div>

@@ -1122,7 +1122,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                               <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400">SALON</span>
                               Masa {(order as any).tableNumber}
                             </p>
-                            <p className="text-xs text-muted-foreground mt-0.5">Garson siparişi</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{(order as any).waiterName ? `Garson: ${(order as any).waiterName}` : "Garson siparişi"}</p>
                           </>
                         ) : (
                           <>

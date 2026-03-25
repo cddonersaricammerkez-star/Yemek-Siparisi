@@ -49,6 +49,7 @@ const orderWithItemsSelect = {
   createdAt: ordersTable.createdAt,
   orderType: ordersTable.orderType,
   tableNumber: ordersTable.tableNumber,
+  waiterName: ordersTable.waiterName,
 };
 
 // UTC+3 İstanbul — sabit offset, DST yok
@@ -688,13 +689,14 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
       restaurantId: z.number().int().default(3),
       items: z.array(salonOrderItemSchema).min(1),
       note: z.string().optional(),
+      waiterName: z.string().optional(),
     }).safeParse(req.body);
 
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz sipariş verisi" }); return;
     }
 
-    const { restaurantId, items, note } = parsed.data;
+    const { restaurantId, items, note, waiterName } = parsed.data;
 
     // Bu masa için açık sipariş var mı?
     const [existing] = await db
@@ -724,7 +726,7 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
       const newTotal = newItems.reduce((sum: number, it: any) => sum + it.price * it.quantity, 0);
       const [updated] = await db
         .update(ordersTable)
-        .set({ items: newItems, totalPrice: newTotal, note: note ?? existing.note })
+        .set({ items: newItems, totalPrice: newTotal, note: note ?? existing.note, waiterName: waiterName ?? existing.waiterName })
         .where(eq(ordersTable.id, existing.id))
         .returning();
       res.json(updated);
@@ -753,6 +755,7 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
           status: "salon_open",
           orderType: "salon",
           tableNumber,
+          waiterName: waiterName ?? null,
         })
         .returning();
       res.status(201).json(created);
