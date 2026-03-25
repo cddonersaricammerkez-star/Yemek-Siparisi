@@ -13,19 +13,25 @@ L.Icon.Default.mergeOptions({
 
 type CourierLocation = {
   courierId: number;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   accuracy: number | null;
-  updatedAt: string;
+  updatedAt: string | null;
   firstName: string;
   lastName: string;
   isActive: boolean;
 };
 
-function makeCourierIcon(name: string, isOnline: boolean) {
+type CourierWithLocation = CourierLocation & { lat: number; lng: number; updatedAt: string };
+
+function hasLocation(c: CourierLocation): c is CourierWithLocation {
+  return c.lat !== null && c.lng !== null && c.updatedAt !== null;
+}
+
+function makeCourierIcon(name: string, online: boolean) {
   const initials = name.slice(0, 2).toUpperCase();
-  const color = isOnline ? "#22c55e" : "#94a3b8";
-  const bg = isOnline ? "#dcfce7" : "#f1f5f9";
+  const color = online ? "#22c55e" : "#94a3b8";
+  const bg = online ? "#dcfce7" : "#f1f5f9";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="54" viewBox="0 0 44 54">
     <filter id="sh">
       <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="rgba(0,0,0,.25)"/>
@@ -35,7 +41,7 @@ function makeCourierIcon(name: string, isOnline: boolean) {
       <text x="22" y="27" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="700" fill="${color}">${initials}</text>
       <path d="M22 41 L16 33 Q22 35 28 33 Z" fill="${color}"/>
     </g>
-    <circle cx="35" cy="9" r="7" fill="${isOnline ? "#22c55e" : "#94a3b8"}"/>
+    <circle cx="35" cy="9" r="7" fill="${online ? "#22c55e" : "#94a3b8"}"/>
   </svg>`;
   return L.divIcon({
     html: svg,
@@ -46,7 +52,7 @@ function makeCourierIcon(name: string, isOnline: boolean) {
   });
 }
 
-function AutoFitBounds({ locations }: { locations: CourierLocation[] }) {
+function AutoFitBounds({ locations }: { locations: CourierWithLocation[] }) {
   const map = useMap();
   const fitted = useRef(false);
   useEffect(() => {
@@ -66,12 +72,13 @@ function minutesAgo(dateStr: string): string {
   return `${diff} dk önce`;
 }
 
-function isOnline(dateStr: string): boolean {
+function isOnline(dateStr: string | null): boolean {
+  if (!dateStr) return false;
   return Date.now() - new Date(dateStr).getTime() < 2 * 60 * 1000;
 }
 
 export default function CourierMap() {
-  const [locations, setLocations] = useState<CourierLocation[]>([]);
+  const [couriers, setCouriers] = useState<CourierLocation[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -81,14 +88,12 @@ export default function CourierMap() {
       const r = await fetch("/api/couriers/locations");
       if (!r.ok) return;
       const data = await r.json();
-      setLocations(Array.isArray(data) ? data : []);
+      setCouriers(Array.isArray(data) ? data : []);
     } catch {}
     finally { setLoading(false); setLastRefresh(new Date()); }
   };
 
-  useEffect(() => {
-    fetchLocations();
-  }, []);
+  useEffect(() => { fetchLocations(); }, []);
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -96,7 +101,9 @@ export default function CourierMap() {
     return () => clearInterval(interval);
   }, [autoRefresh]);
 
-  const onlineCount = locations.filter(l => isOnline(l.updatedAt)).length;
+  const withLocation = couriers.filter(hasLocation);
+  const onlineCount = couriers.filter(c => isOnline(c.updatedAt)).length;
+  const defaultCenter: [number, number] = [37.02, 35.91];
 
   return (
     <div className="space-y-6">
@@ -104,7 +111,11 @@ export default function CourierMap() {
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">Kurye Haritası</h1>
           <p className="text-muted-foreground mt-1">
-            {locations.length} kurye konumda · <span className="text-green-600 font-semibold">{onlineCount} çevrimiçi</span>
+            {couriers.length} kurye ·{" "}
+            <span className="text-green-600 font-semibold">{onlineCount} çevrimiçi</span>
+            {withLocation.length > 0 && (
+              <span className="text-muted-foreground"> · {withLocation.length} konum aktif</span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -132,20 +143,14 @@ export default function CourierMap() {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Harita */}
         <div className="lg:col-span-3 bg-card rounded-2xl border border-border shadow-sm overflow-hidden" style={{ height: 520 }}>
-          {loading && locations.length === 0 ? (
+          {loading && couriers.length === 0 ? (
             <div className="flex items-center justify-center h-full gap-3 text-muted-foreground">
               <RefreshCw className="w-5 h-5 animate-spin" />
               <span>Harita yükleniyor...</span>
             </div>
-          ) : locations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
-              <MapPin className="w-12 h-12 opacity-20" />
-              <p className="font-medium">Henüz konum verisi yok</p>
-              <p className="text-sm">Kuryeler uygulamayı açtıklarında burada görünür</p>
-            </div>
           ) : (
             <MapContainer
-              center={[locations[0]?.lat ?? 37.02, locations[0]?.lng ?? 35.91]}
+              center={withLocation.length > 0 ? [withLocation[0].lat, withLocation[0].lng] : defaultCenter}
               zoom={13}
               style={{ height: "100%", width: "100%" }}
               zoomControl={true}
@@ -154,32 +159,61 @@ export default function CourierMap() {
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               />
-              <AutoFitBounds locations={locations} />
-              {locations.map((loc) => (
-                <Marker
-                  key={loc.courierId}
-                  position={[loc.lat, loc.lng]}
-                  icon={makeCourierIcon(`${loc.firstName} ${loc.lastName}`, isOnline(loc.updatedAt))}
-                >
-                  <Popup>
-                    <div className="text-sm min-w-[150px]">
-                      <p className="font-bold text-base mb-1">{loc.firstName} {loc.lastName}</p>
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className={`w-2 h-2 rounded-full ${isOnline(loc.updatedAt) ? "bg-green-500" : "bg-slate-400"}`} />
-                        <span className={`text-xs font-semibold ${isOnline(loc.updatedAt) ? "text-green-600" : "text-slate-500"}`}>
-                          {isOnline(loc.updatedAt) ? "Çevrimiçi" : "Çevrimdışı"}
-                        </span>
+              <AutoFitBounds locations={withLocation} />
+              {withLocation.map((loc) => {
+                const online = isOnline(loc.updatedAt);
+                const name = `${loc.firstName} ${loc.lastName}`;
+                return (
+                  <Marker
+                    key={loc.courierId}
+                    position={[loc.lat, loc.lng]}
+                    icon={makeCourierIcon(name, online)}
+                  >
+                    <Popup>
+                      <div className="text-sm min-w-[150px]">
+                        <p className="font-bold text-base mb-1">{name}</p>
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className={`w-2 h-2 rounded-full ${online ? "bg-green-500" : "bg-slate-400"}`} />
+                          <span className={`text-xs font-semibold ${online ? "text-green-600" : "text-slate-500"}`}>
+                            {online ? "Çevrimiçi" : "Çevrimdışı"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 flex items-center gap-1">
+                          <span>🕐</span> {minutesAgo(loc.updatedAt)}
+                        </p>
+                        {loc.accuracy && (
+                          <p className="text-xs text-gray-400 mt-0.5">±{Math.round(loc.accuracy)}m</p>
+                        )}
                       </div>
-                      <p className="text-xs text-gray-500 flex items-center gap-1">
-                        <span>🕐</span> {minutesAgo(loc.updatedAt)}
-                      </p>
-                      {loc.accuracy && (
-                        <p className="text-xs text-gray-400 mt-0.5">±{Math.round(loc.accuracy)}m</p>
-                      )}
-                    </div>
-                  </Popup>
-                </Marker>
-              ))}
+                    </Popup>
+                  </Marker>
+                );
+              })}
+
+              {/* GPS'siz kurye mesajı harita üzerinde */}
+              {withLocation.length === 0 && !loading && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "50%",
+                    left: "50%",
+                    transform: "translate(-50%,-50%)",
+                    zIndex: 1000,
+                    background: "white",
+                    borderRadius: 12,
+                    padding: "16px 24px",
+                    boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
+                    textAlign: "center",
+                    pointerEvents: "none",
+                  }}
+                >
+                  <div style={{ fontSize: 32, marginBottom: 8 }}>🛵</div>
+                  <p style={{ fontWeight: 600, fontSize: 14, color: "#374151" }}>GPS konumu yok</p>
+                  <p style={{ fontSize: 12, color: "#6b7280", marginTop: 4 }}>
+                    Kuryeler uygulamayı açtığında burada görünür
+                  </p>
+                </div>
+              )}
             </MapContainer>
           )}
         </div>
@@ -189,7 +223,9 @@ export default function CourierMap() {
           <div className="px-4 py-3 border-b border-border bg-secondary/30 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Navigation className="w-4 h-4 text-primary" />
-              <span className="font-bold text-sm text-foreground">Kuryeler</span>
+              <span className="font-bold text-sm text-foreground">
+                Kuryeler ({couriers.length})
+              </span>
             </div>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <Clock className="w-3 h-3" />
@@ -198,37 +234,65 @@ export default function CourierMap() {
           </div>
 
           <div className="flex-1 overflow-y-auto divide-y divide-border">
-            {locations.length === 0 ? (
+            {couriers.length === 0 && !loading ? (
               <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-2">
                 <MapPin className="w-8 h-8 opacity-20" />
-                <p className="text-sm">Konum yok</p>
+                <p className="text-sm">Aktif kurye yok</p>
               </div>
             ) : (
-              [...locations].sort((a, b) =>
-                new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-              ).map((loc) => {
-                const online = isOnline(loc.updatedAt);
-                return (
-                  <div key={loc.courierId} className="px-4 py-3 hover:bg-secondary/20 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ring-2 ${
-                        online ? "ring-green-500 bg-green-500/10 text-green-700" : "ring-slate-200 bg-secondary text-muted-foreground"
-                      }`}>
-                        {loc.firstName[0]}{loc.lastName[0]}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-foreground truncate">{loc.firstName} {loc.lastName}</p>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${online ? "bg-green-500" : "bg-slate-400"}`} />
-                          <p className={`text-xs ${online ? "text-green-600 font-medium" : "text-muted-foreground"}`}>
-                            {minutesAgo(loc.updatedAt)}
-                          </p>
+              [...couriers]
+                .sort((a, b) => {
+                  const aOnline = isOnline(a.updatedAt) ? 1 : 0;
+                  const bOnline = isOnline(b.updatedAt) ? 1 : 0;
+                  if (bOnline !== aOnline) return bOnline - aOnline;
+                  if (a.updatedAt && b.updatedAt)
+                    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+                  return 0;
+                })
+                .map((loc) => {
+                  const online = isOnline(loc.updatedAt);
+                  const hasGps = loc.lat !== null;
+                  return (
+                    <div key={loc.courierId} className="px-4 py-3 hover:bg-secondary/20 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ring-2 ${
+                          online
+                            ? "ring-green-500 bg-green-500/10 text-green-700"
+                            : hasGps
+                            ? "ring-slate-300 bg-secondary text-muted-foreground"
+                            : "ring-slate-200 bg-secondary/50 text-muted-foreground"
+                        }`}>
+                          {loc.firstName[0]}{loc.lastName[0]}
                         </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-foreground truncate">
+                            {loc.firstName} {loc.lastName}
+                          </p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            {hasGps ? (
+                              <>
+                                <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${online ? "bg-green-500" : "bg-slate-400"}`} />
+                                <p className={`text-xs ${online ? "text-green-600 font-medium" : "text-muted-foreground"}`}>
+                                  {loc.updatedAt ? minutesAgo(loc.updatedAt) : ""}
+                                </p>
+                              </>
+                            ) : (
+                              <>
+                                <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 bg-slate-300" />
+                                <p className="text-xs text-muted-foreground">GPS yok</p>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        {hasGps && (
+                          <span title="Haritada göster">
+                            <MapPin className="w-3.5 h-3.5 text-primary/60" />
+                          </span>
+                        )}
                       </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })
             )}
           </div>
 

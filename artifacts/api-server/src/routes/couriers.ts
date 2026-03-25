@@ -361,12 +361,12 @@ router.post("/couriers/redeem-collection-code", async (req, res) => {
   }
 });
 
-// GET /api/couriers/locations — tüm kuryelerin son konumu (admin harita)
+// GET /api/couriers/locations — tüm aktif kuryeler + varsa GPS konumu
 router.get("/couriers/locations", async (_req, res) => {
   try {
     const locs = await db
       .select({
-        courierId: courierLocationsTable.courierId,
+        courierId: couriersTable.id,
         lat: courierLocationsTable.lat,
         lng: courierLocationsTable.lng,
         accuracy: courierLocationsTable.accuracy,
@@ -375,8 +375,9 @@ router.get("/couriers/locations", async (_req, res) => {
         lastName: couriersTable.lastName,
         isActive: couriersTable.isActive,
       })
-      .from(courierLocationsTable)
-      .innerJoin(couriersTable, eq(courierLocationsTable.courierId, couriersTable.id));
+      .from(couriersTable)
+      .leftJoin(courierLocationsTable, eq(couriersTable.id, courierLocationsTable.courierId))
+      .where(eq(couriersTable.isActive, true));
     res.json(locs);
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
