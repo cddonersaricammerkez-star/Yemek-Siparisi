@@ -543,8 +543,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
               </div>
               <p className="text-xs text-muted-foreground">Sipariş numarasını girerek paketi üzerinize alın.</p>
               <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">#</span>
+                <div className="flex-1">
                   <input
                     type="number"
                     inputMode="numeric"
@@ -553,7 +552,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
                     onChange={e => setPickupNumber(e.target.value)}
                     onKeyDown={e => e.key === "Enter" && handlePickupByNumber()}
                     maxLength={4}
-                    className="w-full pl-7 pr-3 py-2.5 border border-border rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-widest focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                    className="w-full px-4 py-2.5 border border-border rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-widest text-center focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
                   />
                 </div>
                 <button
