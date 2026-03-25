@@ -91,6 +91,33 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/garson-panel` (`@workspace/garson-panel`)
+
+React + Vite garson (waiter) POS panel. Waiters open tables, add orders from the menu, and print kitchen tickets. All data persists to the database via the API (not localStorage).
+
+- Route: `/garson-panel/`
+- Left sidebar: 20-table grid showing active/empty status and table totals
+- Right panel: Menu items by category + current table order management
+- Kitchen print: `window.print()` with `@media print` CSS targeting `#kitchen-ticket`
+- Checkout modal: cash/card selection → closes table order in DB
+- Polls `/api/salon/tables` every 15 seconds for live table state
+- Primary color: `#FF5722` orange (same as admin panel theme)
+
+### Salon Order API Endpoints
+
+New endpoints in `artifacts/api-server/src/routes/orders.ts`:
+- `GET /api/salon/tables?restaurantId=3` — all open salon tables
+- `POST /api/salon/tables/:tableNumber/order` — add items to table (creates or updates)
+- `PUT /api/salon/tables/:tableNumber/item` — change item quantity (0 = remove)
+- `POST /api/salon/tables/:tableNumber/checkout` — checkout with payment method
+- `DELETE /api/salon/tables/:tableNumber?restaurantId=3` — cancel/delete table
+
+Salon orders use `orderType = "salon"`, `status = "salon_open"` until checkout (`status = "delivered"`).
+
+DB schema additions in `lib/db/src/schema/restaurants.ts`:
+- `ordersTable.orderType` (text, default "delivery")
+- `ordersTable.tableNumber` (integer, nullable)
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

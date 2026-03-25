@@ -69,6 +69,8 @@ export const ordersTable = pgTable("orders", {
   paymentMethod: text("payment_method").notNull(),
   totalPrice: real("total_price").notNull(),
   status: text("status").notNull().default("pending"),
+  orderType: text("order_type").notNull().default("delivery"),
+  tableNumber: integer("table_number"),
   rejectionReason: text("rejection_reason"),
   adminUpdated: boolean("admin_updated").notNull().default(false),
   courierRejectionReason: text("courier_rejection_reason"),

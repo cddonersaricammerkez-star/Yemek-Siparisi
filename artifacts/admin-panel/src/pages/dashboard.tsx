@@ -133,6 +133,7 @@ export function StatusBadge({ status }: { status: string }) {
     "on-the-way": { label: "Yolda", classes: "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20" },
     "delivered": { label: "Teslim Edildi", classes: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" },
     "rejected": { label: "Reddedildi", classes: "bg-red-100 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/20" },
+    "salon_open": { label: "Masada Açık", classes: "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20" },
   };
 
   const c = config[status] || { label: status, classes: "bg-gray-100 text-gray-700 border-gray-200" };

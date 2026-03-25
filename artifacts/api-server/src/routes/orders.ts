@@ -47,6 +47,8 @@ const orderWithItemsSelect = {
   departedAt: ordersTable.departedAt,
   deliveredAt: ordersTable.deliveredAt,
   createdAt: ordersTable.createdAt,
+  orderType: ordersTable.orderType,
+  tableNumber: ordersTable.tableNumber,
 };
 
 // UTC+3 İstanbul — sabit offset, DST yok
@@ -636,6 +638,205 @@ router.delete("/orders/:id", async (req, res) => {
     if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
     const [deleted] = await db.delete(ordersTable).where(eq(ordersTable.id, id)).returning({ id: ordersTable.id });
     if (!deleted) { res.status(404).json({ error: "Sipariş bulunamadı" }); return; }
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// ===================== SALON / MASA ENDPOINTLERİ =====================
+
+const salonOrderItemSchema = z.object({
+  menuItemId: z.number().int(),
+  quantity: z.number().int().min(1),
+  name: z.string(),
+  price: z.number().positive(),
+  note: z.string().optional(),
+});
+
+// GET /api/salon/tables — tüm açık masaları getir
+router.get("/salon/tables", async (req, res) => {
+  try {
+    const restaurantId = parseInt((req.query.restaurantId as string) || "3");
+    const tables = await db
+      .select(orderWithItemsSelect)
+      .from(ordersTable)
+      .leftJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .where(
+        and(
+          eq(ordersTable.restaurantId, restaurantId),
+          eq(ordersTable.orderType, "salon"),
+          eq(ordersTable.status, "salon_open")
+        )
+      )
+      .orderBy(ordersTable.tableNumber);
+    res.json(tables);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// POST /api/salon/tables/:tableNumber/order — masaya sipariş ekle (oluştur ya da güncelle)
+router.post("/salon/tables/:tableNumber/order", async (req, res) => {
+  try {
+    const tableNumber = parseInt(req.params.tableNumber);
+    if (isNaN(tableNumber) || tableNumber < 1 || tableNumber > 50) {
+      res.status(400).json({ error: "Geçersiz masa numarası" }); return;
+    }
+
+    const parsed = z.object({
+      restaurantId: z.number().int().default(3),
+      items: z.array(salonOrderItemSchema).min(1),
+      note: z.string().optional(),
+    }).safeParse(req.body);
+
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz sipariş verisi" }); return;
+    }
+
+    const { restaurantId, items, note } = parsed.data;
+
+    // Bu masa için açık sipariş var mı?
+    const [existing] = await db
+      .select()
+      .from(ordersTable)
+      .where(
+        and(
+          eq(ordersTable.restaurantId, restaurantId),
+          eq(ordersTable.orderType, "salon"),
+          eq(ordersTable.status, "salon_open"),
+          eq(ordersTable.tableNumber, tableNumber)
+        )
+      );
+
+    if (existing) {
+      // Mevcut siparişe ürünleri ekle
+      const existingItems: any[] = Array.isArray(existing.items) ? existing.items : [];
+      const newItems = [...existingItems];
+      for (const incoming of items) {
+        const idx = newItems.findIndex((it: any) => it.menuItemId === incoming.menuItemId);
+        if (idx >= 0) {
+          newItems[idx] = { ...newItems[idx], quantity: newItems[idx].quantity + incoming.quantity };
+        } else {
+          newItems.push(incoming);
+        }
+      }
+      const newTotal = newItems.reduce((sum: number, it: any) => sum + it.price * it.quantity, 0);
+      const [updated] = await db
+        .update(ordersTable)
+        .set({ items: newItems, totalPrice: newTotal, note: note ?? existing.note })
+        .where(eq(ordersTable.id, existing.id))
+        .returning();
+      res.json(updated);
+    } else {
+      // Yeni masa siparişi oluştur
+      const dailyNumber = await (async () => {
+        const { start, end } = dayRange(todayIstanbul());
+        const [c] = await db.select({ count: sql<number>`COUNT(*)` }).from(ordersTable)
+          .where(and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)));
+        return Number(c?.count ?? 0) + 1;
+      })();
+      const monthlyNumber = await nextMonthlyNumber();
+      const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
+      const [created] = await db
+        .insert(ordersTable)
+        .values({
+          dailyNumber,
+          monthlyNumber,
+          phoneNumber: "",
+          restaurantId,
+          items,
+          deliveryAddress: "",
+          note: note ?? null,
+          paymentMethod: "cash",
+          totalPrice: total,
+          status: "salon_open",
+          orderType: "salon",
+          tableNumber,
+        })
+        .returning();
+      res.status(201).json(created);
+    }
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// PUT /api/salon/tables/:tableNumber/item — masadan ürün miktarını güncelle (0 = sil)
+router.put("/salon/tables/:tableNumber/item", async (req, res) => {
+  try {
+    const tableNumber = parseInt(req.params.tableNumber);
+    const parsed = z.object({
+      restaurantId: z.number().int().default(3),
+      menuItemId: z.number().int(),
+      quantity: z.number().int().min(0),
+    }).safeParse(req.body);
+    if (!parsed.success || isNaN(tableNumber)) {
+      res.status(400).json({ error: "Geçersiz veri" }); return;
+    }
+    const { restaurantId, menuItemId, quantity } = parsed.data;
+    const [existing] = await db.select().from(ordersTable).where(
+      and(eq(ordersTable.restaurantId, restaurantId), eq(ordersTable.orderType, "salon"), eq(ordersTable.status, "salon_open"), eq(ordersTable.tableNumber, tableNumber))
+    );
+    if (!existing) { res.status(404).json({ error: "Açık masa siparişi bulunamadı" }); return; }
+    let items: any[] = Array.isArray(existing.items) ? [...existing.items] : [];
+    if (quantity === 0) {
+      items = items.filter((it: any) => it.menuItemId !== menuItemId);
+    } else {
+      const idx = items.findIndex((it: any) => it.menuItemId === menuItemId);
+      if (idx >= 0) items[idx] = { ...items[idx], quantity };
+    }
+    const newTotal = items.reduce((s: number, it: any) => s + it.price * it.quantity, 0);
+    if (items.length === 0) {
+      await db.delete(ordersTable).where(eq(ordersTable.id, existing.id));
+      res.json({ deleted: true });
+    } else {
+      const [updated] = await db.update(ordersTable).set({ items, totalPrice: newTotal }).where(eq(ordersTable.id, existing.id)).returning();
+      res.json(updated);
+    }
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// POST /api/salon/tables/:tableNumber/checkout — hesap al (masayı kapat)
+router.post("/salon/tables/:tableNumber/checkout", async (req, res) => {
+  try {
+    const tableNumber = parseInt(req.params.tableNumber);
+    const parsed = z.object({
+      restaurantId: z.number().int().default(3),
+      paymentMethod: z.enum(["cash", "card"]),
+    }).safeParse(req.body);
+    if (!parsed.success || isNaN(tableNumber)) {
+      res.status(400).json({ error: "Geçersiz veri" }); return;
+    }
+    const { restaurantId, paymentMethod } = parsed.data;
+    const [existing] = await db.select().from(ordersTable).where(
+      and(eq(ordersTable.restaurantId, restaurantId), eq(ordersTable.orderType, "salon"), eq(ordersTable.status, "salon_open"), eq(ordersTable.tableNumber, tableNumber))
+    );
+    if (!existing) { res.status(404).json({ error: "Açık masa siparişi bulunamadı" }); return; }
+    const [closed] = await db.update(ordersTable)
+      .set({ status: "delivered", paymentMethod, deliveredAt: new Date() })
+      .where(eq(ordersTable.id, existing.id))
+      .returning();
+    res.json(closed);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// DELETE /api/salon/tables/:tableNumber — masayı iptal et (siparişi sil)
+router.delete("/salon/tables/:tableNumber", async (req, res) => {
+  try {
+    const tableNumber = parseInt(req.params.tableNumber);
+    const restaurantId = parseInt((req.query.restaurantId as string) || "3");
+    if (isNaN(tableNumber)) { res.status(400).json({ error: "Geçersiz masa" }); return; }
+    const [existing] = await db.select().from(ordersTable).where(
+      and(eq(ordersTable.restaurantId, restaurantId), eq(ordersTable.orderType, "salon"), eq(ordersTable.status, "salon_open"), eq(ordersTable.tableNumber, tableNumber))
+    );
+    if (!existing) { res.status(404).json({ error: "Açık masa bulunamadı" }); return; }
+    await db.delete(ordersTable).where(eq(ordersTable.id, existing.id));
     res.json({ success: true });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });

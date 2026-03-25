@@ -132,10 +132,11 @@ function OrderTimers({ order }: { order: any }) {
   );
 }
 
-type FilterStatus = "all" | "pending" | "preparing" | "on-the-way" | "delivered" | "rejected";
+type FilterStatus = "all" | "pending" | "preparing" | "on-the-way" | "delivered" | "rejected" | "salon_open";
 
 const FILTERS: { value: FilterStatus; label: string }[] = [
   { value: "all", label: "Tümü" },
+  { value: "salon_open", label: "🍽 Salon" },
   { value: "pending", label: "Bekliyor" },
   { value: "preparing", label: "Hazırlanıyor" },
   { value: "on-the-way", label: "Yolda" },
@@ -1056,6 +1057,11 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   {orders.filter(o => o.status === "pending").length}
                 </span>
               )}
+              {f.value === "salon_open" && orders.filter((o: any) => o.status === "salon_open").length > 0 && (
+                <span className="ml-2 inline-flex items-center justify-center w-5 h-5 rounded-full bg-purple-600 text-[10px] text-white font-bold">
+                  {orders.filter((o: any) => o.status === "salon_open").length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -1110,8 +1116,20 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         <span className="font-bold text-foreground">#{(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</span>
                       </td>
                       <td className="px-3 py-3.5 align-middle min-w-0 max-w-0">
-                        <p className="font-semibold text-foreground truncate">{formatPhone(order.phoneNumber)}</p>
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
+                        {(order as any).orderType === "salon" ? (
+                          <>
+                            <p className="font-semibold text-foreground truncate flex items-center gap-1.5">
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400">SALON</span>
+                              Masa {(order as any).tableNumber}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-0.5">Garson siparişi</p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="font-semibold text-foreground truncate">{formatPhone(order.phoneNumber)}</p>
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">{(order as any).deliveryAddress}</p>
+                          </>
+                        )}
                       </td>
                       <td className="px-3 py-3.5 align-middle w-44">
                         {(order as any).courierFirstName && (
