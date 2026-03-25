@@ -339,8 +339,8 @@ export default function Dashboard({ courier, onLogout }: Props) {
 
   const handlePickupByNumber = async () => {
     const num = parseInt(pickupNumber.trim(), 10);
-    if (isNaN(num) || pickupNumber.trim().length < 6) {
-      setPickupMsg({ text: "Geçerli bir 6 haneli sipariş numarası girin", ok: false });
+    if (isNaN(num) || pickupNumber.trim().length < 4) {
+      setPickupMsg({ text: "Geçerli bir 4 haneli sipariş numarası girin", ok: false });
       return;
     }
     setPickupLoading(true);
@@ -368,8 +368,8 @@ export default function Dashboard({ courier, onLogout }: Props) {
   };
 
   const handlePayCode = async () => {
-    if (payCode.trim().length !== 6) {
-      setPayCodeMsg({ text: "6 haneli kodu eksiksiz girin", ok: false });
+    if (payCode.trim().length !== 4) {
+      setPayCodeMsg({ text: "4 haneli kodu eksiksiz girin", ok: false });
       return;
     }
     setPayCodeLoading(true);
@@ -541,11 +541,11 @@ export default function Dashboard({ courier, onLogout }: Props) {
                   <input
                     type="number"
                     inputMode="numeric"
-                    placeholder="100001"
+                    placeholder="1234"
                     value={pickupNumber}
                     onChange={e => setPickupNumber(e.target.value)}
                     onKeyDown={e => e.key === "Enter" && handlePickupByNumber()}
-                    maxLength={6}
+                    maxLength={4}
                     className="w-full pl-7 pr-3 py-2.5 border border-border rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-widest focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
                   />
                 </div>
@@ -587,16 +587,16 @@ export default function Dashboard({ courier, onLogout }: Props) {
                 <input
                   type="number"
                   inputMode="numeric"
-                  placeholder="6 haneli kod"
+                  placeholder="4 haneli kod"
                   value={payCode}
-                  onChange={e => setPayCode(e.target.value.slice(0, 6))}
+                  onChange={e => setPayCode(e.target.value.slice(0, 4))}
                   onKeyDown={e => e.key === "Enter" && handlePayCode()}
-                  maxLength={6}
+                  maxLength={4}
                   className="flex-1 px-4 py-2.5 border border-violet-200 dark:border-violet-700 rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-[0.25em] focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30 text-center"
                 />
                 <button
                   onClick={handlePayCode}
-                  disabled={payCodeLoading || payCode.trim().length !== 6}
+                  disabled={payCodeLoading || payCode.trim().length !== 4}
                   className="flex items-center gap-2 bg-violet-600 text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   {payCodeLoading

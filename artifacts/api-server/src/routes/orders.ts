@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, ordersTable, restaurantsTable, couriersTable } from "@workspace/db";
-import { eq, desc, and, gte, lt, sql, max } from "drizzle-orm";
+import { eq, desc, and, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -82,15 +82,19 @@ function monthRange(): { start: Date; end: Date } {
   return { start: new Date(startMs), end: new Date(endMs) };
 }
 
-// Bu ay için sıradaki benzersiz 6 haneli sipariş numarasını üretir (100001'den başlar, her ay sıfırlanır)
-const MONTHLY_NUMBER_START = 100001;
+// Bu ay için benzersiz 4 haneli karışık sipariş numarası üretir (her ay sıfırlanır)
 async function nextMonthlyNumber(): Promise<number> {
   const { start, end } = monthRange();
-  const [result] = await db
-    .select({ maxNum: max(ordersTable.monthlyNumber) })
+  const existing = await db
+    .select({ num: ordersTable.monthlyNumber })
     .from(ordersTable)
     .where(and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)));
-  return (result?.maxNum ?? MONTHLY_NUMBER_START - 1) + 1;
+  const usedNums = new Set(existing.map(r => r.num));
+  for (let i = 0; i < 100; i++) {
+    const candidate = Math.floor(1000 + Math.random() * 9000); // 1000–9999
+    if (!usedNums.has(candidate)) return candidate;
+  }
+  throw new Error("Bu ay için benzersiz sipariş numarası üretilemedi");
 }
 
 router.post("/orders", async (req, res) => {

@@ -267,8 +267,8 @@ router.post("/couriers/:id/generate-collection-code", async (req, res) => {
       return;
     }
 
-    // Daha önce kullanılmamış aktif kod varsa iptal et (overwrite)
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    // 4 haneli benzersiz ödeme kodu üret
+    const code = String(Math.floor(1000 + Math.random() * 9000));
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 dakika
 
     const [row] = await db
@@ -293,7 +293,7 @@ router.post("/couriers/:id/generate-collection-code", async (req, res) => {
 router.post("/couriers/redeem-collection-code", async (req, res) => {
   try {
     const parsed = z.object({
-      code: z.string().length(6),
+      code: z.string().length(4),
       courierId: z.number().int().positive(),
     }).safeParse(req.body);
     if (!parsed.success) {
