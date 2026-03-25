@@ -28,35 +28,83 @@ function hasLocation(c: CourierLocation): c is CourierWithLocation {
   return c.lat !== null && c.lng !== null && c.updatedAt !== null;
 }
 
-function makeCourierIcon(name: string, online: boolean) {
-  const color = online ? "#22c55e" : "#94a3b8";
-  const bg = online ? "#fff9f7" : "#f8fafc";
-  const border = online ? "#FF5722" : "#cbd5e1";
-  const pulse = online
-    ? `<circle cx="22" cy="22" r="21" fill="none" stroke="#FF5722" stroke-width="2" opacity="0.35">
-        <animate attributeName="r" from="21" to="30" dur="1.5s" repeatCount="indefinite"/>
-        <animate attributeName="opacity" from="0.35" to="0" dur="1.5s" repeatCount="indefinite"/>
-      </circle>`
-    : "";
-  const html = `<div style="position:relative;width:48px;height:56px">
-    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="56" viewBox="0 0 48 56" style="overflow:visible">
-      ${pulse}
-      <filter id="sh${name.replace(/\s/g,"")}">
-        <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="rgba(0,0,0,.22)"/>
-      </filter>
-      <g filter="url(#sh${name.replace(/\s/g,"")})">
-        <circle cx="24" cy="24" r="21" fill="${bg}" stroke="${border}" stroke-width="2.5"/>
-      </g>
-      <text x="24" y="31" text-anchor="middle" font-size="22" font-family="system-ui">🛵</text>
-      <path d="M24 45 L18 36 Q24 38.5 30 36 Z" fill="${border}"/>
-    </svg>
-    <div style="position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2)"></div>
-  </div>`;
+const COURIER_COLORS = [
+  { main: "#FF5722", light: "#fff3ee", glow: "rgba(255,87,34,0.4)" },
+  { main: "#6366f1", light: "#eef2ff", glow: "rgba(99,102,241,0.4)" },
+  { main: "#0ea5e9", light: "#e0f2fe", glow: "rgba(14,165,233,0.4)" },
+  { main: "#10b981", light: "#d1fae5", glow: "rgba(16,185,129,0.4)" },
+  { main: "#f59e0b", light: "#fef3c7", glow: "rgba(245,158,11,0.4)" },
+  { main: "#ec4899", light: "#fce7f3", glow: "rgba(236,72,153,0.4)" },
+  { main: "#8b5cf6", light: "#ede9fe", glow: "rgba(139,92,246,0.4)" },
+  { main: "#14b8a6", light: "#ccfbf1", glow: "rgba(20,184,166,0.4)" },
+];
+
+function getCourierColor(courierId: number) {
+  return COURIER_COLORS[courierId % COURIER_COLORS.length];
+}
+
+function makeCourierIcon(name: string, online: boolean, courierId: number) {
+  const palette = getCourierColor(courierId);
+  const filterId = `sh${courierId}`;
+  const dotColor = online ? "#22c55e" : "#94a3b8";
+  const border = online ? palette.main : "#cbd5e1";
+  const bg = online ? palette.light : "#f8fafc";
+
+  const pulseRings = online ? `
+    <circle cx="24" cy="24" r="22" fill="none" stroke="${palette.main}" stroke-width="2.5" opacity="0">
+      <animate attributeName="r"       values="22;36"   dur="1.8s" begin="0s"    repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.6;0"   dur="1.8s" begin="0s"    repeatCount="indefinite"/>
+    </circle>
+    <circle cx="24" cy="24" r="22" fill="none" stroke="${palette.main}" stroke-width="2" opacity="0">
+      <animate attributeName="r"       values="22;36"   dur="1.8s" begin="0.6s"  repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.4;0"   dur="1.8s" begin="0.6s"  repeatCount="indefinite"/>
+    </circle>
+    <circle cx="24" cy="24" r="22" fill="none" stroke="${palette.main}" stroke-width="1.5" opacity="0">
+      <animate attributeName="r"       values="22;36"   dur="1.8s" begin="1.2s"  repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.3;0"   dur="1.8s" begin="1.2s"  repeatCount="indefinite"/>
+    </circle>` : "";
+
+  const bikeAnim = online ? `
+    <animateTransform attributeName="transform" type="translate"
+      values="0,0; 0,-2; 0,0; 0,-1; 0,0"
+      dur="2s" repeatCount="indefinite" additive="sum"/>` : "";
+
+  const html = `
+    <div style="position:relative;width:56px;height:64px">
+      <svg xmlns="http://www.w3.org/2000/svg" width="56" height="64" viewBox="0 0 56 64" style="overflow:visible">
+        <defs>
+          <filter id="${filterId}" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="${palette.glow}"/>
+          </filter>
+        </defs>
+
+        ${pulseRings}
+
+        <g filter="url(#${filterId})">
+          <circle cx="28" cy="26" r="22" fill="${bg}" stroke="${border}" stroke-width="3"/>
+        </g>
+
+        <g transform="translate(28,26)">
+          <text x="0" y="8" text-anchor="middle" font-size="24" font-family="system-ui" dominant-baseline="middle">🛵</text>
+          ${bikeAnim}
+        </g>
+
+        <path d="M28 48 L21 38 Q28 41 35 38 Z" fill="${border}" opacity="0.9"/>
+      </svg>
+
+      <div style="
+        position:absolute;top:1px;right:1px;
+        width:12px;height:12px;border-radius:50%;
+        background:${dotColor};border:2.5px solid #fff;
+        box-shadow:0 1px 4px rgba(0,0,0,.25);
+      "></div>
+    </div>`;
+
   return L.divIcon({
     html,
-    iconSize: [48, 56],
-    iconAnchor: [24, 52],
-    popupAnchor: [0, -54],
+    iconSize: [56, 64],
+    iconAnchor: [28, 60],
+    popupAnchor: [0, -62],
     className: "",
   });
 }
@@ -176,7 +224,7 @@ export default function CourierMap() {
                   <Marker
                     key={loc.courierId}
                     position={[loc.lat, loc.lng]}
-                    icon={makeCourierIcon(name, online)}
+                    icon={makeCourierIcon(name, online, loc.courierId)}
                   >
                     <Popup>
                       <div className="text-sm min-w-[150px]">
@@ -264,14 +312,15 @@ export default function CourierMap() {
                   return (
                     <div key={loc.courierId} className="px-4 py-3 hover:bg-secondary/20 transition-colors">
                       <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ring-2 ${
-                          online
-                            ? "ring-green-500 bg-green-500/10 text-green-700"
-                            : hasGps
-                            ? "ring-slate-300 bg-secondary text-muted-foreground"
-                            : "ring-slate-200 bg-secondary/50 text-muted-foreground"
-                        }`}>
-                          {loc.firstName[0]}{loc.lastName[0]}
+                        <div
+                          className="w-9 h-9 rounded-full flex items-center justify-center text-sm flex-shrink-0"
+                          style={{
+                            background: online ? getCourierColor(loc.courierId).light : "#f1f5f9",
+                            border: `2.5px solid ${online ? getCourierColor(loc.courierId).main : "#e2e8f0"}`,
+                            boxShadow: online ? `0 0 0 3px ${getCourierColor(loc.courierId).glow}` : "none",
+                          }}
+                        >
+                          🛵
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-foreground truncate">
