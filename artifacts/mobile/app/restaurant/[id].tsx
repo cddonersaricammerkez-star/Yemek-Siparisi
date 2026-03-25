@@ -108,11 +108,11 @@ export default function RestaurantScreen() {
     (restaurant.menuItems ?? []).filter((m: MenuItem) => (m as any).isAvailable !== false)
   );
 
-  const listHeader = (
-    <>
-      {/* Hero Banner */}
-      <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
-        {/* Back + Cart buttons */}
+  return (
+    <View style={styles.container}>
+      {/* Sabit hero banner — her zaman görünür */}
+      <View style={[styles.hero, { paddingTop: insets.top + 10 }]}>
+        {/* Back + Cart */}
         <View style={styles.heroNav}>
           <Pressable onPress={() => router.back()} style={styles.navBtn}>
             <Feather name="arrow-left" size={20} color="#fff" />
@@ -127,46 +127,42 @@ export default function RestaurantScreen() {
           </Pressable>
         </View>
 
-        {/* Restoran Başlığı */}
+        {/* Logo + İsim + Meta — yatay kompakt */}
         <View style={styles.heroContent}>
           <View style={styles.heroLogo}>
             <Image source={cdLogoImg} style={styles.heroLogoImg} resizeMode="cover" />
           </View>
-          <Text style={styles.heroTitle}>ÇD - GO</Text>
-          {restaurant.description ? (
-            <Text style={styles.heroDesc} numberOfLines={2}>{restaurant.description}</Text>
-          ) : null}
-          <View style={styles.heroMeta}>
-            <View style={styles.heroPill}>
-              <Feather name="star" size={11} color="#fff" />
-              <Text style={styles.heroPillText}>{restaurant.rating.toFixed(1)}</Text>
-            </View>
-            <View style={styles.heroPill}>
-              <Feather name="clock" size={11} color="#fff" />
-              <Text style={styles.heroPillText}>{restaurant.deliveryTime}</Text>
-            </View>
-            <View style={styles.heroPill}>
-              <Feather name="shopping-bag" size={11} color="#fff" />
-              <Text style={styles.heroPillText}>Min. {restaurant.minOrder}₺</Text>
+          <View style={styles.heroTextCol}>
+            <Text style={styles.heroTitle}>ÇD - GO</Text>
+            <View style={styles.heroMeta}>
+              <View style={styles.heroPill}>
+                <Feather name="star" size={10} color="#fff" />
+                <Text style={styles.heroPillText}>{restaurant.rating.toFixed(1)}</Text>
+              </View>
+              <View style={styles.heroPill}>
+                <Feather name="clock" size={10} color="#fff" />
+                <Text style={styles.heroPillText}>{restaurant.deliveryTime}</Text>
+              </View>
+              <View style={styles.heroPill}>
+                <Feather name="shopping-bag" size={10} color="#fff" />
+                <Text style={styles.heroPillText}>Min. {restaurant.minOrder}₺</Text>
+              </View>
             </View>
           </View>
         </View>
       </View>
-    </>
-  );
 
-  return (
-    <View style={styles.container}>
+      {/* Kaydırılabilir menü listesi */}
       <FlatList
         data={flatData}
         keyExtractor={(row, idx) =>
           row.type === "header" ? `h-${row.title}-${idx}` : `item-${row.item.id}`
         }
-        ListHeaderComponent={listHeader}
         contentContainerStyle={{
           paddingBottom: totalItems > 0
             ? insets.bottom + 96
             : insets.bottom + 24,
+          paddingTop: 4,
         }}
         showsVerticalScrollIndicator={false}
         renderItem={({ item: row }) => {
@@ -266,22 +262,22 @@ const styles = StyleSheet.create({
   backLink: { marginTop: 8 },
   backLinkText: { color: C.tint, fontSize: 15, fontFamily: "Inter_500Medium" },
 
-  // Hero
+  // Hero — sabit, kompakt, yatay düzen
   hero: {
     backgroundColor: C.tint,
     paddingHorizontal: 16,
-    paddingBottom: 24,
+    paddingBottom: 14,
   },
   heroNav: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 12,
   },
   navBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: "rgba(255,255,255,0.2)",
     alignItems: "center",
     justifyContent: "center",
@@ -298,43 +294,39 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   heroBadgeText: { color: C.tint, fontSize: 10, fontFamily: "Inter_700Bold" },
-  heroContent: { alignItems: "center" },
+  heroContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   heroLogo: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     overflow: "hidden",
-    marginBottom: 12,
     borderWidth: 2,
     borderColor: "rgba(255,255,255,0.35)",
+    flexShrink: 0,
   },
-  heroLogoImg: { width: 72, height: 72 },
+  heroLogoImg: { width: 56, height: 56 },
+  heroTextCol: { flex: 1 },
   heroTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontFamily: "Inter_700Bold",
     color: "#fff",
     marginBottom: 6,
-    textAlign: "center",
   },
-  heroDesc: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: "rgba(255,255,255,0.8)",
-    textAlign: "center",
-    marginBottom: 12,
-    paddingHorizontal: 16,
-  },
-  heroMeta: { flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "center" },
+  heroMeta: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
   heroPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
     backgroundColor: "rgba(255,255,255,0.18)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 20,
   },
-  heroPillText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  heroPillText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: "#fff" },
 
   // Category
   categoryRow: {
