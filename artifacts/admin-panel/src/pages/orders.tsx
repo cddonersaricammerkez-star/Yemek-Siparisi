@@ -1963,7 +1963,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         type="tel"
                         value={manualPhone}
                         onChange={e => setManualPhone(formatPhone(e.target.value))}
-                        placeholder="0532 720 31 33"
+                        placeholder=""
                         className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none min-w-0"
                       />
                     </div>
