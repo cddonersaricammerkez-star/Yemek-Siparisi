@@ -326,6 +326,11 @@ router.get("/orders/:id/courier-location", async (req, res) => {
 });
 
 router.patch("/orders/:id/payment-method", async (req, res) => {
+  // Yalnızca admin paneli çağırabilir
+  if (req.headers["x-admin-role"] !== "true") {
+    res.status(403).json({ error: "Bu işlem yalnızca yöneticiler tarafından yapılabilir" });
+    return;
+  }
   try {
     const id = Number(req.params.id);
     const parsed = z.object({ paymentMethod: z.enum(["cash", "card"]) }).safeParse(req.body);
@@ -639,6 +644,11 @@ router.patch("/orders/:id/deny-courier-rejection", async (req, res) => {
 
 // Kurye: Teslim edilmiş siparişin fiyatını bir kez değiştir
 router.patch("/orders/:id/total-price", async (req, res) => {
+  // Yalnızca admin paneli çağırabilir
+  if (req.headers["x-admin-role"] !== "true") {
+    res.status(403).json({ error: "Bu işlem yalnızca yöneticiler tarafından yapılabilir" });
+    return;
+  }
   try {
     const id = Number(req.params.id);
     const parsed = z.object({ totalPrice: z.number().positive() }).safeParse(req.body);

@@ -307,13 +307,6 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
     }
   };
 
-  const handlePaymentMethodChange = (orderId: number, method: string) => {
-    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, paymentMethod: method } : o));
-  };
-
-  const handlePriceEdit = (orderId: number, newPrice: number) => {
-    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, totalPrice: newPrice, priceEdited: true } : o));
-  };
 
   const activeOrders = orders.filter(o => o.status === "on-the-way" || o.status === "preparing");
   const deliveredOrders = orders.filter(o => o.status === "delivered");
@@ -1057,8 +1050,6 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
                   formatTime={formatTime}
                   formatCurrency={formatCurrency}
                   variant="delivered"
-                  onPaymentMethodChange={handlePaymentMethodChange}
-                  onPriceEdit={handlePriceEdit}
                 />
               ))}
             </div>
@@ -1226,67 +1217,13 @@ function PastOrderCard({
   formatTime,
   formatCurrency,
   variant,
-  onPaymentMethodChange,
-  onPriceEdit,
 }: {
   order: Order;
   formatTime: (s: string) => string;
   formatCurrency: (n: number) => string;
   variant: "delivered" | "cancelled";
-  onPaymentMethodChange?: (id: number, method: string) => void;
-  onPriceEdit?: (id: number, newPrice: number) => void;
 }) {
   const isDelivered = variant === "delivered";
-  const { toast } = useToast();
-  const [toggling, setToggling] = useState(false);
-  const [editingPrice, setEditingPrice] = useState(false);
-  const [priceInput, setPriceInput] = useState(String(order.totalPrice));
-  const [savingPrice, setSavingPrice] = useState(false);
-
-  const handleTogglePayment = async () => {
-    if (toggling) return;
-    const newMethod = order.paymentMethod === "cash" ? "card" : "cash";
-    setToggling(true);
-    try {
-      const res = await fetch(`${API}/orders/${order.id}/payment-method`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentMethod: newMethod }),
-      });
-      if (res.ok) {
-        onPaymentMethodChange?.(order.id, newMethod);
-      }
-    } catch {}
-    finally { setToggling(false); }
-  };
-
-  const handleSavePrice = async () => {
-    const parsed = parseFloat(priceInput.replace(",", "."));
-    if (isNaN(parsed) || parsed <= 0) {
-      toast({ title: "Geçersiz fiyat", variant: "destructive" });
-      return;
-    }
-    setSavingPrice(true);
-    try {
-      const res = await fetch(`${API}/orders/${order.id}/total-price`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ totalPrice: parsed }),
-      });
-      if (res.ok) {
-        onPriceEdit?.(order.id, parsed);
-        setEditingPrice(false);
-        toast({ title: "Fiyat güncellendi ✓" });
-      } else {
-        const data = await res.json().catch(() => ({}));
-        toast({ title: data?.error ?? "Fiyat güncellenemedi", variant: "destructive" });
-      }
-    } catch {
-      toast({ title: "Bağlantı hatası", variant: "destructive" });
-    } finally {
-      setSavingPrice(false);
-    }
-  };
 
   return (
     <div className={`bg-card rounded-xl border p-3 flex flex-col gap-1.5 ${isDelivered ? "border-green-200 dark:border-green-900/40" : "border-red-200 dark:border-red-900/40"}`}>
@@ -1298,73 +1235,24 @@ function PastOrderCard({
       </div>
       <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">{order.deliveryAddress}</p>
 
-      {/* Fiyat satırı */}
+      {/* Fiyat ve ödeme yöntemi — sadece görüntüleme */}
       <div className="flex items-center justify-between mt-0.5">
-        {editingPrice ? (
-          <div className="flex items-center gap-1.5 flex-1 mr-2">
-            <input
-              type="number"
-              value={priceInput}
-              onChange={e => setPriceInput(e.target.value)}
-              className="w-24 border border-primary/50 rounded-lg px-2 py-1 text-sm font-bold bg-background text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-              autoFocus
-            />
-            <span className="text-xs text-muted-foreground">₺</span>
-            <button
-              onClick={handleSavePrice}
-              disabled={savingPrice}
-              className="p-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors disabled:opacity-60"
-            >
-              <Check className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => { setEditingPrice(false); setPriceInput(String(order.totalPrice)); }}
-              className="p-1.5 rounded-lg bg-secondary text-muted-foreground hover:bg-secondary/80 transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {order.discountPercent ? (
-              <>
-                <span className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</span>
-                <span className="text-xs font-bold text-emerald-600">{formatCurrency(order.totalPrice * (1 - order.discountPercent / 100))}</span>
-                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded-full">%{order.discountPercent} İndirim</span>
-              </>
-            ) : (
-              <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
-            )}
-            {isDelivered && !order.priceEdited && onPriceEdit && (
-              <button
-                onClick={() => { setEditingPrice(true); setPriceInput(String(order.totalPrice)); }}
-                title="Fiyatı bir kez düzenle"
-                className="p-1 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-              >
-                <Pencil className="w-3 h-3" />
-              </button>
-            )}
-            {isDelivered && order.priceEdited && (
-              <span className="text-[10px] text-muted-foreground bg-secondary px-1.5 py-0.5 rounded-md">düzenlendi</span>
-            )}
-          </div>
-        )}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {order.discountPercent ? (
+            <>
+              <span className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</span>
+              <span className="text-xs font-bold text-emerald-600">{formatCurrency(order.totalPrice * (1 - order.discountPercent / 100))}</span>
+              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded-full">%{order.discountPercent} İndirim</span>
+            </>
+          ) : (
+            <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+          )}
+        </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
           <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"}`}>
             {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
           </span>
-          {isDelivered && onPaymentMethodChange && (
-            <button
-              onClick={handleTogglePayment}
-              disabled={toggling}
-              title={order.paymentMethod === "cash" ? "Kart ile ödendi olarak değiştir" : "Nakit ile ödendi olarak değiştir"}
-              className="flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-secondary hover:bg-orange-100 hover:text-orange-700 dark:hover:bg-orange-900/30 dark:hover:text-orange-400 text-muted-foreground transition-colors disabled:opacity-50"
-            >
-              {toggling ? <RefreshCw className="w-3 h-3 animate-spin" /> : <ArrowLeftRight className="w-3 h-3" />}
-              {order.paymentMethod === "cash" ? "→ Kart" : "→ Nakit"}
-            </button>
-          )}
           <span className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</span>
         </div>
       </div>
