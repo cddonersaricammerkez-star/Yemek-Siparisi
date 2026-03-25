@@ -15,6 +15,7 @@ export type CourierUser = {
 };
 
 const STORAGE_KEY = "cd_courier_user";
+const THEME_KEY = "cd_courier_theme";
 
 function AppContent() {
   const [courier, setCourier] = useState<CourierUser | null>(() => {
@@ -26,6 +27,28 @@ function AppContent() {
     }
   });
 
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved !== null) return saved === "dark";
+      return window.matchMedia("(prefers-color-scheme: dark)").matches;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+    localStorage.setItem(THEME_KEY, darkMode ? "dark" : "light");
+  }, [darkMode]);
+
+  const toggleDark = () => setDarkMode(prev => !prev);
+
   const login = (c: CourierUser) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(c));
     setCourier(c);
@@ -36,8 +59,8 @@ function AppContent() {
     setCourier(null);
   };
 
-  if (!courier) return <Login onLogin={login} />;
-  return <Dashboard courier={courier} onLogout={logout} />;
+  if (!courier) return <Login onLogin={login} darkMode={darkMode} onToggleDark={toggleDark} />;
+  return <Dashboard courier={courier} onLogout={logout} darkMode={darkMode} onToggleDark={toggleDark} />;
 }
 
 export default function App() {

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import type { CourierUser } from "@/App";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
-import { Download } from "lucide-react";
+import { Download, Sun, Moon } from "lucide-react";
 
 const API = "/api";
 const SAVED_PHONE_KEY = "cd_courier_last_phone";
 
-type Props = { onLogin: (c: CourierUser) => void };
+type Props = { onLogin: (c: CourierUser) => void; darkMode: boolean; onToggleDark: () => void };
 
-export default function Login({ onLogin }: Props) {
+export default function Login({ onLogin, darkMode, onToggleDark }: Props) {
   const [phone, setPhone] = useState(() => {
     try { return localStorage.getItem(SAVED_PHONE_KEY) ?? ""; } catch { return ""; }
   });
@@ -37,8 +37,19 @@ export default function Login({ onLogin }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 dark:from-zinc-950 dark:to-zinc-900 flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
+        {/* Dark mode toggle — sağ üst köşe */}
+        <div className="flex justify-end mb-4">
+          <button
+            onClick={onToggleDark}
+            className="p-2 rounded-xl bg-white/70 dark:bg-zinc-800/70 text-muted-foreground hover:text-foreground border border-border shadow-sm transition-colors"
+            title={darkMode ? "Aydınlık mod" : "Karanlık mod"}
+          >
+            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+
         <div className="text-center mb-8">
           <div className="w-20 h-20 bg-primary rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-orange-200">
             <span className="text-3xl">🛵</span>
@@ -51,7 +62,7 @@ export default function Login({ onLogin }: Props) {
         {canInstall && (
           <button
             onClick={install}
-            className="w-full flex items-center justify-center gap-2 mb-4 py-3 bg-white border-2 border-primary text-primary font-bold rounded-xl shadow-sm hover:bg-orange-50 transition-all active:scale-95"
+            className="w-full flex items-center justify-center gap-2 mb-4 py-3 bg-white dark:bg-zinc-800 border-2 border-primary text-primary font-bold rounded-xl shadow-sm hover:bg-orange-50 dark:hover:bg-zinc-700 transition-all active:scale-95"
           >
             <Download className="w-5 h-5" />
             Telefona Kur (Ana Ekrana Ekle)
@@ -59,7 +70,7 @@ export default function Login({ onLogin }: Props) {
         )}
 
         {isInstalled && (
-          <div className="w-full flex items-center justify-center gap-2 mb-4 py-2.5 bg-green-50 border border-green-200 text-green-700 text-sm font-medium rounded-xl">
+          <div className="w-full flex items-center justify-center gap-2 mb-4 py-2.5 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 text-sm font-medium rounded-xl">
             ✓ Uygulama telefona kuruldu
           </div>
         )}

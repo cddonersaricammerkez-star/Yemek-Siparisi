@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap, Sun, Moon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const API = "/api";
@@ -64,7 +64,7 @@ type Order = {
   discountPercent?: number | null;
 };
 
-type Props = { courier: CourierUser; onLogout: () => void };
+type Props = { courier: CourierUser; onLogout: () => void; darkMode: boolean; onToggleDark: () => void };
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Bekliyor",
@@ -89,7 +89,7 @@ type CashSummary = {
   recentCollections: { id: number; paymentType: string; amount: number; note: string | null; collectedAt: string }[];
 };
 
-export default function Dashboard({ courier, onLogout }: Props) {
+export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }: Props) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -472,6 +472,13 @@ export default function Dashboard({ courier, onLogout }: Props) {
               disabled={refreshing}
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
+            <button
+              onClick={onToggleDark}
+              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              title={darkMode ? "Aydınlık mod" : "Karanlık mod"}
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
             <button
               onClick={onLogout}
