@@ -148,7 +148,6 @@ export default function Paket() {
       createdAt: new Date().toISOString(),
     };
     savePaketOrders([...loadPaketOrders(), order]);
-    doPrint(paymentMethod);
     setCart([]);
     setPaidModal(null);
     toast({

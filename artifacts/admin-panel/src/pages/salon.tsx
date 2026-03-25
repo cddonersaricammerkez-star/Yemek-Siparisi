@@ -144,7 +144,6 @@ export default function Salon() {
       closedAt: new Date().toISOString(),
     };
     saveClosedSalonOrders([...loadClosedSalonOrders(), order]);
-    printAdisyon(tableNum);
     const { [tableNum]: _, ...rest } = tables;
     updateTables(rest);
     setCheckoutTable(null);
