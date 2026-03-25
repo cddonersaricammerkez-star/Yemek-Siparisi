@@ -1,0 +1,383 @@
+import { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
+  Loader2, AlertCircle, Trash2, CheckCircle
+} from "lucide-react";
+import { formatCurrency } from "@/lib/format";
+import { useToast } from "@/hooks/use-toast";
+import { loadPrinterSettings } from "./settings";
+
+export const PAKET_ORDERS_KEY = "cd_paket_orders";
+
+export type PaketOrderItem = { id: number; name: string; qty: number; price: number };
+
+export type PaketOrder = {
+  id: string;
+  items: PaketOrderItem[];
+  total: number;
+  paymentMethod: "cash" | "card";
+  createdAt: string;
+};
+
+export function loadPaketOrders(): PaketOrder[] {
+  try {
+    const raw = localStorage.getItem(PAKET_ORDERS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function savePaketOrders(orders: PaketOrder[]) {
+  localStorage.setItem(PAKET_ORDERS_KEY, JSON.stringify(orders));
+}
+
+function cartTotal(items: PaketOrderItem[]): number {
+  return items.reduce((s, i) => s + i.price * i.qty, 0);
+}
+
+const RESTAURANT_ID = 3;
+
+export default function Paket() {
+  const [cart, setCart] = useState<PaketOrderItem[]>([]);
+  const [menuItems, setMenuItems] = useState<any[]>([]);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [menuError, setMenuError] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [paidModal, setPaidModal] = useState<"cash" | "card" | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    setMenuLoading(true);
+    setMenuError(false);
+    fetch(`/api/menu-items?restaurantId=${RESTAURANT_ID}`)
+      .then(r => r.json())
+      .then(data => {
+        const items = Array.isArray(data) ? data : data.items ?? [];
+        setMenuItems(items.filter((m: any) => m.isAvailable !== false));
+        setMenuLoading(false);
+      })
+      .catch(() => { setMenuError(true); setMenuLoading(false); });
+  }, []);
+
+  const categories = [...new Set(menuItems.map((m: any) => m.category))];
+  const filteredMenu = activeCategory
+    ? menuItems.filter((m: any) => m.category === activeCategory)
+    : menuItems;
+
+  const addToCart = useCallback((item: any) => {
+    setCart(prev => {
+      const existing = prev.find(c => c.id === item.id);
+      if (existing) {
+        return prev.map(c => c.id === item.id ? { ...c, qty: c.qty + 1 } : c);
+      }
+      return [...prev, { id: item.id, name: item.name, qty: 1, price: Number(item.price) }];
+    });
+  }, []);
+
+  const changeQty = (id: number, delta: number) => {
+    setCart(prev =>
+      prev.map(c => c.id === id ? { ...c, qty: c.qty + delta } : c)
+        .filter(c => c.qty > 0)
+    );
+  };
+
+  const removeItem = (id: number) => setCart(prev => prev.filter(c => c.id !== id));
+
+  const clearCart = () => setCart([]);
+
+  const total = cartTotal(cart);
+
+  const buildReceiptHtml = (paymentMethod: "cash" | "card") => {
+    const ps = loadPrinterSettings();
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = now.toLocaleDateString("tr-TR");
+    const itemRows = cart.map(i =>
+      `<tr><td>${i.qty}x ${i.name}</td><td style="text-align:right">${(i.price * i.qty).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr>`
+    ).join("");
+    const pmLabel = paymentMethod === "cash" ? "NAKİT" : "KREDİ KARTI";
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<style>
+  body { font-family: monospace; font-size: ${ps.fontSize ?? 13}px; width: ${ps.paperWidth ?? 80}mm; margin: 0 auto; padding: 8px; color: #111; }
+  h2 { text-align: center; font-size: 15px; margin: 0 0 2px; }
+  .sub { text-align: center; font-size: 11px; color: #555; margin-bottom: 10px; }
+  hr { border: none; border-top: 1px dashed #aaa; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 2px 0; font-size: 12px; }
+  .total-row td { font-weight: bold; font-size: 14px; border-top: 2px solid #333; padding-top: 4px; }
+  .badge { text-align: center; font-weight: bold; font-size: 13px; margin-top: 8px; padding: 4px; border: 2px solid #333; }
+  .footer { text-align: center; font-size: 10px; color: #777; margin-top: 8px; }
+</style></head><body>
+<h2>${ps.restaurantName ?? "ÇD Döner GO"}</h2>
+<div class="sub">Paket Sipariş · ${dateStr} ${timeStr}</div>
+<hr/>
+<table><tbody>${itemRows}</tbody>
+<tfoot><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${total.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr></tfoot>
+</table>
+<hr/>
+<div class="badge">${pmLabel}</div>
+<div class="footer">Teşekkürler · Afiyet Olsun</div>
+</body></html>`;
+  };
+
+  const doPrint = (paymentMethod?: "cash" | "card") => {
+    if (cart.length === 0) return;
+    const pm = paymentMethod ?? "cash";
+    const html = buildReceiptHtml(pm);
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;";
+    document.body.appendChild(iframe);
+    iframe.contentDocument!.open();
+    iframe.contentDocument!.write(html);
+    iframe.contentDocument!.close();
+    iframe.contentWindow!.focus();
+    setTimeout(() => {
+      iframe.contentWindow!.print();
+      URL.revokeObjectURL("");
+      setTimeout(() => iframe.remove(), 3000);
+    }, 400);
+  };
+
+  const completeOrder = (paymentMethod: "cash" | "card") => {
+    if (cart.length === 0) return;
+    const order: PaketOrder = {
+      id: `${Date.now()}`,
+      items: [...cart],
+      total,
+      paymentMethod,
+      createdAt: new Date().toISOString(),
+    };
+    savePaketOrders([...loadPaketOrders(), order]);
+    doPrint(paymentMethod);
+    setCart([]);
+    setPaidModal(null);
+    toast({
+      title: "Paket sipariş tamamlandı",
+      description: `${formatCurrency(total)} · ${paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}`,
+    });
+  };
+
+  return (
+    <div className="space-y-4 h-full">
+      {/* Page header */}
+      <div>
+        <h1 className="text-3xl font-display font-bold text-foreground">Paket Sipariş</h1>
+        <p className="text-muted-foreground mt-1">Salona gelip paket alan müşteriler için sipariş girişi</p>
+      </div>
+
+      {/* Main two-column layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4" style={{ minHeight: "calc(100vh - 220px)" }}>
+
+        {/* LEFT — Menu picker */}
+        <div className="lg:col-span-3 bg-card border border-border/50 rounded-2xl flex flex-col overflow-hidden shadow-subtle">
+          {/* Category tabs */}
+          <div className="flex gap-2 px-4 pt-4 pb-2 overflow-x-auto flex-shrink-0 border-b border-border/40">
+            <button
+              onClick={() => setActiveCategory(null)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                activeCategory === null
+                  ? "bg-primary text-white"
+                  : "bg-secondary text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Tümü
+            </button>
+            {categories.map(cat => (
+              <button
+                key={cat as string}
+                onClick={() => setActiveCategory(cat as string)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                  activeCategory === cat
+                    ? "bg-primary text-white"
+                    : "bg-secondary text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {cat as string}
+              </button>
+            ))}
+          </div>
+
+          {/* Menu grid */}
+          <div className="flex-1 overflow-y-auto p-4">
+            {menuLoading ? (
+              <div className="flex items-center justify-center py-20 gap-2 text-muted-foreground">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span className="text-sm">Menü yükleniyor…</span>
+              </div>
+            ) : menuError ? (
+              <div className="flex items-center justify-center py-20 gap-2 text-destructive/70">
+                <AlertCircle className="w-5 h-5" />
+                <span className="text-sm">Menü yüklenemedi</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {filteredMenu.map((item: any) => {
+                  const inCart = cart.find(c => c.id === item.id);
+                  return (
+                    <motion.button
+                      key={item.id}
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => addToCart(item)}
+                      className={`relative flex flex-col items-start gap-1 p-3 rounded-xl border text-left transition-all ${
+                        inCart
+                          ? "border-primary/40 bg-primary/6 shadow-sm shadow-primary/10"
+                          : "border-border bg-secondary/30 hover:border-primary/30 hover:bg-secondary/60"
+                      }`}
+                    >
+                      <span className={`text-sm font-semibold leading-tight ${inCart ? "text-primary" : "text-foreground"}`}>
+                        {item.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground font-medium">
+                        {formatCurrency(Number(item.price))}
+                      </span>
+                      {inCart && (
+                        <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
+                          {inCart.qty}
+                        </span>
+                      )}
+                    </motion.button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT — Cart + payment */}
+        <div className="lg:col-span-2 bg-card border border-border/50 rounded-2xl flex flex-col overflow-hidden shadow-subtle">
+          {/* Cart header */}
+          <div className="flex items-center justify-between px-4 py-3.5 border-b border-border flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                <ShoppingBag className="w-4 h-4 text-primary" />
+              </div>
+              <span className="font-bold text-foreground text-sm">Sepet</span>
+              {cart.length > 0 && (
+                <span className="text-xs bg-primary text-white px-1.5 py-0.5 rounded-full font-bold">
+                  {cart.reduce((s, c) => s + c.qty, 0)}
+                </span>
+              )}
+            </div>
+            {cart.length > 0 && (
+              <button
+                onClick={clearCart}
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Temizle
+              </button>
+            )}
+          </div>
+
+          {/* Cart items */}
+          <div className="flex-1 overflow-y-auto px-3 py-2">
+            {cart.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground py-12">
+                <ShoppingBag className="w-10 h-10 opacity-20" />
+                <p className="text-sm text-center">Menüden ürün seçin</p>
+              </div>
+            ) : (
+              <AnimatePresence initial={false}>
+                {cart.map(item => (
+                  <motion.div
+                    key={item.id}
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="flex items-center gap-2 py-2 border-b border-border/30 last:border-0"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
+                      <p className="text-xs text-muted-foreground">{formatCurrency(item.price)} / adet</p>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        onClick={() => changeQty(item.id, -1)}
+                        className="w-6 h-6 rounded-lg bg-secondary flex items-center justify-center hover:bg-primary/10 transition-colors"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-6 text-center text-sm font-bold text-foreground">{item.qty}</span>
+                      <button
+                        onClick={() => changeQty(item.id, 1)}
+                        className="w-6 h-6 rounded-lg bg-secondary flex items-center justify-center hover:bg-primary/10 transition-colors"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                      <button
+                        onClick={() => removeItem(item.id)}
+                        className="w-6 h-6 rounded-lg hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors ml-1"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <div className="w-16 text-right">
+                      <p className="text-sm font-bold text-foreground">{formatCurrency(item.price * item.qty)}</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            )}
+          </div>
+
+          {/* Total + Payment buttons */}
+          <div className="border-t border-border p-4 flex-shrink-0 space-y-3">
+            {/* Total */}
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-muted-foreground">Toplam</span>
+              <span className="text-2xl font-display font-bold text-foreground">{formatCurrency(total)}</span>
+            </div>
+
+            {/* Payment buttons */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                disabled={cart.length === 0}
+                onClick={() => completeOrder("cash")}
+                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-emerald-500 text-white font-bold hover:bg-emerald-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              >
+                <Banknote className="w-5 h-5" />
+                <span className="text-sm">Nakit</span>
+              </button>
+              <button
+                disabled={cart.length === 0}
+                onClick={() => completeOrder("card")}
+                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-blue-500 text-white font-bold hover:bg-blue-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              >
+                <CreditCard className="w-5 h-5" />
+                <span className="text-sm">Kredi Kartı</span>
+              </button>
+            </div>
+
+            {/* Print only button */}
+            <button
+              disabled={cart.length === 0}
+              onClick={() => doPrint("cash")}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Printer className="w-4 h-4" />
+              Sadece Yazdır
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Success flash */}
+      <AnimatePresence>
+        {paidModal && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            className="fixed inset-0 z-[90] bg-black/50 flex items-center justify-center"
+            onClick={() => setPaidModal(null)}
+          >
+            <div className="bg-card rounded-2xl p-8 flex flex-col items-center gap-3 shadow-2xl">
+              <CheckCircle className="w-12 h-12 text-emerald-500" />
+              <p className="font-bold text-lg text-foreground">Sipariş Tamamlandı</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
