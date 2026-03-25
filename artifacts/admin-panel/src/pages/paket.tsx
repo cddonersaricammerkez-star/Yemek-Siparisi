@@ -61,28 +61,22 @@ export default function Paket() {
   const [paidModal, setPaidModal] = useState<"cash" | "card" | null>(null);
   const { toast } = useToast();
 
-  const [phone, setPhone] = useState(() => {
-    try {
-      const raw = localStorage.getItem(PREFILL_KEY);
-      if (raw) { const d = JSON.parse(raw); return d.phone ?? ""; }
-    } catch {}
-    return "";
-  });
-  const [address, setAddress] = useState(() => {
-    try {
-      const raw = localStorage.getItem(PREFILL_KEY);
-      if (raw) { const d = JSON.parse(raw); return d.address ?? ""; }
-    } catch {}
-    return "";
-  });
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
-  const [customerFound, setCustomerFound] = useState(() => {
-    try { return !!localStorage.getItem(PREFILL_KEY); } catch { return false; }
-  });
+  const [customerFound, setCustomerFound] = useState(false);
   const lookupRef = useRef<string>("");
 
-  // Adres defterinden gelen ön doldurmayı temizle
+  // Adres defterinden "Sipariş Ata" ile gelindiğinde doldur, sonra temizle
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PREFILL_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.phone) { setPhone(formatPhone(d.phone)); setCustomerFound(true); }
+        if (d.address) setAddress(d.address);
+      }
+    } catch {}
     localStorage.removeItem(PREFILL_KEY);
   }, []);
 
