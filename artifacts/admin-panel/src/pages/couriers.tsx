@@ -242,11 +242,16 @@ export default function Couriers() {
   const handleDelete = async (id: number) => {
     if (!confirm("Bu kuryeyi silmek istediğinize emin misiniz?")) return;
     try {
-      await fetch(`/api/couriers/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/couriers/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        toast({ title: "Hata", description: body.error ?? "Kurye silinemedi", variant: "destructive" });
+        return;
+      }
       toast({ title: "Kurye silindi" });
       refresh();
     } catch {
-      toast({ title: "Hata", variant: "destructive" });
+      toast({ title: "Hata", description: "Bağlantı hatası", variant: "destructive" });
     }
   };
 

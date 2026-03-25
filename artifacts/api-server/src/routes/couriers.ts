@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, couriersTable, ordersTable, cashCollectionsTable, cashCollectionCodesTable } from "@workspace/db";
+import { db, couriersTable, ordersTable, cashCollectionsTable, cashCollectionCodesTable, courierRatingsTable, courierNotificationsTable, courierNotificationReadsTable, courierTransfersTable } from "@workspace/db";
 import { eq, desc, gte, lt, and } from "drizzle-orm";
 import { z } from "zod";
 
@@ -78,10 +78,22 @@ router.put("/couriers/:id", async (req, res) => {
 router.delete("/couriers/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
+    await db.update(ordersTable).set({ courierId: null }).where(eq(ordersTable.courierId, id));
+    await db.delete(cashCollectionCodesTable).where(eq(cashCollectionCodesTable.courierId, id));
+    await db.delete(cashCollectionsTable).where(eq(cashCollectionsTable.courierId, id));
+    await db.delete(courierTransfersTable).where(eq(courierTransfersTable.fromCourierId, id));
+    await db.delete(courierTransfersTable).where(eq(courierTransfersTable.toCourierId, id));
+    await db.delete(courierRatingsTable).where(eq(courierRatingsTable.courierId, id));
+    const notifIds = await db.select({ id: courierNotificationsTable.id }).from(courierNotificationsTable).where(eq(courierNotificationsTable.courierId, id));
+    for (const n of notifIds) {
+      await db.delete(courierNotificationReadsTable).where(eq(courierNotificationReadsTable.notificationId, n.id));
+    }
+    await db.delete(courierNotificationsTable).where(eq(courierNotificationsTable.courierId, id));
     await db.delete(couriersTable).where(eq(couriersTable.id, id));
     res.status(204).end();
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
+  } catch (e) {
+    console.error("Kurye silme hatası:", e);
+    res.status(500).json({ error: "Kurye silinemedi" });
   }
 });
 
