@@ -4,7 +4,6 @@ import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
   FlatList,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -90,7 +89,7 @@ export default function CartScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.iconBtn}>
@@ -117,7 +116,7 @@ export default function CartScreen() {
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: insets.bottom + 160 + (Platform.OS === "web" ? 34 : 0) },
+            { paddingBottom: insets.bottom + 160 },
           ]}
           keyboardShouldPersistTaps="handled"
           bottomOffset={120}
@@ -260,7 +259,7 @@ export default function CartScreen() {
         <View
           style={[
             styles.footer,
-            { paddingBottom: insets.bottom + 16 + (Platform.OS === "web" ? 34 : 0) },
+            { paddingBottom: insets.bottom + 16 },
           ]}
         >
           <View style={styles.totalRow}>
