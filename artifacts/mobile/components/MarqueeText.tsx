@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   text: {
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_700Bold",
     whiteSpace: "nowrap",
   } as any,
 });

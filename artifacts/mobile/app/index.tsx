@@ -223,11 +223,11 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   addressHint: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    color: C.textMuted,
-    marginTop: 8,
-    marginBottom: 4,
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: C.text,
+    marginTop: 10,
+    marginBottom: 6,
     marginLeft: 4,
   },
   loginBtn: {
