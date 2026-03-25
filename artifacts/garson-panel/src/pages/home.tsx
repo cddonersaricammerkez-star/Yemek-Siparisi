@@ -3,7 +3,7 @@ import {
   UtensilsCrossed, Plus, Minus, Trash2, Printer,
   CreditCard, Banknote, CheckCircle, X, ChefHat,
   RefreshCw, ShoppingBag, AlertCircle, StickyNote,
-  ArrowLeft, FileText
+  ArrowLeft, FileText, LogOut
 } from "lucide-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 
@@ -37,8 +37,11 @@ type TableOrder = {
   createdAt: string;
 };
 
-// Masa modu: boş masa seçili → "masa aç" göster; sipariş modu → menü göster
-type TableMode = "idle" | "open_prompt" | "ordering";
+type OverlayState =
+  | { mode: "closed" }
+  | { mode: "open_prompt"; tableNum: number }
+  | { mode: "ordering"; tableNum: number }
+  | { mode: "success"; tableNum: number; itemsSent: OrderItem[] };
 
 function tableTotal(items: OrderItem[]): number {
   return items.reduce((s, i) => s + i.price * i.quantity, 0);
@@ -46,22 +49,15 @@ function tableTotal(items: OrderItem[]): number {
 
 export default function Home() {
   const [activeTables, setActiveTables] = useState<TableOrder[]>([]);
-  const [selectedTable, setSelectedTable] = useState<number | null>(null);
-  const [tableMode, setTableMode] = useState<TableMode>("idle");
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
   const [tablesLoading, setTablesLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("Tümü");
   const [pendingItems, setPendingItems] = useState<OrderItem[]>([]);
-  // Ürün notu modalı
+  const [overlay, setOverlay] = useState<OverlayState>({ mode: "closed" });
   const [itemModal, setItemModal] = useState<{ item: MenuItem; qty: number; note: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [checkoutPayment, setCheckoutPayment] = useState<"cash" | "card">("cash");
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [clearConfirm, setClearConfirm] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
-  // Yazdırılacak ürünleri geçici saklıyoruz
   const printItemsRef = useRef<OrderItem[]>([]);
   const printTableRef = useRef<number | null>(null);
 
@@ -100,51 +96,51 @@ export default function Home() {
   useEffect(() => {
     fetchTables();
     fetchMenu();
-    const interval = setInterval(() => fetchTables(true), 15000);
+    const interval = setInterval(() => fetchTables(true), 8000);
     return () => clearInterval(interval);
   }, [fetchTables, fetchMenu]);
 
-  const currentTableOrder = activeTables.find(t => t.tableNumber === selectedTable);
-  const currentItems: OrderItem[] = currentTableOrder?.items ?? [];
+  // Admin masayı kapatınca overlay'i kapat
+  useEffect(() => {
+    if (overlay.mode === "ordering" || overlay.mode === "success") {
+      const tableNum = overlay.mode === "ordering" ? overlay.tableNum : overlay.tableNum;
+      const stillActive = activeTables.some(t => t.tableNumber === tableNum);
+      if (!stillActive && overlay.mode === "ordering") {
+        // Masa kapandı, overlay'den çık
+        setOverlay({ mode: "closed" });
+        setPendingItems([]);
+      }
+    }
+  }, [activeTables, overlay]);
 
-  const categories = ["Tümü", ...Array.from(new Set(menuItems.map(m => m.category)))];
-  const filteredMenu = selectedCategory === "Tümü"
-    ? menuItems
-    : menuItems.filter(m => m.category === selectedCategory);
-
-  // Masa tıklandığında
   function handleTableClick(num: number) {
     const isActive = activeTables.some(t => t.tableNumber === num);
-    setSelectedTable(num);
-    setPendingItems([]);
     setSelectedCategory("Tümü");
+    setPendingItems([]);
     if (isActive) {
-      // Dolu masa → direkt sipariş moduna gir
-      setTableMode("ordering");
+      setOverlay({ mode: "ordering", tableNum: num });
     } else {
-      // Boş masa → "Masa Aç" ekranı göster
-      setTableMode("open_prompt");
+      setOverlay({ mode: "open_prompt", tableNum: num });
     }
   }
 
-  // "Masa Aç" butonuna basınca
   function handleOpenTable() {
-    setTableMode("ordering");
+    if (overlay.mode !== "open_prompt") return;
+    setOverlay({ mode: "ordering", tableNum: overlay.tableNum });
   }
 
-  // Menüden ürün tıklandı → not modalı aç
   function handleItemClick(item: MenuItem) {
     setItemModal({ item, qty: 1, note: "" });
   }
 
-  // Modaldan ürünü ekle
   function confirmAddItem() {
     if (!itemModal) return;
     const { item, qty, note } = itemModal;
     const price = item.discountPrice ?? item.price;
     setPendingItems(prev => {
-      // Aynı ürün + aynı not varsa miktarı artır, yoksa yeni satır ekle
-      const existingIdx = prev.findIndex(p => p.menuItemId === item.id && (p.note ?? "") === (note ?? ""));
+      const existingIdx = prev.findIndex(
+        p => p.menuItemId === item.id && (p.note ?? "") === (note ?? "")
+      );
       if (existingIdx >= 0) {
         const next = [...prev];
         next[existingIdx] = { ...next[existingIdx], quantity: next[existingIdx].quantity + qty };
@@ -155,54 +151,34 @@ export default function Home() {
     setItemModal(null);
   }
 
-  // Bekleyen sipariş miktarını değiştir
   function changePendingQty(idx: number, delta: number) {
     setPendingItems(prev => {
       const next = [...prev];
-      const newQty = (next[idx].quantity ?? 1) + delta;
-      if (newQty <= 0) {
-        next.splice(idx, 1);
-      } else {
-        next[idx] = { ...next[idx], quantity: newQty };
-      }
+      const newQty = next[idx].quantity + delta;
+      if (newQty <= 0) next.splice(idx, 1);
+      else next[idx] = { ...next[idx], quantity: newQty };
       return next;
     });
   }
 
-  // DB'deki masadaki ürün adetini güncelle
-  async function updateItemQty(menuItemId: number, quantity: number) {
-    if (!selectedTable) return;
-    try {
-      await fetch(`${API}/salon/tables/${selectedTable}/item`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: RESTAURANT_ID, menuItemId, quantity }),
-      });
-      await fetchTables(true);
-    } catch {
-      showToast("Güncelleme başarısız", "err");
-    }
-  }
-
-  // Mutfağa gönder + otomatik yazdır
   async function submitOrder() {
-    if (!selectedTable || pendingItems.length === 0) return;
+    if (overlay.mode !== "ordering" || pendingItems.length === 0) return;
+    const tableNum = overlay.tableNum;
     setSubmitting(true);
-    // Yazdırma için ürünleri ve masayı sakla
     printItemsRef.current = [...pendingItems];
-    printTableRef.current = selectedTable;
+    printTableRef.current = tableNum;
     try {
-      const r = await fetch(`${API}/salon/tables/${selectedTable}/order`, {
+      const r = await fetch(`${API}/salon/tables/${tableNum}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ restaurantId: RESTAURANT_ID, items: pendingItems }),
       });
       if (!r.ok) throw new Error();
+      const sentItems = [...pendingItems];
       setPendingItems([]);
       await fetchTables(true);
-      showToast(`Masa ${selectedTable} mutfağa gönderildi`);
-      // Otomatik yazdır
-      setTimeout(() => window.print(), 100);
+      setOverlay({ mode: "success", tableNum, itemsSent: sentItems });
+      setTimeout(() => window.print(), 150);
     } catch {
       showToast("Sipariş gönderilemedi", "err");
     } finally {
@@ -210,55 +186,33 @@ export default function Home() {
     }
   }
 
-  async function handleCheckout() {
-    if (!selectedTable) return;
-    setCheckoutLoading(true);
-    try {
-      const r = await fetch(`${API}/salon/tables/${selectedTable}/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: RESTAURANT_ID, paymentMethod: checkoutPayment }),
-      });
-      if (!r.ok) throw new Error();
-      setCheckoutOpen(false);
-      setSelectedTable(null);
-      setTableMode("idle");
-      setPendingItems([]);
-      await fetchTables(true);
-      showToast(`Masa ${selectedTable} kapatıldı`);
-    } catch {
-      showToast("Hesap alınamadı", "err");
-    } finally {
-      setCheckoutLoading(false);
-    }
+  function exitOverlay() {
+    setOverlay({ mode: "closed" });
+    setPendingItems([]);
+    setSelectedCategory("Tümü");
   }
 
-  async function handleClearTable() {
-    if (!selectedTable) return;
-    try {
-      await fetch(`${API}/salon/tables/${selectedTable}?restaurantId=${RESTAURANT_ID}`, { method: "DELETE" });
-      setSelectedTable(null);
-      setTableMode("idle");
-      setPendingItems([]);
-      setClearConfirm(false);
-      await fetchTables(true);
-      showToast(`Masa ${selectedTable} iptal edildi`);
-    } catch {
-      showToast("Masa iptal edilemedi", "err");
-    }
-  }
+  const overlayTableNum =
+    overlay.mode !== "closed" ? overlay.tableNum : null;
+  const currentTableOrder = activeTables.find(
+    t => t.tableNumber === overlayTableNum
+  );
+  const currentItems: OrderItem[] = currentTableOrder?.items ?? [];
+  const categories = ["Tümü", ...Array.from(new Set(menuItems.map(m => m.category)))];
+  const filteredMenu = selectedCategory === "Tümü"
+    ? menuItems
+    : menuItems.filter(m => m.category === selectedCategory);
 
   const pendingTotal = pendingItems.reduce((s, i) => s + i.price * i.quantity, 0);
   const tableTotal_ = tableTotal(currentItems);
   const grandTotal = tableTotal_ + pendingTotal;
 
-  // Yazdırma için
   const now = new Date();
   const nowStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   const dateStr = now.toLocaleDateString("tr-TR");
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background font-sans">
+    <div className="min-h-screen bg-background font-sans">
 
       {/* Toast */}
       {toast && (
@@ -267,13 +221,13 @@ export default function Home() {
         </div>
       )}
 
-      {/* Gizli mutfak fişi — @media print ile görünür hale geliyor */}
+      {/* Gizli Mutfak Fişi */}
       <div id="kitchen-ticket" className="p-4 text-sm font-mono">
         <div className="text-center font-bold text-xl mb-1">MUTFAK FİŞİ</div>
-        <div className="text-center font-bold mb-1">Masa {printTableRef.current ?? selectedTable}</div>
+        <div className="text-center font-bold mb-1">Masa {printTableRef.current}</div>
         <div className="text-center text-xs mb-3">{dateStr} {nowStr}</div>
         <div className="border-t-2 border-dashed border-black pt-2 space-y-1">
-          {(printItemsRef.current.length > 0 ? printItemsRef.current : pendingItems).map((it, i) => (
+          {printItemsRef.current.map((it, i) => (
             <div key={i}>
               <div className="flex justify-between font-medium">
                 <span>{it.quantity}x {it.name}</span>
@@ -287,355 +241,341 @@ export default function Home() {
         <div className="border-t-2 border-dashed border-black mt-3 pt-2 text-center text-xs font-bold">ÇD Döner</div>
       </div>
 
-      {/* Sol Panel - Masalar */}
-      <div className="w-56 flex-shrink-0 flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border overflow-hidden">
-        <div className="px-4 py-4 border-b border-sidebar-border">
-          <div className="flex items-center gap-2 mb-1">
-            <UtensilsCrossed className="w-5 h-5 text-primary" />
-            <span className="font-display font-bold text-lg">ÇD-GO</span>
+      {/* Ana İçerik */}
+      <div className="p-6 max-w-5xl mx-auto">
+        {/* Üst başlık */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
+              <UtensilsCrossed className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="font-display font-bold text-xl leading-tight">ÇD-GO</h1>
+              <p className="text-xs text-muted-foreground">Garson Paneli</p>
+            </div>
           </div>
-          <p className="text-xs text-sidebar-foreground/60">Garson Paneli</p>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-sidebar-foreground/50 uppercase tracking-wider">Masalar</span>
-            <button onClick={() => fetchTables()} className="p-1 rounded hover:bg-sidebar-accent transition-colors">
-              <RefreshCw className={`w-3 h-3 text-sidebar-foreground/50 ${tablesLoading ? "animate-spin" : ""}`} />
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="w-2.5 h-2.5 rounded-full bg-green-500 inline-block" />
+              <span>{activeTables.length} dolu</span>
+              <span className="text-border">·</span>
+              <span className="w-2.5 h-2.5 rounded-full bg-border inline-block" />
+              <span>{TABLE_COUNT - activeTables.length} boş</span>
+            </div>
+            <button
+              onClick={() => fetchTables()}
+              className="p-2 rounded-lg hover:bg-secondary transition-colors"
+              title="Yenile"
+            >
+              <RefreshCw className={`w-4 h-4 text-muted-foreground ${tablesLoading ? "animate-spin" : ""}`} />
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
-              const isActive = activeTables.some(t => t.tableNumber === num);
-              const isSelected = selectedTable === num;
-              const order = activeTables.find(t => t.tableNumber === num);
-              return (
-                <button
-                  key={num}
-                  onClick={() => handleTableClick(num)}
-                  className={`
-                    relative rounded-lg p-2 text-center transition-all text-sm font-semibold
-                    ${isSelected
-                      ? "bg-primary text-white shadow-lg scale-105"
-                      : isActive
-                        ? "bg-orange-500/20 text-orange-300 border border-orange-500/40 hover:bg-orange-500/30"
-                        : "bg-sidebar-accent text-sidebar-foreground/70 hover:bg-sidebar-accent/80"}
-                  `}
-                >
-                  <div>{num}</div>
-                  {isActive && (
-                    <div className="text-[8px] font-normal opacity-80 leading-tight mt-0.5 truncate">
-                      {formatCurrencyInt(order?.totalPrice ?? 0)}
-                    </div>
-                  )}
-                  {isActive && !isSelected && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-400 rounded-full" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
-        <div className="px-3 py-2 border-t border-sidebar-border text-[10px] text-sidebar-foreground/40 space-y-1">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0" />
-            <span>Dolu masa</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded bg-sidebar-accent flex-shrink-0" />
-            <span>Boş masa</span>
-          </div>
-          <div className="mt-1 font-medium text-sidebar-foreground/50">
-            {activeTables.length}/{TABLE_COUNT} masa dolu
-          </div>
+        {/* Masa Grid */}
+        <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
+          {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
+            const order = activeTables.find(t => t.tableNumber === num);
+            const isActive = !!order;
+            const isOverlayOpen = overlayTableNum === num;
+
+            return (
+              <button
+                key={num}
+                onClick={() => handleTableClick(num)}
+                className={`
+                  relative flex flex-col items-center justify-center rounded-2xl p-4
+                  aspect-square transition-all font-semibold text-center
+                  hover:scale-105 active:scale-95 shadow-sm
+                  ${isOverlayOpen
+                    ? "ring-4 ring-primary/50 scale-105 shadow-xl"
+                    : ""}
+                  ${isActive
+                    ? "bg-green-500 text-white shadow-green-200 dark:shadow-green-900"
+                    : "bg-card border border-border text-foreground hover:border-primary/40 hover:shadow-md"}
+                `}
+              >
+                <span className="text-2xl font-display font-bold leading-none">{num}</span>
+                {isActive ? (
+                  <span className="text-xs font-medium mt-1.5 opacity-90">
+                    {formatCurrencyInt(order?.totalPrice ?? 0)}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-muted-foreground mt-1.5 font-normal">Boş</span>
+                )}
+                {isActive && (
+                  <span className="absolute top-2 right-2 w-2 h-2 bg-white rounded-full opacity-70" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Alt bilgi */}
+        <div className="mt-6 text-center text-xs text-muted-foreground">
+          Sipariş açmak için masaya tıklayın
         </div>
       </div>
 
-      {/* Sağ Panel */}
-      {tableMode === "idle" && (
-        <div className="flex-1 flex flex-col items-center justify-center bg-background text-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-            <UtensilsCrossed className="w-8 h-8 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-foreground">Masa Seçin</h2>
-            <p className="text-muted-foreground text-sm mt-1">Soldaki listeden bir masa seçin.</p>
+      {/* Overlay — Boş masa "Masa Aç" */}
+      {overlay.mode === "open_prompt" && (
+        <div className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-card rounded-3xl shadow-2xl w-full max-w-xs border border-border p-8 text-center">
+            <button
+              onClick={exitOverlay}
+              className="absolute top-4 right-4 p-2 rounded-xl hover:bg-secondary transition-colors"
+            >
+              <X className="w-4 h-4 text-muted-foreground" />
+            </button>
+            <div className="w-20 h-20 rounded-2xl bg-border/50 flex items-center justify-center mx-auto mb-4">
+              <span className="text-4xl font-display font-bold">{overlay.tableNum}</span>
+            </div>
+            <h2 className="text-xl font-bold mb-1">Masa {overlay.tableNum}</h2>
+            <p className="text-sm text-muted-foreground mb-6">Bu masa şu an boş.</p>
+            <button
+              onClick={handleOpenTable}
+              className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-primary text-white text-base font-bold hover:bg-primary/90 transition-all shadow-lg active:scale-95"
+            >
+              <UtensilsCrossed className="w-5 h-5" />
+              Masa Aç
+            </button>
           </div>
         </div>
       )}
 
-      {/* Boş masa → Masa Aç ekranı */}
-      {tableMode === "open_prompt" && selectedTable !== null && (
-        <div className="flex-1 flex flex-col items-center justify-center bg-background text-center gap-6 px-8">
-          <div className="w-20 h-20 rounded-2xl bg-secondary flex items-center justify-center border-2 border-border">
-            <span className="text-4xl font-display font-bold text-foreground">{selectedTable}</span>
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-foreground">Masa {selectedTable}</h2>
-            <p className="text-muted-foreground text-sm mt-1">Bu masa şu an boş.</p>
-          </div>
-          <button
-            onClick={handleOpenTable}
-            className="flex items-center gap-2 px-8 py-4 rounded-2xl bg-primary text-white text-lg font-bold hover:bg-primary/90 transition-all shadow-lg hover:shadow-xl active:scale-95"
-          >
-            <UtensilsCrossed className="w-5 h-5" />
-            Masa Aç
-          </button>
-          <p className="text-xs text-muted-foreground">Sipariş almak için masayı açın</p>
-        </div>
-      )}
-
-      {/* Sipariş modu → menü + sipariş özeti */}
-      {tableMode === "ordering" && selectedTable !== null && (
-        <div className="flex-1 flex overflow-hidden">
-
-          {/* Menü Paneli */}
-          <div className="flex-1 flex flex-col overflow-hidden border-r border-border bg-background">
-            {/* Başlık */}
-            <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-card">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => { setSelectedTable(null); setTableMode("idle"); setPendingItems([]); }}
-                  className="p-1.5 rounded-lg hover:bg-secondary transition-colors"
-                >
-                  <ArrowLeft className="w-4 h-4 text-muted-foreground" />
-                </button>
-                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                  <span className="text-primary font-bold text-sm">{selectedTable}</span>
-                </div>
-                <div>
-                  <h2 className="font-bold text-base">Masa {selectedTable}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {currentTableOrder ? `Aktif · ${formatCurrencyInt(tableTotal_)}` : "Yeni Sipariş"}
-                  </p>
-                </div>
+      {/* Overlay — Sipariş alma (tam ekran) */}
+      {overlay.mode === "ordering" && (
+        <div className="fixed inset-0 z-30 bg-background flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center gap-3 px-5 py-4 border-b border-border bg-card flex-shrink-0">
+            <button
+              onClick={exitOverlay}
+              className="p-2 rounded-xl hover:bg-secondary transition-colors"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <span className="text-primary font-bold font-display">{overlay.tableNum}</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <h2 className="font-bold text-base">Masa {overlay.tableNum}</h2>
+              <p className="text-xs text-muted-foreground">
+                {currentTableOrder ? `Aktif · ${formatCurrencyInt(tableTotal_)}` : "Yeni Sipariş"}
+              </p>
+            </div>
+            {pendingItems.length > 0 && (
+              <div className="text-sm text-muted-foreground">
+                <span className="font-bold text-primary">{pendingItems.length}</span> ürün seçildi
               </div>
-              <div className="flex items-center gap-2">
-                {currentTableOrder && (
-                  <>
+            )}
+          </div>
+
+          <div className="flex flex-1 overflow-hidden">
+            {/* Sol: Menü */}
+            <div className="flex-1 flex flex-col overflow-hidden border-r border-border">
+              {/* Kategoriler */}
+              <div className="px-4 py-2 border-b border-border bg-card flex gap-2 overflow-x-auto flex-shrink-0">
+                {menuLoading ? (
+                  <div className="text-xs text-muted-foreground animate-pulse py-1">Yükleniyor...</div>
+                ) : (
+                  categories.map(cat => (
                     <button
-                      onClick={() => { printItemsRef.current = currentItems; printTableRef.current = selectedTable; setTimeout(() => window.print(), 50); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-secondary transition-colors"
+                      key={cat}
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
+                        selectedCategory === cat
+                          ? "bg-primary text-white"
+                          : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
+                      }`}
                     >
-                      <Printer className="w-3.5 h-3.5" />
-                      Yazdır
+                      {cat}
                     </button>
-                    <button
-                      onClick={() => setClearConfirm(true)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-destructive border border-destructive/30 hover:bg-destructive/10 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      İptal
-                    </button>
-                  </>
+                  ))
+                )}
+              </div>
+
+              {/* Ürünler */}
+              <div className="flex-1 overflow-y-auto p-3">
+                {filteredMenu.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
+                    <AlertCircle className="w-6 h-6" />
+                    <p className="text-sm">Bu kategoride ürün yok</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                    {filteredMenu.map(item => {
+                      const price = item.discountPrice ?? item.price;
+                      const pendingQty = pendingItems
+                        .filter(p => p.menuItemId === item.id)
+                        .reduce((s, p) => s + p.quantity, 0);
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => handleItemClick(item)}
+                          className="relative text-left p-3 rounded-xl border border-border bg-card hover:border-primary/50 hover:shadow-md transition-all group active:scale-95"
+                        >
+                          {pendingQty > 0 && (
+                            <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-primary text-white rounded-full text-[10px] font-bold flex items-center justify-center">
+                              {pendingQty}
+                            </span>
+                          )}
+                          <p className="font-medium text-sm leading-tight group-hover:text-primary transition-colors">{item.name}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">{item.category}</p>
+                          <p className="text-sm font-bold text-primary mt-1">{formatCurrencyInt(price)}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>
 
-            {/* Kategori filtreleri */}
-            <div className="px-4 py-2 border-b border-border bg-card flex gap-2 overflow-x-auto flex-shrink-0">
-              {menuLoading ? (
-                <div className="text-xs text-muted-foreground animate-pulse">Menü yükleniyor...</div>
-              ) : (
-                categories.map(cat => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
-                      selectedCategory === cat ? "bg-primary text-white" : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))
-              )}
-            </div>
+            {/* Sağ: Sipariş özeti (sadece bekleyen + gönder butonu) */}
+            <div className="w-64 xl:w-72 flex flex-col bg-card overflow-hidden">
+              <div className="px-4 py-3 border-b border-border flex items-center gap-2">
+                <ShoppingBag className="w-4 h-4 text-primary" />
+                <h3 className="font-bold text-sm">Sepet</h3>
+                {pendingItems.length > 0 && (
+                  <span className="ml-auto text-[10px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                    {pendingItems.length} ürün
+                  </span>
+                )}
+              </div>
 
-            {/* Menü ürünleri */}
-            <div className="flex-1 overflow-y-auto p-3">
-              {menuLoading ? (
-                <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
-                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> Yükleniyor...
-                </div>
-              ) : filteredMenu.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
-                  <AlertCircle className="w-6 h-6" />
-                  <p className="text-sm">Bu kategoride ürün yok</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 xl:grid-cols-3 gap-2">
-                  {filteredMenu.map(item => {
-                    const price = item.discountPrice ?? item.price;
-                    const pendingQty = pendingItems
-                      .filter(p => p.menuItemId === item.id)
-                      .reduce((s, p) => s + p.quantity, 0);
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => handleItemClick(item)}
-                        className="relative text-left p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-md transition-all group active:scale-95"
-                      >
-                        {pendingQty > 0 && (
-                          <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-primary text-white rounded-full text-[10px] font-bold flex items-center justify-center">
-                            {pendingQty}
-                          </span>
-                        )}
-                        <p className="font-medium text-sm leading-tight text-foreground group-hover:text-primary transition-colors">{item.name}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{item.category}</p>
-                        <p className="text-sm font-bold text-primary mt-1">{formatCurrencyInt(price)}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Sipariş Özeti Paneli */}
-          <div className="w-72 xl:w-80 flex flex-col bg-card border-l border-border overflow-hidden">
-            <div className="px-4 py-3 border-b border-border flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-primary" />
-              <h3 className="font-bold text-sm">Sipariş</h3>
-            </div>
-
-            <div className="flex-1 overflow-y-auto">
-              {/* Masadaki mevcut sipariş */}
-              {currentItems.length > 0 && (
-                <div className="p-3">
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2 font-medium">Masadaki Sipariş</p>
-                  <div className="space-y-1.5">
-                    {currentItems.map(it => (
-                      <div key={`${it.menuItemId}-${it.note}`} className="rounded-lg bg-secondary/50 px-2.5 py-1.5">
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium truncate">{it.name}</p>
-                            <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)} × {it.quantity}</p>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => updateItemQty(it.menuItemId, it.quantity - 1)}
-                              className="w-5 h-5 rounded-full bg-border hover:bg-destructive/20 text-destructive flex items-center justify-center transition-colors"
-                            >
-                              <Minus className="w-2.5 h-2.5" />
-                            </button>
-                            <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
-                            <button
-                              onClick={() => updateItemQty(it.menuItemId, it.quantity + 1)}
-                              className="w-5 h-5 rounded-full bg-border hover:bg-primary/20 text-primary flex items-center justify-center transition-colors"
-                            >
-                              <Plus className="w-2.5 h-2.5" />
-                            </button>
-                          </div>
+              <div className="flex-1 overflow-y-auto">
+                {/* Masadaki mevcut sipariş (bilgi amaçlı) */}
+                {currentItems.length > 0 && (
+                  <div className="p-3 border-b border-border">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5 font-medium">Masada Var</p>
+                    <div className="space-y-1">
+                      {currentItems.map((it, i) => (
+                        <div key={i} className="text-xs text-muted-foreground">
+                          <span className="font-medium">{it.quantity}x</span> {it.name}
+                          {it.note && <span className="text-amber-500 text-[10px] block pl-3">→ {it.note}</span>}
                         </div>
-                        {it.note && (
-                          <p className="text-[10px] text-amber-600 mt-0.5 pl-0.5 flex items-center gap-1">
-                            <FileText className="w-2.5 h-2.5 flex-shrink-0" />
-                            {it.note}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Bekleyen (henüz gönderilmemiş) */}
-              {pendingItems.length > 0 && (
-                <div className="p-3">
-                  <p className="text-[10px] text-orange-500 uppercase tracking-wider mb-2 font-medium">Eklenecek</p>
-                  <div className="space-y-1.5">
-                    {pendingItems.map((it, idx) => (
-                      <div key={idx} className="rounded-lg bg-orange-500/10 border border-orange-500/20 px-2.5 py-1.5">
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium truncate">{it.name}</p>
-                            <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)} × {it.quantity}</p>
+                {/* Eklenecekler */}
+                {pendingItems.length > 0 ? (
+                  <div className="p-3">
+                    <p className="text-[10px] text-orange-500 uppercase tracking-wider mb-2 font-medium">Eklenecek</p>
+                    <div className="space-y-1.5">
+                      {pendingItems.map((it, idx) => (
+                        <div key={idx} className="rounded-xl bg-orange-500/10 border border-orange-500/20 px-2.5 py-2">
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold truncate">{it.name}</p>
+                              <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)}</p>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => changePendingQty(idx, -1)}
+                                className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
+                              >
+                                <Minus className="w-2.5 h-2.5" />
+                              </button>
+                              <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
+                              <button
+                                onClick={() => changePendingQty(idx, 1)}
+                                className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
+                              >
+                                <Plus className="w-2.5 h-2.5" />
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => changePendingQty(idx, -1)}
-                              className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
-                            >
-                              <Minus className="w-2.5 h-2.5" />
-                            </button>
-                            <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
-                            <button
-                              onClick={() => changePendingQty(idx, 1)}
-                              className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
-                            >
-                              <Plus className="w-2.5 h-2.5" />
-                            </button>
-                          </div>
+                          {it.note && (
+                            <p className="text-[10px] text-amber-600 mt-1 flex items-center gap-1">
+                              <FileText className="w-2.5 h-2.5 flex-shrink-0" />
+                              {it.note}
+                            </p>
+                          )}
                         </div>
-                        {it.note && (
-                          <p className="text-[10px] text-amber-600 mt-0.5 flex items-center gap-1">
-                            <FileText className="w-2.5 h-2.5 flex-shrink-0" />
-                            {it.note}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-32 text-muted-foreground gap-2">
+                    <ShoppingBag className="w-6 h-6 opacity-20" />
+                    <p className="text-xs">Soldan ürün seçin</p>
+                  </div>
+                )}
+              </div>
 
-              {currentItems.length === 0 && pendingItems.length === 0 && (
-                <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
-                  <ShoppingBag className="w-6 h-6 opacity-30" />
-                  <p className="text-xs">Menüden ürün seçin</p>
-                </div>
-              )}
-            </div>
-
-            {/* Alt - toplam ve butonlar */}
-            <div className="border-t border-border p-3 space-y-2">
-              {grandTotal > 0 && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Toplam</span>
-                  <span className="font-bold text-base text-primary">{formatCurrency(grandTotal)}</span>
-                </div>
-              )}
-
-              {pendingItems.length > 0 && (
+              {/* Gönder butonu */}
+              <div className="border-t border-border p-3 space-y-2">
+                {pendingTotal > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Toplam</span>
+                    <span className="font-bold text-primary">{formatCurrency(pendingTotal)}</span>
+                  </div>
+                )}
                 <button
                   onClick={submitOrder}
-                  disabled={submitting}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors active:scale-95"
+                  disabled={submitting || pendingItems.length === 0}
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-40 transition-colors active:scale-95"
                 >
                   <ChefHat className="w-4 h-4" />
                   {submitting ? "Gönderiliyor..." : "Mutfağa Gönder"}
                 </button>
-              )}
-
-              {currentTableOrder && pendingItems.length === 0 && (
-                <button
-                  onClick={() => setCheckoutOpen(true)}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-green-600 text-white text-sm font-bold hover:bg-green-700 transition-colors active:scale-95"
-                >
-                  <CheckCircle className="w-4 h-4" />
-                  Hesap Al
-                </button>
-              )}
-
-              {currentTableOrder && pendingItems.length > 0 && (
-                <p className="text-center text-[10px] text-muted-foreground">
-                  Önce siparişi gönderin, sonra hesap alın
-                </p>
-              )}
+              </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Overlay — Başarı ekranı */}
+      {overlay.mode === "success" && (
+        <div className="fixed inset-0 z-30 bg-background flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center mb-5">
+            <CheckCircle className="w-10 h-10 text-green-500" />
+          </div>
+          <h2 className="text-2xl font-bold mb-2">Sipariş Gönderildi!</h2>
+          <p className="text-muted-foreground text-sm mb-1">
+            Masa {overlay.tableNum} siparişi mutfağa iletildi.
+          </p>
+          <p className="text-muted-foreground text-xs mb-6">Yazıcıya gönderildi.</p>
+
+          {/* Gönderilen ürünler özeti */}
+          <div className="bg-card border border-border rounded-2xl p-4 mb-6 w-full max-w-xs text-left">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Gönderilen Sipariş</p>
+            <div className="space-y-1.5">
+              {overlay.itemsSent.map((it, i) => (
+                <div key={i}>
+                  <div className="flex justify-between text-sm">
+                    <span className="font-medium">{it.quantity}× {it.name}</span>
+                    <span className="text-primary font-semibold">{formatCurrencyInt(it.price * it.quantity)}</span>
+                  </div>
+                  {it.note && (
+                    <p className="text-[11px] text-amber-600 pl-2">Not: {it.note}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <button
+            onClick={exitOverlay}
+            className="flex items-center gap-2 px-8 py-4 rounded-2xl bg-green-600 text-white text-base font-bold hover:bg-green-700 transition-all shadow-lg active:scale-95"
+          >
+            <LogOut className="w-5 h-5" />
+            Çıkış Yap
+          </button>
+          <p className="text-xs text-muted-foreground mt-3">
+            Masa {overlay.tableNum} yeşil olarak kalacak
+          </p>
         </div>
       )}
 
       {/* Ürün Notu Modalı */}
       {itemModal && (
-        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-card rounded-2xl shadow-2xl w-full max-w-sm border border-border overflow-hidden">
-            {/* Modal başlık */}
             <div className="px-5 py-4 border-b border-border flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-base text-foreground leading-tight">{itemModal.item.name}</h3>
+                <h3 className="font-bold text-base leading-tight">{itemModal.item.name}</h3>
                 <p className="text-sm font-bold text-primary mt-0.5">
                   {formatCurrencyInt(itemModal.item.discountPrice ?? itemModal.item.price)}
                 </p>
@@ -654,25 +594,25 @@ export default function Home() {
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Adet</p>
                 <div className="flex items-center gap-4">
                   <button
-                    onClick={() => setItemModal(prev => prev && prev.qty > 1 ? { ...prev, qty: prev.qty - 1 } : prev)}
-                    className="w-10 h-10 rounded-xl border border-border bg-secondary flex items-center justify-center hover:bg-secondary/70 transition-colors active:scale-95"
+                    onClick={() => setItemModal(p => p && p.qty > 1 ? { ...p, qty: p.qty - 1 } : p)}
+                    className="w-10 h-10 rounded-xl border border-border bg-secondary flex items-center justify-center hover:bg-secondary/70 transition-colors"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
-                  <span className="text-2xl font-bold text-foreground w-8 text-center tabular-nums">{itemModal.qty}</span>
+                  <span className="text-2xl font-bold w-8 text-center tabular-nums">{itemModal.qty}</span>
                   <button
-                    onClick={() => setItemModal(prev => prev ? { ...prev, qty: prev.qty + 1 } : prev)}
-                    className="w-10 h-10 rounded-xl border border-border bg-secondary flex items-center justify-center hover:bg-secondary/70 transition-colors active:scale-95"
+                    onClick={() => setItemModal(p => p ? { ...p, qty: p.qty + 1 } : p)}
+                    className="w-10 h-10 rounded-xl border border-border bg-secondary flex items-center justify-center hover:bg-secondary/70 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
-                  <span className="text-sm text-muted-foreground ml-2">
+                  <span className="text-sm text-muted-foreground ml-1">
                     = {formatCurrencyInt((itemModal.item.discountPrice ?? itemModal.item.price) * itemModal.qty)}
                   </span>
                 </div>
               </div>
 
-              {/* Sipariş Notu */}
+              {/* Not */}
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
                   <StickyNote className="w-3.5 h-3.5" />
@@ -680,7 +620,7 @@ export default function Home() {
                 </p>
                 <textarea
                   value={itemModal.note}
-                  onChange={e => setItemModal(prev => prev ? { ...prev, note: e.target.value } : prev)}
+                  onChange={e => setItemModal(p => p ? { ...p, note: e.target.value } : p)}
                   placeholder="Örn: az acılı, soğansız, ekstra sos..."
                   rows={3}
                   autoFocus
@@ -689,7 +629,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Butonlar */}
             <div className="px-5 pb-5 flex gap-2">
               <button
                 onClick={() => setItemModal(null)}
@@ -702,73 +641,6 @@ export default function Home() {
                 className="flex-1 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors active:scale-95"
               >
                 Ekle
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Hesap Alma Modalı */}
-      {checkoutOpen && selectedTable && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-card rounded-2xl shadow-xl p-6 w-80 border border-border">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-lg">Hesap — Masa {selectedTable}</h3>
-              <button onClick={() => setCheckoutOpen(false)} className="p-1 hover:bg-secondary rounded-lg">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex items-center justify-between mb-4 py-3 border-y border-border">
-              <span className="text-muted-foreground">Toplam Tutar</span>
-              <span className="font-bold text-xl text-primary">{formatCurrency(tableTotal_)}</span>
-            </div>
-            <p className="text-sm text-muted-foreground mb-3 font-medium">Ödeme Yöntemi</p>
-            <div className="grid grid-cols-2 gap-2 mb-5">
-              <button
-                onClick={() => setCheckoutPayment("cash")}
-                className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 transition-colors font-medium text-sm ${checkoutPayment === "cash" ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-border/80"}`}
-              >
-                <Banknote className="w-5 h-5" />
-                Nakit
-              </button>
-              <button
-                onClick={() => setCheckoutPayment("card")}
-                className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 transition-colors font-medium text-sm ${checkoutPayment === "card" ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-border/80"}`}
-              >
-                <CreditCard className="w-5 h-5" />
-                Kart
-              </button>
-            </div>
-            <button
-              onClick={handleCheckout}
-              disabled={checkoutLoading}
-              className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-60 transition-colors"
-            >
-              {checkoutLoading ? "İşleniyor..." : "Masayı Kapat"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* İptal Onayı */}
-      {clearConfirm && selectedTable && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-card rounded-2xl shadow-xl p-6 w-72 border border-border">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center flex-shrink-0">
-                <Trash2 className="w-5 h-5 text-destructive" />
-              </div>
-              <div>
-                <h3 className="font-bold">Masa {selectedTable} İptal</h3>
-                <p className="text-xs text-muted-foreground">Tüm sipariş silinecek!</p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => setClearConfirm(false)} className="flex-1 py-2 rounded-xl border border-border text-sm font-medium hover:bg-secondary transition-colors">
-                Vazgeç
-              </button>
-              <button onClick={handleClearTable} className="flex-1 py-2 rounded-xl bg-destructive text-white text-sm font-bold hover:bg-destructive/90 transition-colors">
-                İptal Et
               </button>
             </div>
           </div>
