@@ -10,6 +10,7 @@ import { loadPrinterSettings } from "./settings";
 
 export const PAKET_ORDERS_KEY = "cd_paket_orders";
 const CUSTOMER_BOOK_KEY = "cd_customer_book";
+const PREFILL_KEY = "cd_paket_prefill";
 
 export type PaketOrderItem = { id: number; name: string; qty: number; price: number };
 
@@ -60,11 +61,30 @@ export default function Paket() {
   const [paidModal, setPaidModal] = useState<"cash" | "card" | null>(null);
   const { toast } = useToast();
 
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PREFILL_KEY);
+      if (raw) { const d = JSON.parse(raw); return d.phone ?? ""; }
+    } catch {}
+    return "";
+  });
+  const [address, setAddress] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PREFILL_KEY);
+      if (raw) { const d = JSON.parse(raw); return d.address ?? ""; }
+    } catch {}
+    return "";
+  });
   const [lookingUp, setLookingUp] = useState(false);
-  const [customerFound, setCustomerFound] = useState(false);
+  const [customerFound, setCustomerFound] = useState(() => {
+    try { return !!localStorage.getItem(PREFILL_KEY); } catch { return false; }
+  });
   const lookupRef = useRef<string>("");
+
+  // Adres defterinden gelen ön doldurmayı temizle
+  useEffect(() => {
+    localStorage.removeItem(PREFILL_KEY);
+  }, []);
 
   useEffect(() => {
     setMenuLoading(true);

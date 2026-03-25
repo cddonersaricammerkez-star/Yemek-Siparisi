@@ -21,6 +21,7 @@ import Settings from "@/pages/settings";
 import Messages from "@/pages/messages";
 import Salon from "@/pages/salon";
 import Paket from "@/pages/paket";
+import AddressBook from "@/pages/address-book";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/social-media" component={SocialMedia} />
         <Route path="/salon" component={Salon} />
         <Route path="/paket" component={Paket} />
+        <Route path="/address-book" component={AddressBook} />
         <Route path="/messages" component={Messages} />
         <Route path="/settings">
           {() => <Settings currentUserId={user.id} />}
