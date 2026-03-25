@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Store, Phone, MapPin, User, Pencil, CheckCircle2, X, Building2, ExternalLink } from "lucide-react";
+import { Plus, Store, Phone, MapPin, User, Pencil, CheckCircle2, X, Building2, ExternalLink, Trash2, AlertTriangle } from "lucide-react";
 import { useRestaurant, type Restaurant } from "@/context/RestaurantContext";
 import { useToast } from "@/hooks/use-toast";
 
@@ -134,8 +134,35 @@ export default function RestaurantsPage() {
   const { restaurants, restaurantId, setRestaurantId, refresh, loading } = useRestaurant();
   const [showModal, setShowModal] = useState(false);
   const [editTarget, setEditTarget] = useState<Restaurant | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Restaurant | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { toast } = useToast();
 
   const handleSaved = () => refresh();
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/restaurants/${deleteTarget.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const e = await res.json();
+        toast({ title: e.error ?? "Silinemedi", variant: "destructive" });
+        return;
+      }
+      toast({ title: `"${deleteTarget.name}" silindi` });
+      if (restaurantId === deleteTarget.id) {
+        const other = restaurants.find(r => r.id !== deleteTarget.id);
+        if (other) setRestaurantId(other.id);
+      }
+      setDeleteTarget(null);
+      refresh();
+    } catch {
+      toast({ title: "Bağlantı hatası", variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleSwitch = (id: number) => {
     setRestaurantId(id);
@@ -202,12 +229,22 @@ export default function RestaurantsPage() {
                       <p className="text-xs text-muted-foreground mt-0.5">ID: #{r.id} · {r.category}</p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => { setEditTarget(r); setShowModal(true); }}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors flex-shrink-0"
-                  >
-                    <Pencil className="w-4 h-4 text-muted-foreground" />
-                  </button>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      onClick={() => { setEditTarget(r); setShowModal(true); }}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors"
+                      title="Düzenle"
+                    >
+                      <Pencil className="w-4 h-4 text-muted-foreground" />
+                    </button>
+                    <button
+                      onClick={() => setDeleteTarget(r)}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-red-50 transition-colors"
+                      title="Sil"
+                    >
+                      <Trash2 className="w-4 h-4 text-red-400" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5 text-sm mb-4">
@@ -283,6 +320,46 @@ export default function RestaurantsPage() {
             onClose={() => { setShowModal(false); setEditTarget(null); }}
             onSaved={handleSaved}
           />
+        )}
+        {deleteTarget && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+            onClick={() => !deleting && setDeleteTarget(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              onClick={e => e.stopPropagation()}
+              className="bg-card rounded-2xl shadow-2xl w-full max-w-sm p-6"
+            >
+              <div className="flex flex-col items-center text-center gap-3 mb-6">
+                <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center">
+                  <AlertTriangle className="w-7 h-7 text-red-500" />
+                </div>
+                <h2 className="text-lg font-bold text-foreground">Restoranı Sil</h2>
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">"{deleteTarget.name}"</span> restoranını ve tüm ilişkili verilerini kalıcı olarak silmek istediğinize emin misiniz?
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deleting}
+                  className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors disabled:opacity-50"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {deleting ? "Siliniyor..." : "Evet, Sil"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

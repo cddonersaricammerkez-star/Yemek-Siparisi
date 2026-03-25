@@ -106,6 +106,25 @@ router.put("/restaurants/:id", async (req, res) => {
   }
 });
 
+router.delete("/restaurants/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+
+    const all = await db.select({ id: restaurantsTable.id }).from(restaurantsTable);
+    if (all.length <= 1) {
+      res.status(400).json({ error: "Sistemde en az 1 restoran olmalıdır" });
+      return;
+    }
+
+    const [deleted] = await db.delete(restaurantsTable).where(eq(restaurantsTable.id, id)).returning();
+    if (!deleted) { res.status(404).json({ error: "Restoran bulunamadı" }); return; }
+    res.status(204).send();
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
+  }
+});
+
 router.post("/menu-items", async (req, res) => {
   try {
     const data = req.body?.data ?? req.body;
