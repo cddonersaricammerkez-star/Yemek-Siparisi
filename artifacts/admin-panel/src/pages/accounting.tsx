@@ -50,6 +50,17 @@ export default function Accounting() {
   const [salonDate, setSalonDate] = useState(todayLocalStr);
   const [salonOrders, setSalonOrders] = useState<ClosedSalonOrder[]>(() => loadClosedSalonOrders());
 
+  useEffect(() => {
+    const refresh = () => setSalonOrders(loadClosedSalonOrders());
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
   const { data: _todayData = [], isLoading: todayLoading } = useListAdminOrders();
   type OrderItem = (typeof _todayData)[number];
   const [allOrdersRaw, setAllOrdersRaw] = useState<OrderItem[]>([]);
@@ -127,9 +138,14 @@ export default function Accounting() {
 
   // ── Salon Siparişleri ─────────────────────────────────────────────────────
 
+  const toLocalDateStr = (isoStr: string) => {
+    const d = new Date(isoStr);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
   const salonDateFiltered = useMemo(() => {
     if (!salonDate) return salonOrders;
-    return salonOrders.filter(o => o.closedAt.startsWith(salonDate));
+    return salonOrders.filter(o => toLocalDateStr(o.closedAt) === salonDate);
   }, [salonOrders, salonDate]);
 
   const salonStats = useMemo(() => {
@@ -1232,6 +1248,14 @@ export default function Accounting() {
                 className="bg-transparent text-sm font-semibold text-foreground focus:outline-none cursor-pointer"
               />
             </div>
+            <button
+              onClick={() => setSalonOrders(loadClosedSalonOrders())}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+              title="Yenile"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              Yenile
+            </button>
             <button
               onClick={printSalonZRaporu}
               disabled={salonStats.count === 0}
