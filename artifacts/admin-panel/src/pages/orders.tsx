@@ -875,10 +875,10 @@ export default function Orders() {
 <div class="divider"></div>
 <table>
   <thead><tr>
-    <td style="width:38%"><b>Ürün</b></td>
-    <td style="text-align:center;width:12%"><b>Adet</b></td>
-    <td style="text-align:right;width:25%"><b>Fiyat</b></td>
-    <td style="text-align:right;width:25%"><b>Toplam</b></td>
+    <td style="width:38%;white-space:nowrap"><b>Ürün</b></td>
+    <td style="text-align:center;width:15%;white-space:nowrap"><b>Adet</b></td>
+    <td style="text-align:right;width:24%;white-space:nowrap"><b>Fiyat</b></td>
+    <td style="text-align:right;width:23%;white-space:nowrap"><b>Toplam</b></td>
   </tr></thead>
   <tbody>${rows}</tbody>
 </table>
