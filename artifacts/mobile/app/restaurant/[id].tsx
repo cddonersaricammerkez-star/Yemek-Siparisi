@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { createElement, useEffect, useState } from "react";
+import React, { createElement, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,6 +25,27 @@ import MarqueeText from "@/components/MarqueeText";
 
 const cdLogoImg = require("../../assets/images/cd-logo.jpeg");
 const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
+
+function playAlertSound() {
+  if (Platform.OS !== "web") return;
+  try {
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const times = [0, 0.35, 0.7];
+    times.forEach((t) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, ctx.currentTime + t);
+      osc.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + t + 0.25);
+      gain.gain.setValueAtTime(0.6, ctx.currentTime + t);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + t);
+      osc.stop(ctx.currentTime + t + 0.28);
+    });
+  } catch {}
+}
 
 const C = Colors.light;
 
@@ -56,6 +77,7 @@ export default function RestaurantScreen() {
   const [marqueeText, setMarqueeText] = useState("");
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [showTrackModal, setShowTrackModal] = useState(false);
+  const rejectionShownRef = useRef(false);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/marquee-text`)
@@ -68,22 +90,37 @@ export default function RestaurantScreen() {
   useEffect(() => {
     let cancelled = false;
     let interval: ReturnType<typeof setInterval> | null = null;
+    rejectionShownRef.current = false;
+
+    const stopPolling = async () => {
+      await AsyncStorage.removeItem("@active_order_id");
+      if (!cancelled) setActiveOrderId(null);
+      if (interval) { clearInterval(interval); interval = null; }
+    };
 
     const checkStatus = async (orderId: string) => {
       if (cancelled) return;
       try {
         const res = await fetch(`${API_BASE}/api/orders/${orderId}/courier-location`);
         if (!res.ok) {
-          await AsyncStorage.removeItem("@active_order_id");
-          if (!cancelled) setActiveOrderId(null);
-          if (interval) { clearInterval(interval); interval = null; }
+          await stopPolling();
           return;
         }
         const data = await res.json();
-        if (data.status === "delivered" || data.status === "cancelled") {
-          await AsyncStorage.removeItem("@active_order_id");
-          if (!cancelled) setActiveOrderId(null);
-          if (interval) { clearInterval(interval); interval = null; }
+        if (data.status === "delivered") {
+          await stopPolling();
+          return;
+        }
+        if (data.status === "rejected" && !rejectionShownRef.current) {
+          rejectionShownRef.current = true;
+          playAlertSound();
+          const reason = data.rejectionReason ?? "Restoran tarafından iptal edildi.";
+          Alert.alert(
+            "❌ Siparişiniz İptal Edildi",
+            reason,
+            [{ text: "Tamam", style: "default" }]
+          );
+          await stopPolling();
         }
       } catch {}
     };

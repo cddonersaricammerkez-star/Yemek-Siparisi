@@ -279,15 +279,28 @@ router.get("/orders/:id/courier-location", async (req, res) => {
   try {
     const id = Number(req.params.id);
     const [order] = await db
-      .select({ courierId: ordersTable.courierId, status: ordersTable.status })
+      .select({
+        courierId: ordersTable.courierId,
+        status: ordersTable.status,
+        rejectionReason: ordersTable.rejectionReason,
+      })
       .from(ordersTable)
       .where(eq(ordersTable.id, id));
     if (!order) {
       res.status(404).json({ error: "Sipariş bulunamadı" });
       return;
     }
+    // Teslim edilen veya reddedilen siparişler için erken dön (konum gerekmez)
+    if (order.status === "delivered" || order.status === "rejected") {
+      res.json({
+        available: false,
+        status: order.status,
+        rejectionReason: order.rejectionReason ?? null,
+      });
+      return;
+    }
     if (!order.courierId) {
-      res.json({ available: false, reason: "Henüz kurye atanmadı" });
+      res.json({ available: false, status: order.status, reason: "Henüz kurye atanmadı" });
       return;
     }
     const [loc] = await db
@@ -303,10 +316,10 @@ router.get("/orders/:id/courier-location", async (req, res) => {
       .leftJoin(couriersTable, eq(courierLocationsTable.courierId, couriersTable.id))
       .where(eq(courierLocationsTable.courierId, order.courierId));
     if (!loc) {
-      res.json({ available: false, reason: "Kurye konumu henüz paylaşılmadı" });
+      res.json({ available: false, status: order.status, reason: "Kurye konumu henüz paylaşılmadı" });
       return;
     }
-    res.json({ available: true, ...loc });
+    res.json({ available: true, status: order.status, ...loc });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
