@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "@/constants/colors";
+import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useGetRestaurant } from "@workspace/api-client-react";
 import type { MenuItem } from "@workspace/api-client-react";
@@ -70,6 +71,7 @@ function groupIntoFlat(items: MenuItem[]): FlatRow[] {
 export default function RestaurantScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { phoneNumber } = useAuth();
   const { addItem, items: cartItems, restaurantId, totalItems, totalPrice, updateQuantity } = useCart();
 
   const { data: restaurant, isLoading } = useGetRestaurant(Number(id));
@@ -221,19 +223,29 @@ export default function RestaurantScreen() {
     <View style={styles.container}>
       {/* Sabit hero banner — her zaman görünür */}
       <View style={[styles.hero, { paddingTop: insets.top + 10 }]}>
-        {/* Back + Cart */}
+        {/* Back + Geçmiş + Cart */}
         <View style={styles.heroNav}>
           <Pressable onPress={() => router.back()} style={styles.navBtn}>
             <Feather name="arrow-left" size={20} color="#fff" />
           </Pressable>
-          <Pressable onPress={() => router.push("/cart")} style={styles.navBtn}>
-            <Feather name="shopping-cart" size={20} color="#fff" />
-            {totalItems > 0 && (
-              <View style={styles.heroBadge}>
-                <Text style={styles.heroBadgeText}>{totalItems}</Text>
-              </View>
-            )}
-          </Pressable>
+          <View style={styles.heroNavRight}>
+            {phoneNumber ? (
+              <Pressable
+                onPress={() => router.push("/order-history")}
+                style={styles.navBtn}
+              >
+                <Feather name="list" size={20} color="#fff" />
+              </Pressable>
+            ) : null}
+            <Pressable onPress={() => router.push("/cart")} style={styles.navBtn}>
+              <Feather name="shopping-cart" size={20} color="#fff" />
+              {totalItems > 0 && (
+                <View style={styles.heroBadge}>
+                  <Text style={styles.heroBadgeText}>{totalItems}</Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
         </View>
 
         {/* Logo + İsim + Meta — yatay kompakt */}
@@ -445,6 +457,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
+  },
+  heroNavRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   navBtn: {
     width: 38,
