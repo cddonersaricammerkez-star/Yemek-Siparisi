@@ -21,12 +21,15 @@ type MenuItem = {
   available: boolean;
 };
 
+type MenuOption = { id: number; name: string; isActive: boolean };
+
 type OrderItem = {
   menuItemId: number;
   name: string;
   price: number;
   quantity: number;
   note?: string;
+  options?: string[];
 };
 
 type TableOrder = {
@@ -64,7 +67,8 @@ export default function Home() {
   const [selectedCategory, setSelectedCategory] = useState<string>("Tümü");
   const [pendingItems, setPendingItems] = useState<OrderItem[]>([]);
   const [overlay, setOverlay] = useState<OverlayState>({ mode: "closed" });
-  const [itemModal, setItemModal] = useState<{ item: MenuItem; qty: number; note: string } | null>(null);
+  const [itemModal, setItemModal] = useState<{ item: MenuItem; qty: number; note: string; selectedOptions: string[] } | null>(null);
+  const [menuOptions, setMenuOptions] = useState<MenuOption[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
   const printItemsRef = useRef<OrderItem[]>([]);
@@ -130,12 +134,21 @@ export default function Home() {
     }
   }, [menuItems.length, showToast, restaurantId]);
 
+  const fetchOptions = useCallback(async () => {
+    try {
+      const r = await fetch(`${API}/menu-options?restaurantId=${restaurantId}`);
+      const data = await r.json();
+      setMenuOptions(Array.isArray(data) ? data.filter((o: MenuOption) => o.isActive) : []);
+    } catch { /* ignore */ }
+  }, [restaurantId]);
+
   useEffect(() => {
     fetchTables();
     fetchMenu();
+    fetchOptions();
     const interval = setInterval(() => fetchTables(true), 8000);
     return () => clearInterval(interval);
-  }, [fetchTables, fetchMenu]);
+  }, [fetchTables, fetchMenu, fetchOptions]);
 
   // Admin masayı kapatınca overlay'i kapat — sadece sipariş DB'ye kaydedildikten sonra izle
   useEffect(() => {
@@ -169,23 +182,34 @@ export default function Home() {
   }
 
   function handleItemClick(item: MenuItem) {
-    setItemModal({ item, qty: 1, note: "" });
+    setItemModal({ item, qty: 1, note: "", selectedOptions: [] });
+  }
+
+  function toggleModalOption(optName: string) {
+    setItemModal(prev => {
+      if (!prev) return prev;
+      const already = prev.selectedOptions.includes(optName);
+      return {
+        ...prev,
+        selectedOptions: already ? prev.selectedOptions.filter(o => o !== optName) : [...prev.selectedOptions, optName]
+      };
+    });
   }
 
   function confirmAddItem() {
     if (!itemModal) return;
-    const { item, qty, note } = itemModal;
+    const { item, qty, note, selectedOptions } = itemModal;
     const price = item.discountPrice ?? item.price;
     setPendingItems(prev => {
       const existingIdx = prev.findIndex(
-        p => p.menuItemId === item.id && (p.note ?? "") === (note ?? "")
+        p => p.menuItemId === item.id && (p.note ?? "") === (note ?? "") && JSON.stringify(p.options ?? []) === JSON.stringify(selectedOptions)
       );
       if (existingIdx >= 0) {
         const next = [...prev];
         next[existingIdx] = { ...next[existingIdx], quantity: next[existingIdx].quantity + qty };
         return next;
       }
-      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: qty, note: note || undefined }];
+      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: qty, note: note || undefined, options: selectedOptions.length > 0 ? selectedOptions : undefined }];
     });
     setItemModal(null);
   }
@@ -610,6 +634,13 @@ export default function Home() {
                               </button>
                             </div>
                           </div>
+                          {it.options && it.options.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {it.options.map(o => (
+                                <span key={o} className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-medium">{o}</span>
+                              ))}
+                            </div>
+                          )}
                           {it.note && (
                             <p className="text-[10px] text-amber-600 mt-1 flex items-center gap-1">
                               <FileText className="w-2.5 h-2.5 flex-shrink-0" />
@@ -736,6 +767,27 @@ export default function Home() {
                 </div>
               </div>
 
+              {/* Opsiyonlar */}
+              {menuOptions.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Opsiyonlar</p>
+                  <div className="flex flex-wrap gap-2">
+                    {menuOptions.map(opt => {
+                      const selected = itemModal.selectedOptions.includes(opt.name);
+                      return (
+                        <button
+                          key={opt.id}
+                          onClick={() => toggleModalOption(opt.name)}
+                          className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${selected ? "bg-primary text-white border-primary shadow-sm" : "bg-secondary border-border text-foreground hover:border-primary/40"}`}
+                        >
+                          {opt.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Not */}
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -746,8 +798,7 @@ export default function Home() {
                   value={itemModal.note}
                   onChange={e => setItemModal(p => p ? { ...p, note: e.target.value } : p)}
                   placeholder="Örn: az acılı, soğansız, ekstra sos..."
-                  rows={3}
-                  autoFocus
+                  rows={2}
                   className="w-full text-sm border border-border rounded-xl px-3 py-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-primary bg-background placeholder:text-muted-foreground/50"
                 />
               </div>

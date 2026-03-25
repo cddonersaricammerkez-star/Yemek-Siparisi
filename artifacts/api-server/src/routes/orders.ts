@@ -662,6 +662,7 @@ const salonOrderItemSchema = z.object({
   name: z.string(),
   price: z.number().positive(),
   note: z.string().optional(),
+  options: z.array(z.string()).optional(),
 });
 
 // GET /api/salon/tables — tüm açık masaları getir

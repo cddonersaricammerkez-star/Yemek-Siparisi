@@ -182,6 +182,14 @@ export const courierNotificationReadsTable = pgTable("courier_notification_reads
   readAt: timestamp("read_at").defaultNow().notNull(),
 });
 
+export const menuOptionsTable = pgTable("menu_options", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  name: varchar("name", { length: 100 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const courierTransfersTable = pgTable("courier_transfers", {
   id: serial("id").primaryKey(),
   code: varchar("code", { length: 6 }).notNull().unique(),
