@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kurye Takibi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f9fafb; }
+  #map { width: 100%; height: 100vh; }
+  #status {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    border-radius: 20px;
+    padding: 10px 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    font-size: 13px;
+    color: #374151;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 220px;
+    justify-content: center;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    animation: pulse 1.5s infinite;
+  }
+  .dot.red { background: #ef4444; animation: none; }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: 0.4; }
+  }
+  #loader {
+    position: fixed; inset: 0;
+    background: #fff;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; z-index: 2000;
+  }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid #f3f4f6;
+    border-top-color: #FF5722;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loader p { color: #6b7280; font-size: 14px; }
+  #waiting {
+    position: fixed; inset: 0;
+    background: #fff;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; z-index: 2000;
+    padding: 32px;
+    text-align: center;
+  }
+  #waiting .icon { font-size: 64px; }
+  #waiting h2 { font-size: 18px; color: #1a1a1a; }
+  #waiting p { font-size: 14px; color: #6b7280; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="spinner"></div>
+  <p>Harita yükleniyor...</p>
+</div>
+
+<div id="waiting">
+  <div class="icon">🛵</div>
+  <h2>Kurye Yola Çıkmadı</h2>
+  <p>Siparişiniz hazırlanıyor. Kurye yola çıktığında harita burada görünecek.</p>
+</div>
+
+<div id="map"></div>
+<div id="status" style="display:none">
+  <div class="dot" id="dot"></div>
+  <span id="status-text">Konum güncelleniyor...</span>
+</div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const orderId = params.get('orderId');
+  const apiBase = params.get('apiBase') || '';
+
+  let map = null;
+  let marker = null;
+  let initialized = false;
+
+  function initMap(lat, lng) {
+    if (initialized) return;
+    initialized = true;
+
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('waiting').style.display = 'none';
+    document.getElementById('status').style.display = 'flex';
+
+    map = L.map('map', { zoomControl: true }).setView([lat, lng], 16);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const icon = L.divIcon({
+      html: `<div style="
+        width:44px;height:44px;border-radius:50%;
+        background:#FF5722;border:3px solid #fff;
+        box-shadow:0 2px 8px rgba(0,0,0,0.3);
+        display:flex;align-items:center;justify-content:center;
+        font-size:22px;
+      ">🛵</div>`,
+      className: '',
+      iconSize: [44, 44],
+      iconAnchor: [22, 22],
+    });
+
+    marker = L.marker([lat, lng], { icon }).addTo(map);
+  }
+
+  function timeSince(dateStr) {
+    const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
+    if (diff < 60) return diff + ' sn önce';
+    if (diff < 3600) return Math.floor(diff / 60) + ' dk önce';
+    return Math.floor(diff / 3600) + ' sa önce';
+  }
+
+  async function fetchLocation() {
+    if (!orderId) return;
+    try {
+      const res = await fetch(`${apiBase}/api/orders/${orderId}/courier-location`);
+      const data = await res.json();
+
+      if (!data.available) {
+        if (!initialized) {
+          document.getElementById('loader').style.display = 'none';
+          document.getElementById('waiting').style.display = 'flex';
+        }
+        return;
+      }
+
+      const { lat, lng, firstName, lastName, updatedAt } = data;
+
+      initMap(lat, lng);
+
+      if (marker) {
+        marker.setLatLng([lat, lng]);
+        map.setView([lat, lng], map.getZoom(), { animate: true });
+        const name = [firstName, lastName].filter(Boolean).join(' ') || 'Kurye';
+        marker.bindPopup(`<b>${name}</b><br>${timeSince(updatedAt)}`);
+      }
+
+      const dot = document.getElementById('dot');
+      const statusText = document.getElementById('status-text');
+      const age = Math.floor((Date.now() - new Date(updatedAt).getTime()) / 1000);
+      if (age > 60) {
+        dot.className = 'dot red';
+        statusText.textContent = 'Konum güncellenmedi (' + timeSince(updatedAt) + ')';
+      } else {
+        dot.className = 'dot';
+        const name = [firstName, lastName].filter(Boolean).join(' ') || 'Kurye';
+        statusText.textContent = name + ' · ' + timeSince(updatedAt);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  fetchLocation();
+  setInterval(fetchLocation, 10000);
+</script>
+</body>
+</html>

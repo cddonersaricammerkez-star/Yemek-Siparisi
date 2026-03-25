@@ -1,8 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { createElement, useEffect, useRef, useState } from "react";
 import {
   Animated,
+  Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,10 +15,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 
 const C = Colors.light;
+const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
 export default function OrderConfirmScreen() {
   const insets = useSafeAreaInsets();
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
+  const [showMap, setShowMap] = useState(false);
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -36,6 +40,10 @@ export default function OrderConfirmScreen() {
       }),
     ]).start();
   }, []);
+
+  const trackingUrl = Platform.OS === "web" && typeof window !== "undefined"
+    ? `${window.location.origin}/courier-track.html?orderId=${orderId}&apiBase=${encodeURIComponent(API_BASE)}`
+    : null;
 
   return (
     <View
@@ -78,6 +86,16 @@ export default function OrderConfirmScreen() {
               <Text style={styles.infoValue}>Hazırlanıyor</Text>
             </View>
           </View>
+
+          {orderId && (
+            <Pressable
+              style={({ pressed }) => [styles.trackBtn, { opacity: pressed ? 0.85 : 1 }]}
+              onPress={() => setShowMap(true)}
+            >
+              <Text style={styles.trackBtnIcon}>🛵</Text>
+              <Text style={styles.trackBtnText}>Siparişim Nerede?</Text>
+            </Pressable>
+          )}
         </Animated.View>
       </View>
 
@@ -90,6 +108,42 @@ export default function OrderConfirmScreen() {
           <Text style={styles.homeBtnText}>Ana Sayfaya Dön</Text>
         </Pressable>
       </View>
+
+      <Modal
+        visible={showMap}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowMap(false)}
+      >
+        <View style={[styles.modalContainer, { paddingTop: insets.top }]}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Kurye Takibi</Text>
+            <Pressable onPress={() => setShowMap(false)} style={styles.closeBtn}>
+              <Feather name="x" size={22} color={C.text} />
+            </Pressable>
+          </View>
+
+          <View style={styles.mapWrapper}>
+            {Platform.OS === "web" && trackingUrl
+              ? createElement("iframe", {
+                  src: trackingUrl,
+                  style: {
+                    width: "100%",
+                    height: "100%",
+                    border: "none",
+                  },
+                  allow: "geolocation",
+                })
+              : (
+                <View style={styles.noMapContainer}>
+                  <Text style={styles.noMapIcon}>🗺️</Text>
+                  <Text style={styles.noMapText}>Harita yalnızca web tarayıcısında görüntülenebilir.</Text>
+                </View>
+              )
+            }
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -175,6 +229,28 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: C.text,
   },
+  trackBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#FFF3EE",
+    borderWidth: 1.5,
+    borderColor: C.tint,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    marginTop: 4,
+    width: "100%",
+  },
+  trackBtnIcon: {
+    fontSize: 20,
+  },
+  trackBtnText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: C.tint,
+  },
   actions: {
     paddingHorizontal: 24,
     paddingBottom: 12,
@@ -197,5 +273,50 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: C.background,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    color: C.text,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: C.backgroundSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mapWrapper: {
+    flex: 1,
+  },
+  noMapContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    padding: 32,
+  },
+  noMapIcon: {
+    fontSize: 48,
+  },
+  noMapText: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    textAlign: "center",
   },
 });

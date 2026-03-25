@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, ordersTable, restaurantsTable, couriersTable } from "@workspace/db";
+import { db, ordersTable, restaurantsTable, couriersTable, courierLocationsTable } from "@workspace/db";
 import { eq, desc, and, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -270,6 +270,43 @@ router.get("/orders/:id", async (req, res) => {
       return;
     }
     res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.get("/orders/:id/courier-location", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [order] = await db
+      .select({ courierId: ordersTable.courierId, status: ordersTable.status })
+      .from(ordersTable)
+      .where(eq(ordersTable.id, id));
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    if (!order.courierId) {
+      res.json({ available: false, reason: "Henüz kurye atanmadı" });
+      return;
+    }
+    const [loc] = await db
+      .select({
+        lat: courierLocationsTable.lat,
+        lng: courierLocationsTable.lng,
+        accuracy: courierLocationsTable.accuracy,
+        updatedAt: courierLocationsTable.updatedAt,
+        firstName: couriersTable.firstName,
+        lastName: couriersTable.lastName,
+      })
+      .from(courierLocationsTable)
+      .leftJoin(couriersTable, eq(courierLocationsTable.courierId, couriersTable.id))
+      .where(eq(courierLocationsTable.courierId, order.courierId));
+    if (!loc) {
+      res.json({ available: false, reason: "Kurye konumu henüz paylaşılmadı" });
+      return;
+    }
+    res.json({ available: true, ...loc });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
