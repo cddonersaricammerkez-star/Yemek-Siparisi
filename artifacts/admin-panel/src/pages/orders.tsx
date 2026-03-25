@@ -854,6 +854,7 @@ export default function Orders() {
   .info{font-size:${fs - 1}px;margin:3px 0}
   table{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}
   td{padding:3px 0;font-size:${fs}px;vertical-align:top;word-break:break-word;overflow-wrap:break-word}
+  thead td{white-space:nowrap;word-break:normal;overflow:hidden}
   .total-row td{font-size:${fs + 2}px;font-weight:900;padding-top:6px}
   .address{font-size:${fs - 1}px;margin:4px 0;word-break:break-word;overflow-wrap:break-word}
   .note{font-size:${fs - 1}px;font-style:italic;margin-top:2px;color:#333}

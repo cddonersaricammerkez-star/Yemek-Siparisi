@@ -329,6 +329,7 @@ export default function Salon() {
   .masa{font-size:${fs + 4}px;font-weight:900;margin:4px 0}
   table{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}
   td{padding:3px 0;font-size:${fs}px;vertical-align:top;word-break:break-word}
+  thead td{white-space:nowrap;word-break:normal;overflow:hidden}
   .total-row td{font-size:${fs + 2}px;font-weight:900;padding-top:6px}
   @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
