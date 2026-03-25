@@ -17,13 +17,49 @@ import Colors from "@/constants/colors";
 const C = Colors.light;
 const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
+type OrderStatus = "pending" | "preparing" | "on-the-way" | "delivered" | "rejected" | "unknown";
+
+function playAlertSound() {
+  if (Platform.OS !== "web") return;
+  try {
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const times = [0, 0.35, 0.7];
+    times.forEach((t) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, ctx.currentTime + t);
+      osc.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + t + 0.25);
+      gain.gain.setValueAtTime(0.6, ctx.currentTime + t);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + t);
+      osc.stop(ctx.currentTime + t + 0.28);
+    });
+  } catch {}
+}
+
+const STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: "Sipariş Bekleniyor",
+  preparing: "Hazırlanıyor",
+  "on-the-way": "Yolda",
+  delivered: "Teslim Edildi",
+  rejected: "İptal Edildi",
+  unknown: "Durum Bilinmiyor",
+};
+
 export default function OrderConfirmScreen() {
   const insets = useSafeAreaInsets();
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const [showMap, setShowMap] = useState(false);
+  const [orderStatus, setOrderStatus] = useState<OrderStatus>("pending");
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const alertShownRef = useRef(false);
 
   useEffect(() => {
     Animated.sequence([
@@ -41,6 +77,56 @@ export default function OrderConfirmScreen() {
     ]).start();
   }, []);
 
+  // Sipariş durumu polling
+  useEffect(() => {
+    if (!orderId) return;
+    let cancelled = false;
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const checkStatus = async () => {
+      if (cancelled) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/orders/${orderId}/courier-location`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const status: OrderStatus = data.status ?? "unknown";
+
+        if (!cancelled) setOrderStatus(status);
+
+        if (status === "rejected" && !alertShownRef.current) {
+          alertShownRef.current = true;
+          const reason = data.rejectionReason ?? "Restoran tarafından iptal edildi.";
+          if (!cancelled) setRejectionReason(reason);
+          playAlertSound();
+          // Sarsma animasyonu
+          Animated.sequence([
+            Animated.timing(shakeAnim, { toValue: 10, duration: 60, useNativeDriver: true }),
+            Animated.timing(shakeAnim, { toValue: -10, duration: 60, useNativeDriver: true }),
+            Animated.timing(shakeAnim, { toValue: 8, duration: 60, useNativeDriver: true }),
+            Animated.timing(shakeAnim, { toValue: -8, duration: 60, useNativeDriver: true }),
+            Animated.timing(shakeAnim, { toValue: 0, duration: 60, useNativeDriver: true }),
+          ]).start();
+          if (interval) { clearInterval(interval); interval = null; }
+        }
+
+        if (status === "delivered") {
+          if (interval) { clearInterval(interval); interval = null; }
+        }
+      } catch {}
+    };
+
+    checkStatus();
+    interval = setInterval(checkStatus, 10000);
+
+    return () => {
+      cancelled = true;
+      if (interval) clearInterval(interval);
+    };
+  }, [orderId]);
+
+  const isRejected = orderStatus === "rejected";
+  const isDelivered = orderStatus === "delivered";
+
   const trackingUrl = Platform.OS === "web" && typeof window !== "undefined"
     ? `${window.location.origin}/courier-track.html?orderId=${orderId}&apiBase=${encodeURIComponent(API_BASE)}`
     : null;
@@ -49,6 +135,7 @@ export default function OrderConfirmScreen() {
     <View
       style={[
         styles.container,
+        isRejected && styles.containerRejected,
         {
           paddingTop: insets.top,
           paddingBottom: insets.bottom,
@@ -56,38 +143,71 @@ export default function OrderConfirmScreen() {
       ]}
     >
       <View style={styles.content}>
-        <Animated.View style={[styles.iconWrap, { transform: [{ scale: scaleAnim }] }]}>
-          <Feather name="check-circle" size={72} color={C.success} />
+        <Animated.View
+          style={[
+            styles.iconWrap,
+            isRejected && styles.iconWrapRejected,
+            isDelivered && styles.iconWrapDelivered,
+            { transform: [{ scale: scaleAnim }, { translateX: shakeAnim }] },
+          ]}
+        >
+          {isRejected ? (
+            <Feather name="x-circle" size={72} color="#E53935" />
+          ) : isDelivered ? (
+            <Feather name="package" size={72} color={C.success} />
+          ) : (
+            <Feather name="check-circle" size={72} color={C.success} />
+          )}
         </Animated.View>
 
         <Animated.View style={{ opacity: opacityAnim, alignItems: "center", gap: 12 }}>
-          <Text style={styles.title}>Siparişiniz Alındı!</Text>
-          <Text style={styles.subtitle}>
-            Siparişiniz hazırlanmaya başlandı. Kısa süre içinde kapınızda olacak.
+          <Text style={[styles.title, isRejected && styles.titleRejected]}>
+            {isRejected ? "Siparişiniz İptal Edildi" : isDelivered ? "Siparişiniz Teslim Edildi!" : "Siparişiniz Alındı!"}
           </Text>
 
+          {isRejected && rejectionReason ? (
+            <View style={styles.rejectionCard}>
+              <View style={styles.rejectionHeader}>
+                <Feather name="alert-circle" size={18} color="#E53935" />
+                <Text style={styles.rejectionTitle}>İptal Sebebi</Text>
+              </View>
+              <Text style={styles.rejectionReason}>{rejectionReason}</Text>
+              <Text style={styles.rejectionNote}>
+                Yeni bir sipariş vermek veya bizimle iletişime geçmek için ana sayfaya dönebilirsiniz.
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.subtitle}>
+              {isDelivered
+                ? "Siparişiniz teslim edildi. Afiyet olsun!"
+                : "Siparişiniz hazırlanmaya başlandı. Kısa süre içinde kapınızda olacak."}
+            </Text>
+          )}
+
           {orderId && (
-            <View style={styles.orderIdBadge}>
+            <View style={[styles.orderIdBadge, isRejected && styles.orderIdBadgeRejected]}>
               <Text style={styles.orderIdLabel}>Sipariş No</Text>
-              <Text style={styles.orderIdValue}>#{orderId}</Text>
+              <Text style={[styles.orderIdValue, isRejected && styles.orderIdValueRejected]}>#{orderId}</Text>
             </View>
           )}
 
-          <View style={styles.infoRow}>
-            <View style={styles.infoItem}>
-              <Feather name="clock" size={20} color={C.tint} />
-              <Text style={styles.infoText}>Tahmini Teslimat</Text>
-              <Text style={styles.infoValue}>30-45 dk</Text>
+          {!isRejected && (
+            <View style={styles.infoRow}>
+              <View style={styles.infoItem}>
+                <Feather name="clock" size={20} color={C.tint} />
+                <Text style={styles.infoText}>Tahmini Teslimat</Text>
+                <Text style={styles.infoValue}>30-45 dk</Text>
+              </View>
+              <View style={styles.infoDivider} />
+              <View style={styles.infoItem}>
+                <Feather name="activity" size={20} color={C.tint} />
+                <Text style={styles.infoText}>Durum</Text>
+                <Text style={styles.infoValue}>{STATUS_LABELS[orderStatus]}</Text>
+              </View>
             </View>
-            <View style={styles.infoDivider} />
-            <View style={styles.infoItem}>
-              <Feather name="map-pin" size={20} color={C.tint} />
-              <Text style={styles.infoText}>Takip</Text>
-              <Text style={styles.infoValue}>Hazırlanıyor</Text>
-            </View>
-          </View>
+          )}
 
-          {orderId && (
+          {orderId && !isRejected && (
             <Pressable
               style={({ pressed }) => [styles.trackBtn, { opacity: pressed ? 0.85 : 1 }]}
               onPress={() => setShowMap(true)}
@@ -101,11 +221,17 @@ export default function OrderConfirmScreen() {
 
       <View style={styles.actions}>
         <Pressable
-          style={({ pressed }) => [styles.homeBtn, { opacity: pressed ? 0.9 : 1 }]}
+          style={({ pressed }) => [
+            styles.homeBtn,
+            isRejected && styles.homeBtnRejected,
+            { opacity: pressed ? 0.9 : 1 },
+          ]}
           onPress={() => router.replace("/")}
         >
           <Feather name="home" size={20} color="#fff" />
-          <Text style={styles.homeBtnText}>Ana Sayfaya Dön</Text>
+          <Text style={styles.homeBtnText}>
+            {isRejected ? "Yeni Sipariş Ver" : "Ana Sayfaya Dön"}
+          </Text>
         </Pressable>
       </View>
 
@@ -154,6 +280,9 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
     justifyContent: "space-between",
   },
+  containerRejected: {
+    backgroundColor: "#FFF5F5",
+  },
   content: {
     flex: 1,
     alignItems: "center",
@@ -169,11 +298,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  iconWrapRejected: {
+    backgroundColor: "#FFEBEE",
+  },
+  iconWrapDelivered: {
+    backgroundColor: `${C.success}20`,
+  },
   title: {
     fontSize: 26,
     fontFamily: "Inter_700Bold",
     color: C.text,
     textAlign: "center",
+  },
+  titleRejected: {
+    color: "#E53935",
   },
   subtitle: {
     fontSize: 15,
@@ -181,6 +319,43 @@ const styles = StyleSheet.create({
     color: C.textSecondary,
     textAlign: "center",
     lineHeight: 22,
+  },
+  rejectionCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "#FFCDD2",
+    padding: 20,
+    width: "100%",
+    gap: 10,
+    shadowColor: "#E53935",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  rejectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  rejectionTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: "#E53935",
+  },
+  rejectionReason: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: "#B71C1C",
+    lineHeight: 24,
+  },
+  rejectionNote: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: C.textSecondary,
+    lineHeight: 20,
+    marginTop: 4,
   },
   orderIdBadge: {
     backgroundColor: C.backgroundTertiary,
@@ -191,6 +366,9 @@ const styles = StyleSheet.create({
     gap: 4,
     marginTop: 8,
   },
+  orderIdBadgeRejected: {
+    backgroundColor: "#FFEBEE",
+  },
   orderIdLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
@@ -200,6 +378,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: "Inter_700Bold",
     color: C.text,
+  },
+  orderIdValueRejected: {
+    color: "#E53935",
   },
   infoRow: {
     flexDirection: "row",
@@ -268,6 +449,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
+  },
+  homeBtnRejected: {
+    backgroundColor: "#E53935",
+    shadowColor: "#E53935",
   },
   homeBtnText: {
     color: "#fff",
