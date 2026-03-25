@@ -212,6 +212,7 @@ export default function Accounting() {
       .sum-box .label { font-size: 11px; color: #666; text-transform: uppercase; }
       .sum-box .val { font-size: 17px; font-weight: bold; }
       .empty { color: #999; font-style: italic; font-size: 12px; padding: 6px; }
+      @media print { @page { margin: 8mm; size: auto; } html, body { height: fit-content !important; overflow: hidden !important; } .summary { page-break-inside: avoid; } }
     </style></head><body>
     <h2>ÇD Döner GO · Z Raporu</h2>
     <div class="sub">${dateLabel}</div>

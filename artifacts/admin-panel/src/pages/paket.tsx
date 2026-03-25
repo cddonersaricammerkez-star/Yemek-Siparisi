@@ -167,38 +167,44 @@ export default function Paket() {
 
   const buildReceiptHtml = (paymentMethod: "cash" | "card") => {
     const ps = loadPrinterSettings();
+    const fs = ({ small: 11, medium: 13, large: 15 } as Record<string, number>)[ps.fontSize] ?? 13;
     const now = new Date();
     const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
     const dateStr = now.toLocaleDateString("tr-TR");
     const itemRows = cart.map(i =>
-      `<tr><td>${i.qty}x ${i.name}</td><td style="text-align:right">${(i.price * i.qty).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr>`
+      `<tr>
+        <td style="width:60%">${i.qty}x ${i.name}</td>
+        <td style="text-align:right;width:40%">${(i.price * i.qty).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td>
+      </tr>`
     ).join("");
     const pmLabel = paymentMethod === "cash" ? "NAKİT" : "KREDİ KARTI";
-    const phoneRow = phone.trim() ? `<div class="info">📞 ${phone.trim()}</div>` : "";
-    const addrRow = address.trim() ? `<div class="info">📍 ${address.trim()}</div>` : "";
+    const phoneRow = phone.trim() ? `<div class="info">Tel: ${phone.trim()}</div>` : "";
+    const addrRow = address.trim() ? `<div class="info">Adres: ${address.trim()}</div>` : "";
     return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <style>
-  body { font-family: monospace; font-size: ${ps.fontSize ?? 13}px; width: ${ps.paperWidth ?? 80}mm; margin: 0 auto; padding: 8px; color: #111; }
-  h2 { text-align: center; font-size: 15px; margin: 0 0 2px; }
-  .sub { text-align: center; font-size: 11px; color: #555; margin-bottom: 10px; }
-  .info { font-size: 11px; color: #333; margin: 2px 0; }
-  hr { border: none; border-top: 1px dashed #aaa; margin: 6px 0; }
-  table { width: 100%; border-collapse: collapse; }
-  td { padding: 2px 0; font-size: 12px; }
-  .total-row td { font-weight: bold; font-size: 14px; border-top: 2px solid #333; padding-top: 4px; }
-  .badge { text-align: center; font-weight: bold; font-size: 13px; margin-top: 8px; padding: 4px; border: 2px solid #333; }
-  .footer { text-align: center; font-size: 10px; color: #777; margin-top: 8px; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;font-weight:600;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word;overflow-wrap:break-word}
+  h2{text-align:center;font-size:${fs + 4}px;font-weight:900;margin-bottom:2px}
+  .sub{text-align:center;font-size:${fs - 1}px;color:#555;margin-bottom:6px}
+  .info{font-size:${fs - 1}px;color:#333;margin:2px 0;word-break:break-word}
+  .divider{border-top:1px dashed #000;margin:5px 0}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;margin:4px 0}
+  td{padding:2px 0;font-size:${fs}px;vertical-align:top;word-break:break-word}
+  .total-row td{font-weight:900;font-size:${fs + 2}px;padding-top:5px}
+  .badge{text-align:center;font-weight:900;font-size:${fs + 1}px;margin-top:6px;padding:4px;border:2px solid #000}
+  .footer{text-align:center;font-size:${fs - 2}px;color:#777;margin-top:6px}
+  @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
-<h2>${ps.restaurantName ?? "ÇD Döner GO"}</h2>
+<h2>${ps.restaurantName ?? ps.title ?? "ÇD Döner GO"}</h2>
 <div class="sub">Paket Sipariş · ${dateStr} ${timeStr}</div>
 ${phoneRow}${addrRow}
-<hr/>
+<div class="divider"></div>
 <table><tbody>${itemRows}</tbody>
 <tfoot><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${total.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr></tfoot>
 </table>
-<hr/>
+<div class="divider"></div>
 <div class="badge">${pmLabel}</div>
-<div class="footer">Teşekkürler · Afiyet Olsun</div>
+<div class="footer">${ps.footer ?? "Teşekkürler · Afiyet Olsun"}</div>
 </body></html>`;
   };
 
@@ -206,18 +212,20 @@ ${phoneRow}${addrRow}
     if (cart.length === 0) return;
     const pm = paymentMethod ?? "cash";
     const html = buildReceiptHtml(pm);
+    const old = document.getElementById("__cd-print-frame-paket");
+    if (old) old.remove();
     const iframe = document.createElement("iframe");
-    iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;";
+    iframe.id = "__cd-print-frame-paket";
+    iframe.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:none;opacity:0;";
     document.body.appendChild(iframe);
-    iframe.contentDocument!.open();
-    iframe.contentDocument!.write(html);
-    iframe.contentDocument!.close();
-    iframe.contentWindow!.focus();
-    setTimeout(() => {
-      iframe.contentWindow!.print();
-      URL.revokeObjectURL("");
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    iframe.src = url;
+    iframe.onload = () => {
+      try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch {}
+      URL.revokeObjectURL(url);
       setTimeout(() => iframe.remove(), 3000);
-    }, 400);
+    };
   };
 
   const completeOrder = (paymentMethod: "cash" | "card") => {
