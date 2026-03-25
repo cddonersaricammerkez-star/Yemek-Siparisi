@@ -7,19 +7,20 @@ import {
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 type ApiOrderItem = { menuItemId: number; name: string; price: number; quantity: number; note?: string };
 type ApiTable = { id: number; tableNumber: number; items: ApiOrderItem[]; totalPrice: number; status: string; waiterName?: string | null };
 
-function useApiTables() {
+function useApiTables(restaurantId: number) {
   const [apiTables, setApiTables] = useState<ApiTable[]>([]);
   const fetch_ = useCallback(async () => {
     try {
-      const r = await fetch("/api/salon/tables?restaurantId=3");
+      const r = await fetch(`/api/salon/tables?restaurantId=${restaurantId}`);
       const data = await r.json();
       setApiTables(Array.isArray(data) ? data : []);
     } catch {}
-  }, []);
+  }, [restaurantId]);
   useEffect(() => {
     fetch_();
     const id = setInterval(fetch_, 8000);
@@ -78,6 +79,7 @@ function tableItemCount(data: TableData): number {
 }
 
 export default function Salon() {
+  const { restaurantId } = useRestaurant();
   const [tables, setTables] = useState<TablesState>(() => loadTables());
   const [activeTable, setActiveTable] = useState<number | null>(null);
   const [menuItems, setMenuItems] = useState<any[]>([]);
@@ -92,7 +94,7 @@ export default function Salon() {
   const [garsonEditPayment, setGarsonEditPayment] = useState<"cash" | "card">("cash");
   const [garsonEditCheckoutLoading, setGarsonEditCheckoutLoading] = useState(false);
   const [garsonEditUpdating, setGarsonEditUpdating] = useState(false);
-  const { apiTables, refetchApiTables } = useApiTables();
+  const { apiTables, refetchApiTables } = useApiTables(restaurantId);
   const { toast } = useToast();
 
   // garsonEditTable'ı API'den gelen güncel veriye senkronize et
@@ -112,11 +114,11 @@ export default function Salon() {
     if (menuItems.length > 0) return;
     setMenuLoading(true);
     try {
-      const data = await fetch("/api/menu-items?restaurantId=3").then(r => r.json());
+      const data = await fetch(`/api/menu-items?restaurantId=${restaurantId}`).then(r => r.json());
       setMenuItems(Array.isArray(data) ? data : []);
     } catch {}
     setMenuLoading(false);
-  }, [menuItems.length]);
+  }, [menuItems.length, restaurantId]);
 
   const garsonCheckout = async (payment: "cash" | "card") => {
     if (!garsonTable) return;
@@ -125,7 +127,7 @@ export default function Salon() {
       const r = await fetch(`/api/salon/tables/${garsonTable.tableNumber}/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: 3, paymentMethod: payment }),
+        body: JSON.stringify({ restaurantId: restaurantId, paymentMethod: payment }),
       });
       if (!r.ok) throw new Error();
       toast({ title: `Masa ${garsonTable.tableNumber} hesabı alındı`, description: `${formatCurrency(garsonTable.totalPrice)} · ${payment === "cash" ? "Nakit" : "Kredi Kartı"}` });
@@ -141,7 +143,7 @@ export default function Salon() {
   const garsonClearTable = async () => {
     if (!garsonTable) return;
     try {
-      await fetch(`/api/salon/tables/${garsonTable.tableNumber}?restaurantId=3`, { method: "DELETE" });
+      await fetch(`/api/salon/tables/${garsonTable.tableNumber}?restaurantId=${restaurantId}`, { method: "DELETE" });
       toast({ title: `Masa ${garsonTable.tableNumber} iptal edildi` });
       setGarsonTable(null);
       refetchApiTables();
@@ -163,7 +165,7 @@ export default function Salon() {
       await fetch(`/api/salon/tables/${garsonEditTable.tableNumber}/item`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: 3, menuItemId, quantity: newQty }),
+        body: JSON.stringify({ restaurantId: restaurantId, menuItemId, quantity: newQty }),
       });
       await refetchApiTables();
       // Modalı da güncelle
@@ -184,7 +186,7 @@ export default function Salon() {
       await fetch(`/api/salon/tables/${garsonEditTable.tableNumber}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: 3, items: [{ menuItemId: item.id, name: item.name, price, quantity: 1 }] }),
+        body: JSON.stringify({ restaurantId: restaurantId, items: [{ menuItemId: item.id, name: item.name, price, quantity: 1 }] }),
       });
       await refetchApiTables();
     } catch {
@@ -201,7 +203,7 @@ export default function Salon() {
       const r = await fetch(`/api/salon/tables/${garsonEditTable.tableNumber}/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: 3, paymentMethod: payment }),
+        body: JSON.stringify({ restaurantId: restaurantId, paymentMethod: payment }),
       });
       if (!r.ok) throw new Error();
       toast({ title: `Masa ${garsonEditTable.tableNumber} hesabı alındı`, description: `${formatCurrency(garsonEditTable.totalPrice)} · ${payment === "cash" ? "Nakit" : "Kredi Kartı"}` });

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { X, Tag, Search, CheckSquare, Square, Loader2, Trash2, Plus, PlusCircle, ImagePlus, Image, Pencil, ToggleLeft, ToggleRight, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/format";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 const API = "/api";
 
@@ -62,6 +63,7 @@ async function uploadImage(file: File): Promise<string> {
 }
 
 export function CampaignModal({ onClose }: Props) {
+  const { restaurantId } = useRestaurant();
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,7 +85,7 @@ export function CampaignModal({ onClose }: Props) {
   const loadData = async () => {
     try {
       const [items, camps] = await Promise.all([
-        fetch(`${API}/menu-items?restaurantId=3`).then(r => r.json()),
+        fetch(`${API}/menu-items?restaurantId=${restaurantId}`).then(r => r.json()),
         fetch(`${API}/campaigns`).then(r => r.json()),
       ]);
       setMenuItems((items || []).filter((i: MenuItem) => i.available));

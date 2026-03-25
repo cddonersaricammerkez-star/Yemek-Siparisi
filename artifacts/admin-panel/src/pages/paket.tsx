@@ -7,6 +7,7 @@ import {
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 export const PAKET_ORDERS_KEY = "cd_paket_orders";
 const CUSTOMER_BOOK_KEY = "cd_customer_book";
@@ -50,9 +51,8 @@ function cartTotal(items: PaketOrderItem[]): number {
   return items.reduce((s, i) => s + i.price * i.qty, 0);
 }
 
-const RESTAURANT_ID = 3;
-
 export default function Paket() {
+  const { restaurantId } = useRestaurant();
   const [cart, setCart] = useState<PaketOrderItem[]>([]);
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
@@ -83,7 +83,7 @@ export default function Paket() {
   useEffect(() => {
     setMenuLoading(true);
     setMenuError(false);
-    fetch(`/api/menu-items?restaurantId=${RESTAURANT_ID}`)
+    fetch(`/api/menu-items?restaurantId=${restaurantId}`)
       .then(r => r.json())
       .then(data => {
         const items = Array.isArray(data) ? data : data.items ?? [];

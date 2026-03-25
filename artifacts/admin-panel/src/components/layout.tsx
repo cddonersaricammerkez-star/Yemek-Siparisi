@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
@@ -10,6 +10,7 @@ import { useState, useEffect, useRef } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AdminUser } from "@/App";
 import { CampaignModal } from "@/components/campaign-modal";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 const API = "/api";
 
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/working-hours", label: "Çalışma Saatleri", icon: Clock },
   { href: "/social-media", label: "Sosyal Medya", icon: Share2 },
   { href: "/settings", label: "Ayarlar", icon: Settings },
+  { href: "/restaurants", label: "Restoranlar", icon: Store },
 ];
 
 function NavList({
@@ -105,7 +107,10 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [busyRemainingSec, setBusyRemainingSec] = useState<number | null>(null);
   const closeMenuRef = useRef<HTMLDivElement>(null);
   const busyMenuRef = useRef<HTMLDivElement>(null);
+  const [showRestaurantPicker, setShowRestaurantPicker] = useState(false);
+  const restaurantPickerRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
+  const { restaurantId, restaurant, restaurants, setRestaurantId } = useRestaurant();
 
   const { data: orders = [] } = useListAdminOrders({
     query: { queryKey: getListAdminOrdersQueryKey(), refetchInterval: 5000 },
@@ -123,7 +128,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   };
 
   const fetchStatus = () => {
-    fetch(`${API}/restaurant-status`)
+    fetch(`${API}/restaurant-status?restaurantId=${restaurantId}`)
       .then(r => r.json())
       .then(d => {
         setIsOpen(d.isOpen ?? true);
@@ -135,7 +140,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
       .catch(() => setIsOpen(true));
   };
 
-  useEffect(() => { fetchStatus(); }, []);
+  useEffect(() => { fetchStatus(); }, [restaurantId]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -172,6 +177,9 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
       if (busyMenuRef.current && !busyMenuRef.current.contains(e.target as Node)) {
         setShowBusyMenu(false);
       }
+      if (restaurantPickerRef.current && !restaurantPickerRef.current.contains(e.target as Node)) {
+        setShowRestaurantPicker(false);
+      }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -184,7 +192,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
       const res = await fetch(`${API}/restaurant-status/busy`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ minutes }),
+        body: JSON.stringify({ minutes, restaurantId }),
       });
       const data = await res.json();
       setIsBusy(data.isBusy ?? false);
@@ -205,6 +213,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           isOpen: open,
           closedUntil: until ? until.toISOString() : null,
           schedulerOverride: override ?? false,
+          restaurantId,
         }),
       });
       const data = await res.json();
@@ -237,12 +246,55 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
     <div className="min-h-screen bg-background flex flex-col md:flex-row w-full overflow-hidden selection:bg-primary/20">
       {/* ─── DESKTOP SIDEBAR ─── */}
       <aside className="hidden md:flex w-72 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex-col z-20 shadow-xl">
-        <div className="p-8 flex items-center gap-3 border-b border-sidebar-border/50">
-          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-11 h-11 object-contain flex-shrink-0" />
-          <div>
-            <h1 className="text-xl font-bold text-sidebar-foreground tracking-tight leading-none">ÇD-GO</h1>
-            <p className="text-xs text-sidebar-foreground/60 mt-1 font-medium">Admin Paneli</p>
+        <div className="p-5 border-b border-sidebar-border/50">
+          <div className="flex items-center gap-3 mb-3">
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-9 h-9 object-contain flex-shrink-0" />
+            <div>
+              <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">ÇD-GO</h1>
+              <p className="text-[11px] text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
+            </div>
           </div>
+          {restaurants.length > 0 && (
+            <div ref={restaurantPickerRef} className="relative">
+              <button
+                onClick={() => setShowRestaurantPicker(v => !v)}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-foreground transition-colors text-xs font-medium"
+              >
+                <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                <span className="flex-1 text-left truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
+                <ChevronDown className={`w-3 h-3 text-sidebar-foreground/50 transition-transform ${showRestaurantPicker ? "rotate-180" : ""}`} />
+              </button>
+              <AnimatePresence>
+                {showRestaurantPicker && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.12 }}
+                    className="absolute left-0 right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden"
+                  >
+                    {restaurants.map(r => (
+                      <button
+                        key={r.id}
+                        onClick={() => { setRestaurantId(r.id); setShowRestaurantPicker(false); }}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-left hover:bg-muted transition-colors ${r.id === restaurantId ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
+                      >
+                        <Store className={`w-3.5 h-3.5 flex-shrink-0 ${r.id === restaurantId ? "text-primary" : "text-muted-foreground"}`} />
+                        <span className="truncate">{r.name}</span>
+                        {r.id === restaurantId && <CheckCircle className="w-3.5 h-3.5 ml-auto flex-shrink-0 text-primary" />}
+                      </button>
+                    ))}
+                    <Link href="/restaurants" onClick={() => setShowRestaurantPicker(false)}>
+                      <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground hover:bg-muted border-t border-border/50 transition-colors">
+                        <Plus className="w-3.5 h-3.5" />
+                        Tüm Restoranları Yönet
+                      </div>
+                    </Link>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
         </div>
 
         <NavList location={location} pendingCount={pendingCount} />

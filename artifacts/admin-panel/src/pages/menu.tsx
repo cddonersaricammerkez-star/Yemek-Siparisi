@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useRestaurant } from "@/context/RestaurantContext";
 import {
   useListMenuItems,
   useCreateMenuItem,
@@ -80,6 +81,7 @@ async function uploadImage(file: File): Promise<string> {
 }
 
 export default function Menu() {
+  const { restaurantId } = useRestaurant();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsedCats, setCollapsedCats] = useState<Set<string>>(new Set());
@@ -92,9 +94,9 @@ export default function Menu() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: menuItems = [], isLoading } = useListMenuItems({ restaurantId: 3 });
+  const { data: menuItems = [], isLoading } = useListMenuItems({ restaurantId });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey({ restaurantId: 3 }) });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey({ restaurantId }) });
 
   const { mutate: createItem, isPending: isCreating } = useCreateMenuItem({
     mutation: {
@@ -161,7 +163,7 @@ export default function Menu() {
   const handleToggleAvailable = (item: any) => {
     updateItem({ 
       id: item.id, 
-      data: { ...item, restaurantId: 3, available: !item.available } 
+      data: { ...item, restaurantId, available: !item.available } 
     });
   };
 
@@ -191,7 +193,7 @@ export default function Menu() {
       const res = await fetch(`${API}/menu-items/category-availability`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: 3, category, available: targetAvailable }),
+        body: JSON.stringify({ restaurantId, category, available: targetAvailable }),
       });
       if (!res.ok) throw new Error();
       invalidate();
@@ -224,7 +226,7 @@ export default function Menu() {
   const onSubmit = (data: FormValues) => {
     const payload = {
       ...data,
-      restaurantId: 3,
+      restaurantId,
       imageUrl: currentImageUrl ?? undefined,
       discountPrice: data.discountPrice === "" || data.discountPrice == null ? null : Number(data.discountPrice),
       campaignLabel: data.campaignLabel?.trim() || null,

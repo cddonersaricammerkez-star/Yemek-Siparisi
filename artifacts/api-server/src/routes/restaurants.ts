@@ -63,6 +63,49 @@ router.get("/restaurants/:id/menu-items", async (req, res) => {
   }
 });
 
+router.post("/restaurants", async (req, res) => {
+  try {
+    const { name, description, category, phone1, phone2, authorizedName, address } = req.body;
+    if (!name?.trim() || !category?.trim()) {
+      res.status(400).json({ error: "Ad ve kategori zorunludur" });
+      return;
+    }
+    const [restaurant] = await db.insert(restaurantsTable).values({
+      name: name.trim(),
+      description: (description ?? "").trim(),
+      category: category.trim(),
+      phone1: phone1?.trim() || null,
+      phone2: phone2?.trim() || null,
+      authorizedName: authorizedName?.trim() || null,
+      address: address?.trim() || null,
+    }).returning();
+    res.status(201).json(restaurant);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
+  }
+});
+
+router.put("/restaurants/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+    const { name, description, category, phone1, phone2, authorizedName, address } = req.body;
+    const [restaurant] = await db.update(restaurantsTable).set({
+      ...(name !== undefined && { name: name.trim() }),
+      ...(description !== undefined && { description: description.trim() }),
+      ...(category !== undefined && { category: category.trim() }),
+      phone1: phone1?.trim() || null,
+      phone2: phone2?.trim() || null,
+      authorizedName: authorizedName?.trim() || null,
+      address: address?.trim() || null,
+    }).where(eq(restaurantsTable.id, id)).returning();
+    if (!restaurant) { res.status(404).json({ error: "Restoran bulunamadı" }); return; }
+    res.json(restaurant);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
+  }
+});
+
 router.post("/menu-items", async (req, res) => {
   try {
     const data = req.body?.data ?? req.body;

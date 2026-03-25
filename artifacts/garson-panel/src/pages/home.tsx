@@ -7,10 +7,10 @@ import {
 } from "lucide-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 
-const RESTAURANT_ID = 3;
 const TABLE_COUNT = 20;
 const API = "/api";
 const GARSON_NAME_KEY = "garson_panel_waiter_name";
+const GARSON_RESTAURANT_KEY = "garson_panel_restaurant_id";
 
 type MenuItem = {
   id: number;
@@ -51,6 +51,12 @@ function tableTotal(items: OrderItem[]): number {
 export default function Home() {
   const [waiterName, setWaiterName] = useState<string>(() => localStorage.getItem(GARSON_NAME_KEY) ?? "");
   const [loginInput, setLoginInput] = useState("");
+  const [restaurantId, setRestaurantIdState] = useState<number>(() => {
+    const saved = localStorage.getItem(GARSON_RESTAURANT_KEY);
+    const parsed = saved ? parseInt(saved, 10) : NaN;
+    return isNaN(parsed) ? 3 : parsed;
+  });
+  const [restaurants, setRestaurants] = useState<{ id: number; name: string }[]>([]);
   const [activeTables, setActiveTables] = useState<TableOrder[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
@@ -65,6 +71,17 @@ export default function Home() {
   const printTableRef = useRef<number | null>(null);
   // Garsonun açtığı masa DB'ye kaydedildiyse true — sadece o zaman admin kapatınca auto-close yapıyoruz
   const tableCommittedRef = useRef(false);
+
+  function setRestaurantId(id: number) {
+    localStorage.setItem(GARSON_RESTAURANT_KEY, String(id));
+    setRestaurantIdState(id);
+  }
+
+  useEffect(() => {
+    fetch(`${API}/restaurants`).then(r => r.json()).then(d => {
+      if (Array.isArray(d) && d.length > 0) setRestaurants(d);
+    }).catch(() => {});
+  }, []);
 
   function handleLogin() {
     const name = loginInput.trim();
@@ -89,7 +106,7 @@ export default function Home() {
   const fetchTables = useCallback(async (silent = false) => {
     if (!silent) setTablesLoading(true);
     try {
-      const r = await fetch(`${API}/salon/tables?restaurantId=${RESTAURANT_ID}`);
+      const r = await fetch(`${API}/salon/tables?restaurantId=${restaurantId}`);
       const data = await r.json();
       setActiveTables(Array.isArray(data) ? data : []);
     } catch {
@@ -97,13 +114,13 @@ export default function Home() {
     } finally {
       if (!silent) setTablesLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, restaurantId]);
 
   const fetchMenu = useCallback(async () => {
     if (menuItems.length > 0) return;
     setMenuLoading(true);
     try {
-      const r = await fetch(`${API}/menu-items?restaurantId=${RESTAURANT_ID}`);
+      const r = await fetch(`${API}/menu-items?restaurantId=${restaurantId}`);
       const data = await r.json();
       setMenuItems(Array.isArray(data) ? data.filter((m: MenuItem) => m.available) : []);
     } catch {
@@ -111,7 +128,7 @@ export default function Home() {
     } finally {
       setMenuLoading(false);
     }
-  }, [menuItems.length, showToast]);
+  }, [menuItems.length, showToast, restaurantId]);
 
   useEffect(() => {
     fetchTables();
@@ -193,7 +210,7 @@ export default function Home() {
       const r = await fetch(`${API}/salon/tables/${tableNum}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: RESTAURANT_ID, items: pendingItems, waiterName: waiterName || undefined }),
+        body: JSON.stringify({ restaurantId: restaurantId, items: pendingItems, waiterName: waiterName || undefined }),
       });
       if (!r.ok) throw new Error();
       const sentItems = [...pendingItems];
@@ -235,9 +252,10 @@ export default function Home() {
 
   // Giriş yapılmamışsa login ekranı göster
   if (!waiterName) {
+    const currentRestaurant = restaurants.find(r => r.id === restaurantId);
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
-        <div className="w-full max-w-xs">
+        <div className="w-full max-w-sm">
           <div className="flex flex-col items-center mb-8">
             <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center shadow-lg mb-4">
               <UtensilsCrossed className="w-8 h-8 text-white" />
@@ -246,6 +264,32 @@ export default function Home() {
             <p className="text-muted-foreground text-sm mt-1">Garson Paneli</p>
           </div>
           <div className="bg-card border border-border rounded-2xl shadow-sm p-6 space-y-4">
+            {restaurants.length > 1 && (
+              <div>
+                <label className="text-sm font-semibold text-foreground block mb-1.5">Restoran</label>
+                <div className="grid grid-cols-1 gap-2">
+                  {restaurants.map(r => (
+                    <button
+                      key={r.id}
+                      onClick={() => setRestaurantId(r.id)}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-all ${r.id === restaurantId ? "border-primary bg-primary/10 text-primary font-semibold" : "border-border hover:border-primary/40"}`}
+                    >
+                      <UtensilsCrossed className={`w-4 h-4 flex-shrink-0 ${r.id === restaurantId ? "text-primary" : "text-muted-foreground"}`} />
+                      <span className="text-sm">{r.name}</span>
+                      {r.id === restaurantId && (
+                        <CheckCircle className="w-4 h-4 ml-auto flex-shrink-0 text-primary" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {restaurants.length === 1 && (
+              <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary/10 text-primary">
+                <UtensilsCrossed className="w-4 h-4" />
+                <span className="text-sm font-semibold">{currentRestaurant?.name ?? `Restoran #${restaurantId}`}</span>
+              </div>
+            )}
             <div>
               <label className="text-sm font-semibold text-foreground block mb-1.5">Adınız</label>
               <input

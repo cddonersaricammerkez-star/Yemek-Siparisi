@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { addAdminCreatedOrder } from "@/hooks/use-order-notification";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 function todayStr() {
   return new Date().toLocaleDateString("fr-CA");
@@ -320,6 +321,7 @@ function ChatModal({ orderId, phoneNumber, onClose, onMessagesRead }: {
 }
 
 export default function Orders() {
+  const { restaurantId } = useRestaurant();
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [rejectModal, setRejectModal] = useState<{ orderId: number; mode: "reject" | "cancel" } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -733,7 +735,7 @@ export default function Orders() {
     setManualOrderOpen(true);
     if (manualMenuItems.length === 0) {
       setManualMenuLoading(true);
-      const data = await fetch("/api/menu-items?restaurantId=3").then(r => r.json()).catch(() => []);
+      const data = await fetch(`/api/menu-items?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => []);
       setManualMenuItems(Array.isArray(data) ? data : []);
       setManualMenuLoading(false);
     }
@@ -772,7 +774,7 @@ export default function Orders() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phoneNumber: rawPhone(manualPhone),
-          restaurantId: 3,
+          restaurantId,
           items,
           deliveryAddress: manualAddress.trim(),
           paymentMethod: manualPayment,

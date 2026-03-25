@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 const API = "/api";
 
@@ -257,6 +258,7 @@ const SUGGESTIONS = [
 ];
 
 function KayanYaziTab() {
+  const { restaurantId } = useRestaurant();
   const [marqueeText, setMarqueeText] = useState("");
   const [input, setInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -265,12 +267,12 @@ function KayanYaziTab() {
   const { toast } = useToast();
 
   useEffect(() => {
-    fetch(`${API}/marquee-text`)
+    fetch(`${API}/marquee-text?restaurantId=${restaurantId}`)
       .then(r => r.json())
       .then(d => { setMarqueeText(d.marqueeText ?? ""); setInput(d.marqueeText ?? ""); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [restaurantId]);
 
   const save = async () => {
     if (!input.trim() || input.trim() === marqueeText) return;
@@ -279,7 +281,7 @@ function KayanYaziTab() {
       const res = await fetch(`${API}/marquee-text`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ marqueeText: input.trim() }),
+        body: JSON.stringify({ marqueeText: input.trim(), restaurantId }),
       });
       if (!res.ok) throw new Error();
       const data = await res.json();
@@ -694,6 +696,7 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
 const ORDER_DELETE_KEY = "cd_order_delete_enabled";
 
 function OtomasyonTab() {
+  const { restaurantId } = useRestaurant();
   const { toast } = useToast();
   const { isDark, toggleTheme } = useTheme();
   const [autoApprove, setAutoApprove] = useState(false);
@@ -716,7 +719,7 @@ function OtomasyonTab() {
   const [collectionPinError, setCollectionPinError] = useState("");
 
   useEffect(() => {
-    fetch(`${API}/restaurant-status`)
+    fetch(`${API}/restaurant-status?restaurantId=${restaurantId}`)
       .then(r => r.json())
       .then(d => {
         setAutoApprove(d.autoApprove ?? false);
@@ -730,7 +733,7 @@ function OtomasyonTab() {
       .then(d => { setCollectionPinEnabled(d.enabled ?? false); })
       .catch(() => {})
       .finally(() => setCollectionPinLoading(false));
-  }, []);
+  }, [restaurantId]);
 
   const handleSetCollectionPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -773,7 +776,7 @@ function OtomasyonTab() {
       const res = await fetch(`${API}/restaurant-status/auto-approve`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ autoApprove: next }),
+        body: JSON.stringify({ autoApprove: next, restaurantId }),
       });
       if (!res.ok) throw new Error();
       setAutoApprove(next);
@@ -828,7 +831,7 @@ function OtomasyonTab() {
       const res = await fetch(`${API}/restaurant-status/messaging`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messagingEnabled: next }),
+        body: JSON.stringify({ messagingEnabled: next, restaurantId }),
       });
       if (!res.ok) throw new Error();
       setMessagingEnabled(next);

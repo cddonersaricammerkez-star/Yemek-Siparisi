@@ -20,6 +20,10 @@ export const restaurantsTable = pgTable("restaurants", {
   costTablePin: text("cost_table_pin"),
   autoApprove: boolean("auto_approve").notNull().default(false),
   messagingEnabled: boolean("messaging_enabled").notNull().default(true),
+  phone1: text("phone1"),
+  phone2: text("phone2"),
+  authorizedName: text("authorized_name"),
+  address: text("address"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

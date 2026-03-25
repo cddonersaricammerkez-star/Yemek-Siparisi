@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { UserPlus, Trash2, RefreshCw, Save, Users, Banknote, Calendar, ChevronDown, ChevronUp } from "lucide-react";
 import { PinProtected } from "@/components/pin-screen";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 const API = "/api";
-const RESTAURANT_ID = 3;
 
 const DAYS = [
   { key: 0, label: "Pzt" },
@@ -64,6 +64,7 @@ function offDaysIncludes(offDays: number[], day: number): boolean {
 }
 
 function PersonnelContent() {
+  const { restaurantId } = useRestaurant();
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<Record<number, boolean>>({});
@@ -467,7 +468,7 @@ function AddPersonnelModal({
       const res = await fetch(`${API}/admin/personnel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), surname: surname.trim(), dailyWage: wage, restaurantId: RESTAURANT_ID }),
+        body: JSON.stringify({ name: name.trim(), surname: surname.trim(), dailyWage: wage, restaurantId: restaurantId }),
       });
       if (res.ok) {
         const data = await res.json();

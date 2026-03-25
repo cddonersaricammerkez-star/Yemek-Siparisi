@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
+import { RestaurantProvider } from "@/context/RestaurantContext";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
 
@@ -22,6 +23,7 @@ import Messages from "@/pages/messages";
 import Salon from "@/pages/salon";
 import Paket from "@/pages/paket";
 import AddressBook from "@/pages/address-book";
+import RestaurantsPage from "@/pages/restaurants";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +49,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/paket" component={Paket} />
         <Route path="/address-book" component={AddressBook} />
         <Route path="/messages" component={Messages} />
+        <Route path="/restaurants" component={RestaurantsPage} />
         <Route path="/settings">
           {() => <Settings currentUserId={user.id} />}
         </Route>
@@ -89,8 +92,10 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AppContent />
-        <Toaster />
+        <RestaurantProvider>
+          <AppContent />
+          <Toaster />
+        </RestaurantProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

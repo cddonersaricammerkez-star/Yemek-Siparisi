@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { TrendingUp, TrendingDown, Minus, Save, RefreshCw, DollarSign, PackageOpen, CalendarDays, Sparkles, Bot, RotateCcw, ChevronDown, ChevronUp, Tag } from "lucide-react";
 import { PinProtected } from "@/components/pin-screen";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 const API = "/api";
-const RESTAURANT_ID = 3;
 
 const CATEGORY_ORDER = ["Et", "Tavuk", "Hamburger", "Çıtır Tavuklar", "Yan Ürünler", "İçecekler"];
 
@@ -577,6 +577,7 @@ function AiPricingAdvisor({ items, costs }: {
 }
 
 function CostTableContent() {
+  const { restaurantId } = useRestaurant();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [costs, setCosts] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState<Record<number, boolean>>({});
@@ -590,7 +591,7 @@ function CostTableContent() {
 
   const fetchItems = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/menu-items?restaurantId=${RESTAURANT_ID}`);
+      const res = await fetch(`${API}/menu-items?restaurantId=${restaurantId}`);
       const data: MenuItem[] = await res.json();
       setItems(data);
       const initial: Record<number, string> = {};
