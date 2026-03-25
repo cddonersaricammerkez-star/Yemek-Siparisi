@@ -1,12 +1,13 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useState } from "react";
+import React, { createElement, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Image,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -53,11 +54,51 @@ export default function RestaurantScreen() {
   const { data: restaurant, isLoading } = useGetRestaurant(Number(id));
 
   const [marqueeText, setMarqueeText] = useState("");
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [showTrackModal, setShowTrackModal] = useState(false);
+
   useEffect(() => {
     fetch(`${API_BASE}/api/marquee-text`)
       .then(r => r.json())
       .then(d => setMarqueeText(d.marqueeText ?? ""))
       .catch(() => {});
+  }, []);
+
+  // Aktif sipariş takibi
+  useEffect(() => {
+    let cancelled = false;
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const checkStatus = async (orderId: string) => {
+      if (cancelled) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/orders/${orderId}/courier-location`);
+        if (!res.ok) {
+          await AsyncStorage.removeItem("@active_order_id");
+          if (!cancelled) setActiveOrderId(null);
+          if (interval) { clearInterval(interval); interval = null; }
+          return;
+        }
+        const data = await res.json();
+        if (data.status === "delivered" || data.status === "cancelled") {
+          await AsyncStorage.removeItem("@active_order_id");
+          if (!cancelled) setActiveOrderId(null);
+          if (interval) { clearInterval(interval); interval = null; }
+        }
+      } catch {}
+    };
+
+    AsyncStorage.getItem("@active_order_id").then((storedId) => {
+      if (!storedId || cancelled) return;
+      setActiveOrderId(storedId);
+      checkStatus(storedId);
+      interval = setInterval(() => checkStatus(storedId), 10000);
+    });
+
+    return () => {
+      cancelled = true;
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   useEffect(() => {
@@ -206,8 +247,8 @@ export default function RestaurantScreen() {
         }
         contentContainerStyle={{
           paddingBottom: totalItems > 0
-            ? insets.bottom + 96
-            : insets.bottom + 24,
+            ? insets.bottom + 96 + (activeOrderId ? 60 : 0)
+            : insets.bottom + 24 + (activeOrderId ? 60 : 0),
           paddingTop: 4,
         }}
         showsVerticalScrollIndicator={false}
@@ -278,6 +319,22 @@ export default function RestaurantScreen() {
         }}
       />
 
+      {/* Siparişim Nerede? Yüzen Buton */}
+      {activeOrderId && (
+        <Pressable
+          style={({ pressed }) => [
+            styles.trackBar,
+            { bottom: totalItems > 0 ? insets.bottom + 76 : insets.bottom + 16 },
+            { opacity: pressed ? 0.88 : 1 },
+          ]}
+          onPress={() => setShowTrackModal(true)}
+        >
+          <Text style={styles.trackBarIcon}>🛵</Text>
+          <Text style={styles.trackBarText}>Siparişim Nerede?</Text>
+          <Feather name="chevron-right" size={16} color={C.tint} />
+        </Pressable>
+      )}
+
       {/* Sepet Çubuğu */}
       {totalItems > 0 && (
         <View style={[styles.cartBar, { paddingBottom: insets.bottom + 12 }]}>
@@ -296,6 +353,38 @@ export default function RestaurantScreen() {
           </Pressable>
         </View>
       )}
+
+      {/* Kurye Takip Modalı */}
+      <Modal
+        visible={showTrackModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowTrackModal(false)}
+      >
+        <View style={[styles.modalContainer, { paddingTop: insets.top }]}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Kurye Takibi</Text>
+            <Pressable onPress={() => setShowTrackModal(false)} style={styles.closeBtn}>
+              <Feather name="x" size={22} color={C.text} />
+            </Pressable>
+          </View>
+          <View style={styles.mapWrapper}>
+            {Platform.OS === "web" && typeof window !== "undefined" && activeOrderId
+              ? createElement("iframe", {
+                  src: `${window.location.origin}/courier-track.html?orderId=${activeOrderId}&apiBase=${encodeURIComponent(API_BASE)}`,
+                  style: { width: "100%", height: "100%", border: "none" },
+                  allow: "geolocation",
+                })
+              : (
+                <View style={styles.noMapContainer}>
+                  <Text style={styles.noMapIcon}>🗺️</Text>
+                  <Text style={styles.noMapText}>Harita yalnızca web tarayıcısında görüntülenebilir.</Text>
+                </View>
+              )
+            }
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -524,4 +613,52 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cartBarBtnText: { fontSize: 15, fontFamily: "Inter_700Bold", color: "#fff" },
+
+  // Siparişim Nerede? yüzen buton
+  trackBar: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    backgroundColor: "#FFF3EE",
+    borderWidth: 1.5,
+    borderColor: C.tint,
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+    shadowColor: C.tint,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  trackBarIcon: { fontSize: 20 },
+  trackBarText: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold", color: C.tint },
+
+  // Kurye takip modalı
+  modalContainer: { flex: 1, backgroundColor: C.background },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold", color: C.text },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: C.backgroundSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mapWrapper: { flex: 1 },
+  noMapContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 },
+  noMapIcon: { fontSize: 48 },
+  noMapText: { fontSize: 15, fontFamily: "Inter_400Regular", color: C.textSecondary, textAlign: "center" },
 });

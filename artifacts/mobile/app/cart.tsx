@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
@@ -79,6 +80,7 @@ export default function CartScreen() {
 
       const order = await response.json();
       clearCart();
+      await AsyncStorage.setItem("@active_order_id", String(order.id));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace({ pathname: "/order-confirm", params: { orderId: order.id } });
     } catch (err: any) {
