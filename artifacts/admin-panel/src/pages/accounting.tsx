@@ -10,6 +10,7 @@ import { subDays, subMonths, format, isToday, isThisWeek, isThisMonth, isThisYea
 import { tr } from "date-fns/locale";
 import { TrendingUp, ShoppingBag, Package, BarChart2, Printer, X, FileText, CalendarRange, CreditCard, Banknote, UtensilsCrossed } from "lucide-react";
 import { loadClosedSalonOrders, type ClosedSalonOrder } from "@/pages/salon";
+import { loadPaketOrders, type PaketOrder } from "@/pages/paket";
 
 type Period = "today" | "week" | "month" | "year";
 
@@ -49,9 +50,13 @@ export default function Accounting() {
 
   const [salonDate, setSalonDate] = useState(todayLocalStr);
   const [salonOrders, setSalonOrders] = useState<ClosedSalonOrder[]>(() => loadClosedSalonOrders());
+  const [paketOrders, setPaketOrders] = useState<PaketOrder[]>(() => loadPaketOrders());
 
   useEffect(() => {
-    const refresh = () => setSalonOrders(loadClosedSalonOrders());
+    const refresh = () => {
+      setSalonOrders(loadClosedSalonOrders());
+      setPaketOrders(loadPaketOrders());
+    };
     refresh();
     window.addEventListener("focus", refresh);
     window.addEventListener("storage", refresh);
@@ -154,42 +159,102 @@ export default function Accounting() {
     return { cash, card, total: cash + card, count: salonDateFiltered.length };
   }, [salonDateFiltered]);
 
-  const printSalonZRaporu = () => {
+  const paketDateFiltered = useMemo(() => {
+    if (!salonDate) return paketOrders;
+    return paketOrders.filter(o => toLocalDateStr(o.createdAt) === salonDate);
+  }, [paketOrders, salonDate]);
+
+  const paketStats = useMemo(() => {
+    const cash = paketDateFiltered.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.total, 0);
+    const card = paketDateFiltered.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.total, 0);
+    return { cash, card, total: cash + card, count: paketDateFiltered.length };
+  }, [paketDateFiltered]);
+
+  const combinedStats = useMemo(() => ({
+    cash: salonStats.cash + paketStats.cash,
+    card: salonStats.card + paketStats.card,
+    total: salonStats.total + paketStats.total,
+    count: salonStats.count + paketStats.count,
+  }), [salonStats, paketStats]);
+
+  const fmt = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2 });
+
+  const printZRaporu = () => {
     const dateLabel = salonDate ? format(parseISO(salonDate), "dd MMMM yyyy", { locale: tr }) : "Tüm Günler";
+    const salonRows = salonDateFiltered.map(o => `<tr>
+      <td>Masa ${o.tableNum}</td>
+      <td>${format(new Date(o.closedAt), "HH:mm", { locale: tr })}</td>
+      <td>${o.paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}</td>
+      <td class="r">${fmt(o.total)} ₺</td>
+    </tr>`).join("");
+    const paketRows = paketDateFiltered.map((o, idx) => `<tr>
+      <td>Paket #${idx + 1}</td>
+      <td>${format(new Date(o.createdAt), "HH:mm", { locale: tr })}</td>
+      <td>${o.paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}</td>
+      <td class="r">${fmt(o.total)} ₺</td>
+    </tr>`).join("");
+
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
     <style>
       body { font-family: monospace; font-size: 13px; margin: 24px; color: #111; }
       h2 { font-size: 18px; margin: 0 0 4px; }
+      h3 { font-size: 14px; margin: 16px 0 6px; padding: 4px 8px; background: #f0f0f0; border-left: 3px solid #FF5722; }
       .sub { font-size: 12px; color: #555; margin-bottom: 16px; }
-      table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+      table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
       th { text-align: left; border-bottom: 2px solid #333; padding: 4px 6px; font-size: 11px; text-transform: uppercase; }
       td { padding: 4px 6px; border-bottom: 1px solid #eee; font-size: 12px; }
       td.r { text-align: right; }
-      .total-row { font-weight: bold; font-size: 14px; border-top: 2px solid #333; }
-      .summary { display: flex; gap: 24px; margin-top: 16px; }
+      .subtotal-row td { font-weight: bold; font-size: 12px; border-top: 1px solid #ccc; background: #fafafa; }
+      .grand-row { background: #FF5722; color: white; }
+      .grand-row td { font-weight: bold; font-size: 15px; padding: 8px 6px; border: none; }
+      .summary { display: flex; gap: 16px; margin: 16px 0; }
       .sum-box { flex: 1; background: #f9f9f9; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; }
       .sum-box .label { font-size: 11px; color: #666; text-transform: uppercase; }
-      .sum-box .val { font-size: 18px; font-weight: bold; }
+      .sum-box .val { font-size: 17px; font-weight: bold; }
+      .empty { color: #999; font-style: italic; font-size: 12px; padding: 6px; }
     </style></head><body>
-    <h2>ÇD Döner GO · Salon Z Raporu</h2>
+    <h2>ÇD Döner GO · Z Raporu</h2>
     <div class="sub">${dateLabel}</div>
+
     <div class="summary">
-      <div class="sum-box"><div class="label">Nakit</div><div class="val">${salonStats.cash.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</div></div>
-      <div class="sum-box"><div class="label">Kredi Kartı</div><div class="val">${salonStats.card.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</div></div>
-      <div class="sum-box"><div class="label">Genel Toplam</div><div class="val">${salonStats.total.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</div></div>
+      <div class="sum-box"><div class="label">Toplam Nakit</div><div class="val">${fmt(combinedStats.cash)} ₺</div></div>
+      <div class="sum-box"><div class="label">Toplam Kart</div><div class="val">${fmt(combinedStats.card)} ₺</div></div>
+      <div class="sum-box" style="background:#fff3f0;border-color:#FF5722"><div class="label">Genel Toplam</div><div class="val" style="color:#FF5722">${fmt(combinedStats.total)} ₺</div></div>
     </div>
-    <br/>
-    <table>
-      <thead><tr><th>Masa</th><th>Saat</th><th>Ödeme</th><th class="r">Tutar</th></tr></thead>
-      <tbody>
-        ${salonDateFiltered.map(o => `<tr>
-          <td>Masa ${o.tableNum}</td>
-          <td>${format(new Date(o.closedAt), "HH:mm", { locale: tr })}</td>
-          <td>${o.paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}</td>
-          <td class="r">${o.total.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td>
-        </tr>`).join("")}
-      </tbody>
-      <tfoot><tr class="total-row"><td colspan="3">Toplam (${salonStats.count} sipariş)</td><td class="r">${salonStats.total.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr></tfoot>
+
+    <h3>SALON SİPARİŞLERİ (${salonStats.count} sipariş)</h3>
+    ${salonDateFiltered.length === 0
+      ? `<div class="empty">Bu tarihte salon siparişi bulunmuyor.</div>`
+      : `<table>
+        <thead><tr><th>Masa</th><th>Saat</th><th>Ödeme</th><th class="r">Tutar</th></tr></thead>
+        <tbody>${salonRows}</tbody>
+        <tfoot><tr class="subtotal-row">
+          <td colspan="3">Salon Ara Toplam</td>
+          <td class="r">${fmt(salonStats.total)} ₺</td>
+        </tr></tfoot>
+      </table>`
+    }
+
+    <h3>PAKET SİPARİŞLERİ (${paketStats.count} sipariş)</h3>
+    ${paketDateFiltered.length === 0
+      ? `<div class="empty">Bu tarihte paket siparişi bulunmuyor.</div>`
+      : `<table>
+        <thead><tr><th>Sipariş</th><th>Saat</th><th>Ödeme</th><th class="r">Tutar</th></tr></thead>
+        <tbody>${paketRows}</tbody>
+        <tfoot><tr class="subtotal-row">
+          <td colspan="3">Paket Ara Toplam</td>
+          <td class="r">${fmt(paketStats.total)} ₺</td>
+        </tr></tfoot>
+      </table>`
+    }
+
+    <table style="margin-top:16px">
+      <tfoot>
+        <tr class="grand-row">
+          <td colspan="2">GENEL TOPLAM · ${combinedStats.count} sipariş</td>
+          <td class="r" colspan="2">${fmt(combinedStats.total)} ₺</td>
+        </tr>
+      </tfoot>
     </table>
     </body></html>`;
     const win = window.open("", "_blank");
@@ -1249,7 +1314,7 @@ export default function Accounting() {
               />
             </div>
             <button
-              onClick={() => setSalonOrders(loadClosedSalonOrders())}
+              onClick={() => { setSalonOrders(loadClosedSalonOrders()); setPaketOrders(loadPaketOrders()); }}
               className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
               title="Yenile"
             >
@@ -1257,12 +1322,12 @@ export default function Accounting() {
               Yenile
             </button>
             <button
-              onClick={printSalonZRaporu}
-              disabled={salonStats.count === 0}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold hover:bg-emerald-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              onClick={printZRaporu}
+              disabled={combinedStats.count === 0}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Printer className="w-4 h-4" />
-              Salon Z Raporu
+              Z Raporu
             </button>
           </div>
         </div>
@@ -1339,7 +1404,7 @@ export default function Accounting() {
               <tfoot>
                 <tr className="border-t-2 border-primary/30 bg-primary/5">
                   <td colSpan={4} className="py-3 px-3 font-black text-primary text-sm">
-                    Genel Toplam ({salonStats.count} sipariş)
+                    Salon Toplam ({salonStats.count} sipariş)
                   </td>
                   <td className="py-3 px-3 text-right font-black text-primary text-base">{formatCurrencyInt(salonStats.total)}</td>
                 </tr>
@@ -1347,6 +1412,146 @@ export default function Accounting() {
             </table>
           </div>
         )}
+      </div>
+
+      {/* ── Paket Siparişleri ── */}
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center">
+              <Package className="w-4.5 h-4.5 text-blue-500" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-foreground">Paket Siparişleri</h3>
+              <p className="text-xs text-muted-foreground">Gel-al paket siparişleri · {salonDate ? format(parseISO(salonDate), "dd MMM yyyy", { locale: tr }) : "Tüm günler"}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">Tarih filtresi Salon bölümünden değiştirin</span>
+          </div>
+        </div>
+
+        {/* Summary cards */}
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="rounded-2xl border border-border bg-secondary/30 p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Banknote className="w-4 h-4 text-emerald-500" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nakit</span>
+            </div>
+            <p className="text-2xl font-display font-bold text-foreground">{formatCurrencyInt(paketStats.cash)}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-secondary/30 p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <CreditCard className="w-4 h-4 text-blue-500" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Kart</span>
+            </div>
+            <p className="text-2xl font-display font-bold text-foreground">{formatCurrencyInt(paketStats.card)}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-blue-500/5 p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <TrendingUp className="w-4 h-4 text-blue-500" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Toplam</span>
+            </div>
+            <p className="text-2xl font-display font-bold text-blue-600">{formatCurrencyInt(paketStats.total)}</p>
+          </div>
+        </div>
+
+        {/* Order list */}
+        {paketDateFiltered.length === 0 ? (
+          <p className="text-center text-muted-foreground text-sm py-8">
+            Bu tarihte paket siparişi bulunmuyor.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b-2 border-border">
+                  <th className="text-left py-2.5 px-3 text-xs font-bold text-muted-foreground uppercase">#</th>
+                  <th className="text-left py-2.5 px-3 text-xs font-bold text-muted-foreground uppercase">Ürünler</th>
+                  <th className="text-left py-2.5 px-3 text-xs font-bold text-muted-foreground uppercase">Saat</th>
+                  <th className="text-left py-2.5 px-3 text-xs font-bold text-muted-foreground uppercase">Ödeme</th>
+                  <th className="text-right py-2.5 px-3 text-xs font-bold text-muted-foreground uppercase">Tutar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...paketDateFiltered].reverse().map((order, idx) => (
+                  <tr key={order.id} className="border-b border-border/40 hover:bg-secondary/20 transition-colors">
+                    <td className="py-2.5 px-3 font-semibold text-muted-foreground">#{paketDateFiltered.length - idx}</td>
+                    <td className="py-2.5 px-3 text-muted-foreground text-xs max-w-[220px]">
+                      {order.items.map(i => `${i.qty}× ${i.name}`).join(", ")}
+                    </td>
+                    <td className="py-2.5 px-3 text-muted-foreground">
+                      {format(new Date(order.createdAt), "HH:mm", { locale: tr })}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {order.paymentMethod === "cash" ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-full">
+                          <Banknote className="w-3 h-3" /> Nakit
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 rounded-full">
+                          <CreditCard className="w-3 h-3" /> Kart
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold text-foreground">{formatCurrencyInt(order.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-blue-400/30 bg-blue-500/5">
+                  <td colSpan={4} className="py-3 px-3 font-black text-blue-600 text-sm">
+                    Paket Toplam ({paketStats.count} sipariş)
+                  </td>
+                  <td className="py-3 px-3 text-right font-black text-blue-600 text-base">{formatCurrencyInt(paketStats.total)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* ── Birleşik Günlük Özet ── */}
+      <div className="bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-3xl p-6 shadow-subtle">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+            <TrendingUp className="w-4.5 h-4.5 text-primary" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-foreground">Günlük Toplam Özet</h3>
+            <p className="text-xs text-muted-foreground">Salon + Paket birleşik · {salonDate ? format(parseISO(salonDate), "dd MMM yyyy", { locale: tr }) : "Tüm günler"}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl border border-emerald-400/30 bg-emerald-50 dark:bg-emerald-950/20 p-4">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <Banknote className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase">Nakit</span>
+            </div>
+            <p className="text-xl font-display font-bold text-emerald-700 dark:text-emerald-400">{formatCurrencyInt(combinedStats.cash)}</p>
+          </div>
+          <div className="rounded-2xl border border-blue-400/30 bg-blue-50 dark:bg-blue-950/20 p-4">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-blue-600" />
+              <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase">Kart</span>
+            </div>
+            <p className="text-xl font-display font-bold text-blue-700 dark:text-blue-400">{formatCurrencyInt(combinedStats.card)}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <ShoppingBag className="w-3.5 h-3.5 text-muted-foreground" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase">Sipariş</span>
+            </div>
+            <p className="text-xl font-display font-bold text-foreground">{combinedStats.count}</p>
+          </div>
+          <div className="rounded-2xl border-2 border-primary/30 bg-primary/8 p-4">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-primary" />
+              <span className="text-xs font-semibold text-primary uppercase">Genel Toplam</span>
+            </div>
+            <p className="text-xl font-display font-bold text-primary">{formatCurrencyInt(combinedStats.total)}</p>
+          </div>
+        </div>
       </div>
     </div>
   );
