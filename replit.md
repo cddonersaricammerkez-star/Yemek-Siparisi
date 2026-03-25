@@ -118,18 +118,6 @@ DB schema additions in `lib/db/src/schema/restaurants.ts`:
 - `ordersTable.orderType` (text, default "delivery")
 - `ordersTable.tableNumber` (integer, nullable)
 
-### `artifacts/mobile` (`@workspace/mobile`) — Müşteri Sipariş Web Uygulaması
-
-React + Vite müşteri sipariş web uygulaması. Eski Expo/React Native uygulamasının yerini aldı. Müşteriler telefon numarası ile giriş yapıp menüden sipariş verebilir.
-
-- Route: `/mobile/`
-- Sayfalar: Giriş (LoginPage), Menü (MenuPage), Sepet (CartPage), Sipariş Takip (OrderConfirmPage), Sipariş Geçmişi (OrderHistoryPage), Değerlendirme (RateRestaurantPage)
-- Auth: `localStorage` key `@yemek_phone` ile telefon numarası saklama
-- Cart: React Context ile sepet yönetimi (CartContext)
-- API: `wouter` routing + `@tanstack/react-query` + `sonner` toast
-- Polling: OrderConfirmPage her 5 saniyede bir sipariş durumu sorgular
-- Primary color: `#FF5722` orange
-
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
