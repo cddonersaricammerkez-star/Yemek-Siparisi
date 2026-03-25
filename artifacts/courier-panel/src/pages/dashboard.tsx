@@ -130,6 +130,14 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
   const [payCodeLoading, setPayCodeLoading] = useState(false);
   const [payCodeMsg, setPayCodeMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
+  // Paket Değiş
+  const [transferMode, setTransferMode] = useState<"create" | "accept" | null>(null);
+  const [transferOrderId, setTransferOrderId] = useState<number | null>(null);
+  const [transferCode, setTransferCode] = useState<string | null>(null);
+  const [transferInput, setTransferInput] = useState("");
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferMsg, setTransferMsg] = useState<{ text: string; ok: boolean } | null>(null);
+
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
 
@@ -399,6 +407,67 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
     }
   };
 
+  const handleTransferCreate = async () => {
+    if (!transferOrderId) { setTransferMsg({ text: "Bir sipariş seçin", ok: false }); return; }
+    setTransferLoading(true);
+    setTransferMsg(null);
+    try {
+      const res = await fetch(`${API}/courier-transfers/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: transferOrderId, courierId: courier.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setTransferCode(data.code);
+      } else {
+        setTransferMsg({ text: data.error ?? "Kod oluşturulamadı", ok: false });
+      }
+    } catch {
+      setTransferMsg({ text: "Bağlantı hatası", ok: false });
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
+  const handleTransferAccept = async () => {
+    if (transferInput.trim().length !== 6) { setTransferMsg({ text: "6 haneli kodu girin", ok: false }); return; }
+    setTransferLoading(true);
+    setTransferMsg(null);
+    try {
+      const res = await fetch(`${API}/courier-transfers/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: transferInput.trim(), courierId: courier.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setTransferMsg({ text: `✓ Sipariş #${data.orderId} üzerinize alındı (${data.fromCourierName}'den)`, ok: true });
+        setTransferInput("");
+        fetchOrders(true);
+      } else {
+        setTransferMsg({ text: data.error ?? "Transfer başarısız", ok: false });
+      }
+    } catch {
+      setTransferMsg({ text: "Bağlantı hatası", ok: false });
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
+  const handleTransferCancel = async () => {
+    if (!transferOrderId) return;
+    await fetch(`${API}/courier-transfers/cancel`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId: transferOrderId, courierId: courier.id }),
+    }).catch(() => {});
+    setTransferCode(null);
+    setTransferOrderId(null);
+    setTransferMode(null);
+    setTransferMsg(null);
+  };
+
   const cashTotal = deliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
   const cardTotal = deliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
   const grandTotal = cashTotal + cardTotal;
@@ -624,6 +693,121 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
                     : <XCircle className="w-4 h-4 flex-shrink-0" />
                   }
                   {payCodeMsg.text}
+                </div>
+              )}
+            </div>
+
+            {/* Paket Değiş */}
+            <div className="px-4 py-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <ArrowLeftRight className="w-3.5 h-3.5 text-orange-500" />
+                <span className="text-xs font-bold text-foreground">Paket Değiş</span>
+              </div>
+              <p className="text-xs text-muted-foreground">Üzerinizdeki paketi başka bir kuryeye devredin ya da başka kuryenin paketini alın.</p>
+
+              {transferMode === null && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => { setTransferMode("create"); setTransferMsg(null); setTransferCode(null); }}
+                    className="flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 text-xs font-bold hover:bg-orange-100 transition-colors dark:bg-orange-950/30 dark:border-orange-800 dark:text-orange-400"
+                  >
+                    <ArrowLeftRight className="w-4 h-4" />
+                    Kodu Oluştur
+                  </button>
+                  <button
+                    onClick={() => { setTransferMode("accept"); setTransferMsg(null); }}
+                    className="flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold hover:bg-blue-100 transition-colors dark:bg-blue-950/30 dark:border-blue-800 dark:text-blue-400"
+                  >
+                    <Package className="w-4 h-4" />
+                    Kodu Gir
+                  </button>
+                </div>
+              )}
+
+              {transferMode === "create" && (
+                <div className="space-y-3">
+                  {!transferCode ? (
+                    <>
+                      <select
+                        value={transferOrderId ?? ""}
+                        onChange={e => setTransferOrderId(Number(e.target.value) || null)}
+                        className="w-full px-3 py-2.5 border border-border rounded-xl text-sm bg-background text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+                      >
+                        <option value="">— Sipariş seçin —</option>
+                        {activeOrders.filter(o => o.status === "on-the-way").map(o => (
+                          <option key={o.id} value={o.id}>#{o.id} — {o.customerPhone}</option>
+                        ))}
+                      </select>
+                      {activeOrders.filter(o => o.status === "on-the-way").length === 0 && (
+                        <p className="text-xs text-muted-foreground italic">Yolda olan sipariş yok</p>
+                      )}
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => { setTransferMode(null); setTransferOrderId(null); setTransferMsg(null); }}
+                          className="flex-1 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted transition-colors"
+                        >Geri</button>
+                        <button
+                          onClick={handleTransferCreate}
+                          disabled={transferLoading || !transferOrderId}
+                          className="flex-1 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold hover:bg-orange-600 disabled:opacity-50 transition-colors flex items-center justify-center gap-1"
+                        >
+                          {transferLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ArrowLeftRight className="w-3.5 h-3.5" />}
+                          {transferLoading ? "..." : "Kod Oluştur"}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-xl p-4 text-center">
+                        <p className="text-xs text-orange-600 dark:text-orange-400 font-semibold mb-1">Transfer Kodu</p>
+                        <p className="text-3xl font-black font-mono tracking-[0.3em] text-orange-700 dark:text-orange-300">{transferCode}</p>
+                        <p className="text-xs text-orange-500 mt-2">Bu kodu diğer kuryeyle paylaşın</p>
+                      </div>
+                      <button
+                        onClick={handleTransferCancel}
+                        className="w-full py-2 rounded-xl border border-red-200 text-red-500 text-xs font-semibold hover:bg-red-50 transition-colors"
+                      >İptal Et & Kapat</button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {transferMode === "accept" && (
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      placeholder="6 haneli kod"
+                      value={transferInput}
+                      onChange={e => setTransferInput(e.target.value.slice(0, 6))}
+                      onKeyDown={e => e.key === "Enter" && handleTransferAccept()}
+                      className="flex-1 px-4 py-2.5 border border-blue-200 dark:border-blue-700 rounded-xl text-sm bg-background text-foreground font-mono font-bold tracking-[0.25em] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 text-center"
+                    />
+                    <button
+                      onClick={handleTransferAccept}
+                      disabled={transferLoading || transferInput.trim().length !== 6}
+                      className="flex items-center gap-1.5 bg-blue-600 text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-all active:scale-95"
+                    >
+                      {transferLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCheck className="w-4 h-4" />}
+                      {transferLoading ? "..." : "Al"}
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => { setTransferMode(null); setTransferInput(""); setTransferMsg(null); }}
+                    className="w-full py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted transition-colors"
+                  >Geri</button>
+                </div>
+              )}
+
+              {transferMsg && (
+                <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold animate-in slide-in-from-top-2 duration-200 ${
+                  transferMsg.ok
+                    ? "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/30 dark:border-green-800 dark:text-green-400"
+                    : "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/30 dark:border-red-800 dark:text-red-400"
+                }`}>
+                  {transferMsg.ok ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> : <XCircle className="w-4 h-4 flex-shrink-0" />}
+                  {transferMsg.text}
                 </div>
               )}
             </div>

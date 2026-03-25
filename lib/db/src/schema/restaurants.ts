@@ -1,4 +1,4 @@
-import { pgTable, serial, text, real, integer, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, real, integer, timestamp, jsonb, boolean, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -179,6 +179,19 @@ export const courierNotificationReadsTable = pgTable("courier_notification_reads
   notificationId: integer("notification_id").notNull().references(() => courierNotificationsTable.id),
   courierId: integer("courier_id").notNull().references(() => couriersTable.id),
   readAt: timestamp("read_at").defaultNow().notNull(),
+});
+
+export const courierTransfersTable = pgTable("courier_transfers", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 6 }).notNull().unique(),
+  orderId: integer("order_id").notNull().references(() => ordersTable.id),
+  fromCourierId: integer("from_courier_id").notNull().references(() => couriersTable.id),
+  fromCourierName: varchar("from_courier_name", { length: 200 }).notNull(),
+  toCourierId: integer("to_courier_id").references(() => couriersTable.id),
+  toCourierName: varchar("to_courier_name", { length: 200 }),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
 });
 
 export const insertAdminUserSchema = createInsertSchema(adminUsersTable).omit({ id: true, createdAt: true });
