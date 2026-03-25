@@ -125,8 +125,10 @@ export default function Home() {
   }
 
   function handleOpenTable() {
-    if (overlay.mode !== "open_prompt") return;
-    setOverlay({ mode: "ordering", tableNum: overlay.tableNum });
+    setOverlay(prev => {
+      if (prev.mode !== "open_prompt") return prev;
+      return { mode: "ordering", tableNum: prev.tableNum };
+    });
   }
 
   function handleItemClick(item: MenuItem) {
@@ -319,15 +321,21 @@ export default function Home() {
 
       {/* Overlay — Boş masa "Masa Aç" */}
       {overlay.mode === "open_prompt" && (
-        <div className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card rounded-3xl shadow-2xl w-full max-w-xs border border-border p-8 text-center">
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={exitOverlay}
+        >
+          <div
+            className="relative bg-card rounded-3xl shadow-2xl w-full max-w-xs border border-border p-8 text-center"
+            onClick={e => e.stopPropagation()}
+          >
             <button
               onClick={exitOverlay}
-              className="absolute top-4 right-4 p-2 rounded-xl hover:bg-secondary transition-colors"
+              className="absolute top-3 right-3 p-2 rounded-xl hover:bg-secondary transition-colors"
             >
               <X className="w-4 h-4 text-muted-foreground" />
             </button>
-            <div className="w-20 h-20 rounded-2xl bg-border/50 flex items-center justify-center mx-auto mb-4">
+            <div className="w-20 h-20 rounded-2xl bg-border/50 flex items-center justify-center mx-auto mb-4 mt-2">
               <span className="text-4xl font-display font-bold">{overlay.tableNum}</span>
             </div>
             <h2 className="text-xl font-bold mb-1">Masa {overlay.tableNum}</h2>
