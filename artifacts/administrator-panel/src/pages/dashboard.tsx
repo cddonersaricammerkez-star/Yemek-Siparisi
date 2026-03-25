@@ -1,0 +1,403 @@
+import { useState, useEffect, useCallback } from "react";
+import { useLocation } from "wouter";
+import { logout } from "@/App";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
+  ExternalLink, LogOut, ShieldCheck, CheckCircle2, X, ChevronRight,
+  LayoutDashboard, RefreshCw, Globe
+} from "lucide-react";
+
+const API = "/api";
+const PROD = "yemek-siparisi--cddonersaricamm.replit.app";
+
+type Restaurant = {
+  id: number;
+  name: string;
+  description: string | null;
+  category: string;
+  isOpen: boolean;
+  phone1: string | null;
+  phone2: string | null;
+  address: string | null;
+  authorizedName: string | null;
+  createdAt: string;
+};
+
+type FormData = {
+  name: string;
+  category: string;
+  description: string;
+  address: string;
+  phone1: string;
+  phone2: string;
+  authorizedName: string;
+};
+
+const EMPTY: FormData = { name: "", category: "Döner", description: "", address: "", phone1: "", phone2: "", authorizedName: "" };
+
+function RestaurantModal({
+  mode,
+  initial,
+  onClose,
+  onSaved,
+}: {
+  mode: "create" | "edit";
+  initial?: Restaurant;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState<FormData>(
+    initial
+      ? { name: initial.name, category: initial.category, description: initial.description ?? "", address: initial.address ?? "", phone1: initial.phone1 ?? "", phone2: initial.phone2 ?? "", authorizedName: initial.authorizedName ?? "" }
+      : { ...EMPTY }
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const { toast } = useToast();
+
+  const field = (key: keyof FormData, tag: "input" | "textarea" = "input") => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setForm(prev => ({ ...prev, [key]: e.target.value })),
+  });
+
+  const save = async () => {
+    if (!form.name.trim()) { setError("Restoran adı zorunludur"); return; }
+    setSaving(true); setError("");
+    try {
+      const url = mode === "create" ? `${API}/restaurants` : `${API}/restaurants/${initial!.id}`;
+      const method = mode === "create" ? "POST" : "PUT";
+      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      if (!res.ok) { const e = await res.json(); setError(e.error ?? "Hata"); return; }
+      toast({ title: mode === "create" ? "Restoran eklendi ✓" : "Restoran güncellendi ✓" });
+      onSaved();
+      onClose();
+    } catch { setError("Bağlantı hatası"); }
+    finally { setSaving(false); }
+  };
+
+  const inputCls = "w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition";
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-bold">{mode === "create" ? "Yeni Restoran Ekle" : "Restoran Düzenle"}</h2>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors"><X className="w-4 h-4" /></button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Restoran Adı *</label>
+            <input {...field("name")} placeholder="ÇD Döner" className={inputCls} />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Kategori *</label>
+            <input {...field("category")} placeholder="Döner" className={inputCls} />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Açıklama</label>
+            <textarea {...field("description")} placeholder="Kısa tanım..." rows={2} className={inputCls + " resize-none"} />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Adres</label>
+            <input {...field("address")} placeholder="Adana Merkez..." className={inputCls} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Telefon 1</label>
+              <input {...field("phone1")} placeholder="0322 111 22 33" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Telefon 2</label>
+              <input {...field("phone2")} placeholder="0537 111 22 33" className={inputCls} />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Yetkili Kişi</label>
+            <input {...field("authorizedName")} placeholder="Ad Soyad" className={inputCls} />
+          </div>
+        </div>
+
+        {error && <p className="mt-3 text-red-500 text-sm">{error}</p>}
+
+        <div className="flex gap-3 mt-6">
+          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors">İptal</button>
+          <button
+            onClick={save}
+            disabled={saving}
+            className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-60 transition-colors"
+          >
+            {saving ? "Kaydediliyor..." : mode === "create" ? "Oluştur" : "Kaydet"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DeleteDialog({ restaurant, onClose, onDeleted }: { restaurant: Restaurant; onClose: () => void; onDeleted: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const { toast } = useToast();
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch(`${API}/restaurants/${restaurant.id}`, { method: "DELETE" });
+      if (!res.ok) { const e = await res.json(); toast({ title: e.error ?? "Silinemedi", variant: "destructive" }); return; }
+      toast({ title: `"${restaurant.name}" silindi` });
+      onDeleted();
+      onClose();
+    } catch { toast({ title: "Bağlantı hatası", variant: "destructive" }); }
+    finally { setDeleting(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => !deleting && onClose()}>
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-sm p-6" onClick={e => e.stopPropagation()}>
+        <div className="flex flex-col items-center text-center gap-3 mb-6">
+          <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center">
+            <AlertTriangle className="w-7 h-7 text-red-500" />
+          </div>
+          <h2 className="text-lg font-bold">Restoranı Sil</h2>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">"{restaurant.name}"</span> restoranını ve tüm verilerini kalıcı olarak silmek istediğinize emin misiniz?
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={onClose} disabled={deleting} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors disabled:opacity-50">Vazgeç</button>
+          <button
+            onClick={handleDelete}
+            disabled={deleting}
+            className="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            <Trash2 className="w-4 h-4" />
+            {deleting ? "Siliniyor..." : "Evet, Sil"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  const [, navigate] = useLocation();
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editTarget, setEditTarget] = useState<Restaurant | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Restaurant | null>(null);
+  const { toast } = useToast();
+
+  const fetchRestaurants = useCallback(async () => {
+    try {
+      const r = await fetch(`${API}/restaurants`);
+      const data = await r.json();
+      setRestaurants(Array.isArray(data) ? data : []);
+    } catch {
+      toast({ title: "Restoranlar yüklenemedi", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchRestaurants(); }, [fetchRestaurants]);
+
+  const handleLogout = () => { logout(); navigate("/login"); };
+
+  const panelLinks = (r: Restaurant) => [
+    { label: "Admin", icon: "🛠️", url: `https://${PROD}/admin-panel/?restaurant=${r.id}` },
+    { label: "Garson", icon: "🍽️", url: `https://${PROD}/garson-panel/?restaurant=${r.id}` },
+    { label: "Kurye", icon: "🛵", url: `https://${PROD}/courier-panel/` },
+    { label: "Müşteri", icon: "📱", url: `https://${PROD}/mobile/restaurant/${r.id}` },
+  ];
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <aside className="w-60 bg-sidebar flex flex-col fixed top-0 left-0 h-full z-20">
+        <div className="flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
+          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
+            <ShieldCheck className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <p className="text-white font-bold text-sm leading-tight">Administrator</p>
+            <p className="text-slate-400 text-xs">muratsen</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1">
+          <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-sidebar-accent text-white text-sm font-medium cursor-pointer">
+            <LayoutDashboard className="w-4 h-4" />
+            Restoranlar
+            <span className="ml-auto text-xs bg-primary/30 text-primary px-2 py-0.5 rounded-full font-semibold">{restaurants.length}</span>
+          </div>
+          <div
+            onClick={fetchRestaurants}
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-colors"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Yenile
+          </div>
+          <a
+            href={`https://${PROD}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-colors no-underline"
+          >
+            <Globe className="w-4 h-4" />
+            Canlı Site
+            <ExternalLink className="w-3 h-3 ml-auto" />
+          </a>
+        </nav>
+
+        <div className="px-3 py-4 border-t border-sidebar-border">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            Çıkış Yap
+          </button>
+        </div>
+      </aside>
+
+      <main className="ml-60 flex-1 p-8">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Restoran Yönetimi</h1>
+              <p className="text-muted-foreground text-sm mt-1">
+                Sistemdeki tüm restoranları tam yetki ile yönetin
+              </p>
+            </div>
+            <button
+              onClick={() => { setEditTarget(null); setShowModal(true); }}
+              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Restoran Ekle
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4 mb-8">
+            {[
+              { label: "Toplam Restoran", value: restaurants.length, color: "bg-blue-50 border-blue-100 text-blue-700" },
+              { label: "Açık", value: restaurants.filter(r => r.isOpen).length, color: "bg-green-50 border-green-100 text-green-700" },
+              { label: "Kapalı", value: restaurants.filter(r => !r.isOpen).length, color: "bg-red-50 border-red-100 text-red-700" },
+            ].map(s => (
+              <div key={s.label} className={`rounded-2xl border p-5 ${s.color}`}>
+                <p className="text-xs font-semibold uppercase tracking-wide opacity-70">{s.label}</p>
+                <p className="text-3xl font-bold mt-1">{s.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="flex items-center justify-center py-24 text-muted-foreground">
+              <RefreshCw className="w-5 h-5 animate-spin mr-2" />
+              Yükleniyor...
+            </div>
+          ) : restaurants.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-24 text-center border-2 border-dashed border-border rounded-2xl">
+              <Store className="w-12 h-12 text-muted-foreground/30 mb-4" />
+              <p className="font-semibold text-muted-foreground">Henüz restoran yok</p>
+              <p className="text-sm text-muted-foreground/60 mt-1">Yukarıdaki butona tıklayın</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {restaurants.map(r => (
+                <div key={r.id} className="bg-card border border-border rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                  <div className="flex items-start gap-4">
+                    <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <Store className="w-5 h-5 text-primary" />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-bold text-base">{r.name}</h3>
+                        <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">#{r.id}</span>
+                        <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">{r.category}</span>
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${r.isOpen ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`}>
+                          {r.isOpen ? "Açık" : "Kapalı"}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
+                        {r.address && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <MapPin className="w-3 h-3" /> {r.address}
+                          </span>
+                        )}
+                        {(r.phone1 || r.phone2) && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Phone className="w-3 h-3" /> {[r.phone1, r.phone2].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                        {r.authorizedName && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <User className="w-3 h-3" /> {r.authorizedName}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {panelLinks(r).map(({ label, icon, url }) => (
+                          <a
+                            key={label}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border text-xs text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors no-underline"
+                          >
+                            <span>{icon}</span>
+                            {label}
+                            <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        onClick={() => { setEditTarget(r); setShowModal(true); }}
+                        title="Düzenle"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors"
+                      >
+                        <Pencil className="w-4 h-4 text-muted-foreground" />
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(r)}
+                        title="Sil"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-red-50 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4 text-red-400" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+
+      {showModal && (
+        <RestaurantModal
+          mode={editTarget ? "edit" : "create"}
+          initial={editTarget ?? undefined}
+          onClose={() => { setShowModal(false); setEditTarget(null); }}
+          onSaved={fetchRestaurants}
+        />
+      )}
+
+      {deleteTarget && (
+        <DeleteDialog
+          restaurant={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={fetchRestaurants}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/administrator-panel/"
+title = "Administrator Panel"
+version = "1.0.0"
+id = "artifacts/administrator-panel"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/administrator-panel/" ]
+localPort = 23212
+
+[services.development]
+run = "pnpm --filter @workspace/administrator-panel run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/administrator-panel", "run", "build" ]
+publicDir = "artifacts/administrator-panel/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23212"
+BASE_PATH = "/administrator-panel/"
