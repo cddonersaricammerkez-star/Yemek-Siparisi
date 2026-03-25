@@ -344,7 +344,7 @@ export default function Salon() {
                   <>
                     <p className="text-xs text-muted-foreground">{itemCount} ürün</p>
                     <p className={`text-sm font-bold mt-0.5 ${isGarson ? "text-green-600" : "text-primary"}`}>{formatCurrency(total)}</p>
-                    {isGarson && <p className="text-[10px] text-green-600 font-semibold mt-0.5">GARSON</p>}
+                    {isGarson && <p className="text-[10px] text-green-600 font-semibold mt-0.5">{apiData?.waiterName || "GARSON"}</p>}
                   </>
                 ) : (
                   <p className="text-xs text-muted-foreground">Boş</p>
