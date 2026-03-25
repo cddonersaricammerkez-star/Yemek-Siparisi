@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useRef } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -19,8 +19,10 @@ import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
 import { useGetRestaurant } from "@workspace/api-client-react";
 import type { MenuItem } from "@workspace/api-client-react";
+import MarqueeText from "@/components/MarqueeText";
 
 const cdLogoImg = require("../../assets/images/cd-logo.jpeg");
+const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
 const C = Colors.light;
 
@@ -48,6 +50,14 @@ export default function RestaurantScreen() {
   const { addItem, items: cartItems, restaurantId, totalItems, totalPrice, updateQuantity } = useCart();
 
   const { data: restaurant, isLoading } = useGetRestaurant(Number(id));
+
+  const [marqueeText, setMarqueeText] = useState("");
+  useEffect(() => {
+    fetch(`${API_BASE}/api/marquee-text`)
+      .then(r => r.json())
+      .then(d => setMarqueeText(d.marqueeText ?? ""))
+      .catch(() => {});
+  }, []);
 
   const handleAdd = (item: MenuItem) => {
     if (restaurantId !== null && restaurantId !== restaurant?.id) {
@@ -155,6 +165,17 @@ export default function RestaurantScreen() {
           </View>
         </View>
       </View>
+
+      {/* Kayan yazı — admin panelinden yönetilir */}
+      {marqueeText ? (
+        <MarqueeText
+          text={marqueeText}
+          backgroundColor="#E64A19"
+          textColor="rgba(255,255,255,0.95)"
+          fontSize={12}
+          speed={50}
+        />
+      ) : null}
 
       {/* Kaydırılabilir menü listesi */}
       <FlatList
