@@ -148,6 +148,10 @@ export default function RestaurantScreen() {
                 <Text style={styles.heroPillText}>Min. {restaurant.minOrder}₺</Text>
               </View>
             </View>
+            <View style={styles.heroPhoneRow}>
+              <Feather name="phone" size={10} color="rgba(255,255,255,0.9)" />
+              <Text style={styles.heroPhoneText}>0322 351 90 00 · 0537 458 90 00</Text>
+            </View>
           </View>
         </View>
       </View>
@@ -310,6 +314,17 @@ const styles = StyleSheet.create({
   },
   heroLogoImg: { width: 56, height: 56 },
   heroTextCol: { flex: 1 },
+  heroPhoneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 6,
+  },
+  heroPhoneText: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: "rgba(255,255,255,0.9)",
+  },
   heroTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
