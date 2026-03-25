@@ -24,6 +24,7 @@ import Salon from "@/pages/salon";
 import Paket from "@/pages/paket";
 import AddressBook from "@/pages/address-book";
 import RestaurantsPage from "@/pages/restaurants";
+import CourierMap from "@/pages/courier-map";
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/orders" component={Orders} />
         <Route path="/accounting" component={Accounting} />
         <Route path="/courier-stats" component={CourierStats} />
+        <Route path="/courier-map" component={CourierMap} />
         <Route path="/menu" component={Menu} />
         <Route path="/couriers" component={Couriers} />
         <Route path="/cost-table" component={CostTable} />

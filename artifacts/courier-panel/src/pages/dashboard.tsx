@@ -106,6 +106,10 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
   const [newOrderAlert, setNewOrderAlert] = useState(false);
   const [restaurantOpen, setRestaurantOpen] = useState<boolean | null>(null);
 
+  // GPS Konum Takibi
+  const [gpsStatus, setGpsStatus] = useState<"idle" | "active" | "error">("idle");
+  const gpsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   // Geçmiş panel
   const [showHistory, setShowHistory] = useState(false);
   const [historyOrders, setHistoryOrders] = useState<Order[]>([]);
@@ -334,6 +338,41 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
     }
   }, [pendingNotifs, activeNotif]);
 
+  // GPS konum takibi — her 15 saniyede bir sunucuya gönder
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setGpsStatus("error");
+      return;
+    }
+
+    const sendLocation = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setGpsStatus("active");
+          fetch(`${API}/couriers/${courier.id}/location`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy,
+            }),
+          }).catch(() => {});
+        },
+        () => setGpsStatus("error"),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+      );
+    };
+
+    sendLocation();
+    const interval = setInterval(sendLocation, 15000);
+    gpsIntervalRef.current = interval;
+
+    return () => {
+      if (gpsIntervalRef.current) clearInterval(gpsIntervalRef.current);
+    };
+  }, [courier.id]);
+
   const formatTime = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -525,7 +564,17 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
             </div>
             <div>
               <p className="font-bold text-sm">{courier.firstName} {courier.lastName}</p>
-              <p className="text-xs text-muted-foreground">{formatPhone(courier.phone)}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs text-muted-foreground">{formatPhone(courier.phone)}</p>
+                <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                  gpsStatus === "active" ? "bg-green-500/15 text-green-600" :
+                  gpsStatus === "error"  ? "bg-red-500/15 text-red-500" :
+                  "bg-secondary text-muted-foreground"
+                }`}>
+                  <Navigation className={`w-2.5 h-2.5 ${gpsStatus === "active" ? "animate-pulse" : ""}`} />
+                  {gpsStatus === "active" ? "GPS" : gpsStatus === "error" ? "GPS Hata" : "GPS..."}
+                </span>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-1">

@@ -234,6 +234,14 @@ export const phoneVerificationsTable = pgTable("phone_verifications", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const courierLocationsTable = pgTable("courier_locations", {
+  courierId: integer("courier_id").primaryKey().references(() => couriersTable.id),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+  accuracy: real("accuracy"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export type Restaurant = typeof restaurantsTable.$inferSelect;
 export type OrderMessage = typeof orderMessagesTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;

@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
@@ -25,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
   { href: "/personnel", label: "Muhasebe", icon: UserCog },
   { href: "/couriers", label: "Kurye Muhasebe", icon: Bike },
+  { href: "/courier-map", label: "Kurye Haritası", icon: MapPin },
   { href: "/messages", label: "Mesajlar", icon: MessageSquare },
   { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
   { href: "/working-hours", label: "Çalışma Saatleri", icon: Clock },

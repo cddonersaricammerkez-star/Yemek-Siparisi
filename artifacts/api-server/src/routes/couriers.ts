@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, couriersTable, ordersTable, cashCollectionsTable, cashCollectionCodesTable, courierRatingsTable, courierNotificationsTable, courierNotificationReadsTable, courierTransfersTable } from "@workspace/db";
+import { db, couriersTable, ordersTable, cashCollectionsTable, cashCollectionCodesTable, courierRatingsTable, courierNotificationsTable, courierNotificationReadsTable, courierTransfersTable, courierLocationsTable } from "@workspace/db";
 import { eq, desc, gte, lt, and } from "drizzle-orm";
 import { z } from "zod";
 
@@ -356,6 +356,49 @@ router.post("/couriers/redeem-collection-code", async (req, res) => {
       .returning();
 
     res.json({ success: true, collection, amount: codeRow.amount, paymentType: codeRow.paymentType });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// GET /api/couriers/locations — tüm kuryelerin son konumu (admin harita)
+router.get("/couriers/locations", async (_req, res) => {
+  try {
+    const locs = await db
+      .select({
+        courierId: courierLocationsTable.courierId,
+        lat: courierLocationsTable.lat,
+        lng: courierLocationsTable.lng,
+        accuracy: courierLocationsTable.accuracy,
+        updatedAt: courierLocationsTable.updatedAt,
+        firstName: couriersTable.firstName,
+        lastName: couriersTable.lastName,
+        isActive: couriersTable.isActive,
+      })
+      .from(courierLocationsTable)
+      .innerJoin(couriersTable, eq(courierLocationsTable.courierId, couriersTable.id));
+    res.json(locs);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// PUT /api/couriers/:id/location — kurye konum güncelle
+router.put("/couriers/:id/location", async (req, res) => {
+  try {
+    const courierId = parseInt(req.params.id);
+    const { lat, lng, accuracy } = req.body as { lat: number; lng: number; accuracy?: number };
+    if (!lat || !lng) return res.status(400).json({ error: "lat ve lng gerekli" });
+
+    await db
+      .insert(courierLocationsTable)
+      .values({ courierId, lat, lng, accuracy: accuracy ?? null, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: courierLocationsTable.courierId,
+        set: { lat, lng, accuracy: accuracy ?? null, updatedAt: new Date() },
+      });
+
+    res.json({ ok: true });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
