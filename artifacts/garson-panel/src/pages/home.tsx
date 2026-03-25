@@ -60,6 +60,8 @@ export default function Home() {
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
   const printItemsRef = useRef<OrderItem[]>([]);
   const printTableRef = useRef<number | null>(null);
+  // Garsonun açtığı masa DB'ye kaydedildiyse true — sadece o zaman admin kapatınca auto-close yapıyoruz
+  const tableCommittedRef = useRef(false);
 
   const showToast = useCallback((msg: string, type: "ok" | "err" = "ok") => {
     setToast({ msg, type });
@@ -100,23 +102,23 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [fetchTables, fetchMenu]);
 
-  // Admin masayı kapatınca overlay'i kapat
+  // Admin masayı kapatınca overlay'i kapat — sadece sipariş DB'ye kaydedildikten sonra izle
   useEffect(() => {
-    if (overlay.mode === "ordering" || overlay.mode === "success") {
-      const tableNum = overlay.mode === "ordering" ? overlay.tableNum : overlay.tableNum;
-      const stillActive = activeTables.some(t => t.tableNumber === tableNum);
-      if (!stillActive && overlay.mode === "ordering") {
-        // Masa kapandı, overlay'den çık
+    if (overlay.mode === "ordering" && tableCommittedRef.current) {
+      const stillActive = activeTables.some(t => t.tableNumber === overlay.tableNum);
+      if (!stillActive) {
         setOverlay({ mode: "closed" });
         setPendingItems([]);
+        tableCommittedRef.current = false;
       }
     }
-  }, [activeTables, overlay]);
+  }, [activeTables]); // overlay bağımlılığı YOK — sadece activeTables değişince çalışır
 
   function handleTableClick(num: number) {
     const isActive = activeTables.some(t => t.tableNumber === num);
     setSelectedCategory("Tümü");
     setPendingItems([]);
+    tableCommittedRef.current = isActive; // Aktif masada zaten DB'de kayıtlı
     if (isActive) {
       setOverlay({ mode: "ordering", tableNum: num });
     } else {
@@ -178,6 +180,7 @@ export default function Home() {
       if (!r.ok) throw new Error();
       const sentItems = [...pendingItems];
       setPendingItems([]);
+      tableCommittedRef.current = true; // Sipariş DB'ye kaydedildi, artık admin kapanışını izle
       await fetchTables(true);
       setOverlay({ mode: "success", tableNum, itemsSent: sentItems });
       setTimeout(() => window.print(), 150);
