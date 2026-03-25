@@ -171,8 +171,8 @@ export default function RestaurantScreen() {
         <MarqueeText
           text={marqueeText}
           backgroundColor="#E64A19"
-          textColor="rgba(255,255,255,0.95)"
-          fontSize={12}
+          textColor="#1A1A1A"
+          fontSize={14}
           speed={50}
         />
       ) : null}
