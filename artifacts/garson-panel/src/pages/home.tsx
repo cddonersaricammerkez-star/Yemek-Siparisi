@@ -183,7 +183,6 @@ export default function Home() {
       tableCommittedRef.current = true; // Sipariş DB'ye kaydedildi, artık admin kapanışını izle
       await fetchTables(true);
       setOverlay({ mode: "success", tableNum, itemsSent: sentItems });
-      setTimeout(() => window.print(), 150);
     } catch {
       showToast("Sipariş gönderilemedi", "err");
     } finally {
