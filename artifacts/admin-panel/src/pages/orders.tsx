@@ -360,6 +360,9 @@ export default function Orders() {
   const [manualNote, setManualNote] = useState("");
   const [manualScheduledTime, setManualScheduledTime] = useState("");
   const [manualPicked, setManualPicked] = useState<Record<number, number>>({});
+  const [manualCart, setManualCart] = useState<{menuItemId: number; name: string; price: number; quantity: number; options?: string[]}[]>([]);
+  const [manualOptionsModal, setManualOptionsModal] = useState<{item: any; selectedOptions: string[]} | null>(null);
+  const [manualMenuOptions, setManualMenuOptions] = useState<{id: number; name: string}[]>([]);
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
@@ -732,13 +735,17 @@ export default function Orders() {
     setManualNote("");
     setManualScheduledTime("");
     setManualPicked({});
+    setManualCart([]);
     setManualOrderOpen(true);
-    if (manualMenuItems.length === 0) {
-      setManualMenuLoading(true);
-      const data = await fetch(`/api/menu-items?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => []);
-      setManualMenuItems(Array.isArray(data) ? data : []);
-      setManualMenuLoading(false);
-    }
+    const fetchMenu = manualMenuItems.length === 0
+      ? fetch(`/api/menu-items?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => [])
+      : Promise.resolve(null);
+    const fetchOpts = fetch(`/api/menu-options?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => []);
+    if (manualMenuItems.length === 0) setManualMenuLoading(true);
+    const [menuData, optsData] = await Promise.all([fetchMenu, fetchOpts]);
+    if (menuData !== null) setManualMenuItems(Array.isArray(menuData) ? menuData : []);
+    setManualMenuOptions(Array.isArray(optsData) ? optsData.filter((o: any) => o.isActive) : []);
+    setManualMenuLoading(false);
   };
 
   const adjustManualPick = (menuItemId: number, delta: number) => {
@@ -747,6 +754,48 @@ export default function Orders() {
       const next = Math.max(0, current + delta);
       if (next === 0) { const { [menuItemId]: _, ...rest } = prev; return rest; }
       return { ...prev, [menuItemId]: next };
+    });
+  };
+
+  const openManualItemModal = (item: any) => {
+    setManualOptionsModal({ item, selectedOptions: [] });
+  };
+
+  const toggleManualOption = (optName: string) => {
+    setManualOptionsModal(prev => {
+      if (!prev) return prev;
+      const has = prev.selectedOptions.includes(optName);
+      return { ...prev, selectedOptions: has ? prev.selectedOptions.filter(o => o !== optName) : [...prev.selectedOptions, optName] };
+    });
+  };
+
+  const confirmManualItemAdd = () => {
+    if (!manualOptionsModal) return;
+    const { item, selectedOptions } = manualOptionsModal;
+    const price = item.discountedPrice ?? item.price;
+    setManualCart(prev => {
+      const idx = prev.findIndex(c => c.menuItemId === item.id && JSON.stringify(c.options ?? []) === JSON.stringify(selectedOptions));
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
+        return next;
+      }
+      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: 1, options: selectedOptions.length > 0 ? selectedOptions : undefined }];
+    });
+    setManualPicked(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 0) + 1 }));
+    setManualOptionsModal(null);
+  };
+
+  const removeManualCartItem = (idx: number) => {
+    setManualCart(prev => {
+      const removed = prev[idx];
+      const next = prev.filter((_, i) => i !== idx);
+      setManualPicked(p => {
+        const total = next.filter(c => c.menuItemId === removed.menuItemId).reduce((s, c) => s + c.quantity, 0);
+        if (total === 0) { const { [removed.menuItemId]: _, ...rest } = p; return rest; }
+        return { ...p, [removed.menuItemId]: total };
+      });
+      return next;
     });
   };
 
@@ -759,9 +808,7 @@ export default function Orders() {
       toast({ title: "Geçersiz telefon", description: "En az 10 haneli telefon numarası girin.", variant: "destructive" });
       return;
     }
-    const items = manualMenuItems
-      .filter(m => (manualPicked[m.id] ?? 0) > 0)
-      .map(m => ({ menuItemId: m.id, quantity: manualPicked[m.id], name: m.name, price: m.discountedPrice ?? m.price }));
+    const items = manualCart;
     if (items.length === 0) {
       toast({ title: "Ürün seçin", description: "En az bir ürün eklemelisiniz.", variant: "destructive" });
       return;
@@ -2046,35 +2093,30 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     </div>
 
                     {/* Selected items summary */}
-                    {(() => {
-                      const selectedItems = manualMenuItems.filter((m: any) => (manualPicked[m.id] ?? 0) > 0);
-                      if (selectedItems.length === 0) return null;
-                      return (
-                        <div className="mt-auto pt-3 border-t border-border space-y-1">
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Sepet</p>
-                          {selectedItems.map((m: any) => {
-                            const qty = manualPicked[m.id];
-                            const price = m.discountedPrice ?? m.price;
-                            return (
-                              <div key={m.id} className="flex items-center gap-1.5 text-xs">
-                                <span className="w-5 h-5 rounded-md bg-primary/10 text-primary font-bold flex items-center justify-center flex-shrink-0">{qty}</span>
-                                <span className="flex-1 truncate text-foreground">{m.name}</span>
-                                <button onClick={() => adjustManualPick(m.id, -qty)} className="w-4 h-4 flex items-center justify-center rounded text-muted-foreground hover:text-destructive transition-colors">
-                                  <X className="w-3 h-3" />
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      );
-                    })()}
+                    {manualCart.length > 0 && (
+                      <div className="mt-auto pt-3 border-t border-border space-y-1 overflow-y-auto max-h-40">
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Sepet</p>
+                        {manualCart.map((c, idx) => (
+                          <div key={idx} className="flex items-start gap-1.5 text-xs">
+                            <span className="w-5 h-5 rounded-md bg-primary/10 text-primary font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{c.quantity}</span>
+                            <div className="flex-1 min-w-0">
+                              <span className="truncate text-foreground block">{c.name}</span>
+                              {c.options && c.options.length > 0 && (
+                                <span className="text-[9px] text-primary/80">{c.options.join(", ")}</span>
+                              )}
+                            </div>
+                            <button onClick={() => removeManualCartItem(idx)} className="w-4 h-4 flex items-center justify-center rounded text-muted-foreground hover:text-destructive transition-colors flex-shrink-0">
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Submit */}
                     <div className="mt-auto pt-3 border-t border-border space-y-1.5">
                       {(() => {
-                        const total = manualMenuItems
-                          .filter((m: any) => (manualPicked[m.id] ?? 0) > 0)
-                          .reduce((s, m: any) => s + (m.discountedPrice ?? m.price) * manualPicked[m.id], 0);
+                        const total = manualCart.reduce((s, c) => s + c.price * c.quantity, 0);
                         return total > 0 ? (
                           <div className="flex justify-between text-sm font-bold text-foreground px-0.5">
                             <span>Toplam</span>
@@ -2132,7 +2174,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                                   return (
                                     <button
                                       key={item.id}
-                                      onClick={() => adjustManualPick(item.id, 1)}
+                                      onClick={() => openManualItemModal(item)}
                                       className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all active:scale-95 ${
                                         qty > 0
                                           ? "bg-primary/8 border-primary/30 shadow-sm"
@@ -2164,6 +2206,60 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
           </>
         )}
       </AnimatePresence>
+
+      {/* Manual Order — Item Options Mini Modal */}
+      {manualOptionsModal && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setManualOptionsModal(null)} />
+          <div className="relative z-10 bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <div>
+                <p className="font-bold text-foreground">{manualOptionsModal.item.name}</p>
+                <p className="text-sm text-primary font-semibold mt-0.5">{formatCurrency(manualOptionsModal.item.discountedPrice ?? manualOptionsModal.item.price)}</p>
+              </div>
+              <button onClick={() => setManualOptionsModal(null)} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors">
+                <X className="w-4 h-4 text-muted-foreground" />
+              </button>
+            </div>
+            <div className="px-5 py-4 space-y-4">
+              {manualMenuOptions.length > 0 && (
+                <div>
+                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2.5">Opsiyonlar</p>
+                  <div className="flex flex-wrap gap-2">
+                    {manualMenuOptions.map(opt => {
+                      const sel = manualOptionsModal.selectedOptions.includes(opt.name);
+                      return (
+                        <button
+                          key={opt.id}
+                          onClick={() => toggleManualOption(opt.name)}
+                          className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${sel ? "bg-primary text-white border-primary shadow-sm" : "bg-secondary border-border text-foreground hover:border-primary/40"}`}
+                        >
+                          {opt.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {manualMenuOptions.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-2">Tanımlı opsiyon yok</p>
+              )}
+            </div>
+            <div className="px-5 pb-5 flex gap-2">
+              <button onClick={() => setManualOptionsModal(null)} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-secondary transition-colors">
+                Vazgeç
+              </button>
+              <button
+                onClick={confirmManualItemAdd}
+                className="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors active:scale-95 flex items-center justify-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                Sepete Ekle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add Items Modal */}
       <AnimatePresence>

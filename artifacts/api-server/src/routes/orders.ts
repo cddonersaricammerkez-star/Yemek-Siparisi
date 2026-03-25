@@ -10,6 +10,8 @@ const orderItemSchema = z.object({
   quantity: z.number().int().min(1),
   name: z.string(),
   price: z.number().positive(),
+  note: z.string().optional(),
+  options: z.array(z.string()).optional(),
 });
 
 const createOrderSchema = z.object({
