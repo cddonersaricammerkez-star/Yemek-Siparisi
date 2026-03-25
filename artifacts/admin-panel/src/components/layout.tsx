@@ -688,7 +688,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
 
       {/* Müşteri Uygulaması QR Kod Modal */}
       {showCustomerQR && (() => {
-        const customerUrl = `${window.location.origin}/mobile/`;
+        const customerUrl = `${window.location.origin}/`;
         return (
           <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
             <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setShowCustomerQR(false)} />
