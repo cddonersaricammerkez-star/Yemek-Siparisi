@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,10 +12,13 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+
+const cdLogoImg = require("../assets/images/cd-logo.jpeg");
 
 const C = Colors.light;
 
@@ -65,11 +69,11 @@ export default function HomeScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       {/* Üst turuncu band */}
-      <View style={[styles.heroBand, { paddingTop: insets.top + 48 }]}>
+      <View style={[styles.heroBand, { paddingTop: insets.top + 36 }]}>
         <View style={styles.logoBox}>
-          <Text style={styles.logoText}>ÇD</Text>
+          <Image source={cdLogoImg} style={styles.logoImg} resizeMode="cover" />
         </View>
-        <Text style={styles.brandName}>ÇD Döner GO</Text>
+        <Text style={styles.brandName}>ÇD - GO</Text>
         <Text style={styles.brandTagline}>Lezzetin adresi kapınızda</Text>
       </View>
 
@@ -140,19 +144,17 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   logoBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    overflow: "hidden",
     marginBottom: 14,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.35)",
   },
-  logoText: {
-    fontSize: 32,
-    fontFamily: "Inter_700Bold",
-    color: "#fff",
-    letterSpacing: 1,
+  logoImg: {
+    width: 88,
+    height: 88,
   },
   brandName: {
     fontSize: 26,

@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -18,6 +19,8 @@ import Colors from "@/constants/colors";
 import { useCart } from "@/context/CartContext";
 import { useGetRestaurant } from "@workspace/api-client-react";
 import type { MenuItem } from "@workspace/api-client-react";
+
+const cdLogoImg = require("../../assets/images/cd-logo.jpeg");
 
 const C = Colors.light;
 
@@ -127,7 +130,7 @@ export default function RestaurantScreen() {
         {/* Restoran Başlığı */}
         <View style={styles.heroContent}>
           <View style={styles.heroLogo}>
-            <Text style={styles.heroLogoText}>ÇD</Text>
+            <Image source={cdLogoImg} style={styles.heroLogoImg} resizeMode="cover" />
           </View>
           <Text style={styles.heroTitle}>{restaurant.name}</Text>
           {restaurant.description ? (
@@ -297,15 +300,15 @@ const styles = StyleSheet.create({
   heroBadgeText: { color: C.tint, fontSize: 10, fontFamily: "Inter_700Bold" },
   heroContent: { alignItems: "center" },
   heroLogo: {
-    width: 64,
-    height: 64,
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    overflow: "hidden",
     marginBottom: 12,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.35)",
   },
-  heroLogoText: { fontSize: 24, fontFamily: "Inter_700Bold", color: "#fff", letterSpacing: 1 },
+  heroLogoImg: { width: 72, height: 72 },
   heroTitle: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
