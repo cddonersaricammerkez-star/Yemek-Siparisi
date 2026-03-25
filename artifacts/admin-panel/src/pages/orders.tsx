@@ -355,10 +355,12 @@ export default function Orders() {
   const [manualAddress, setManualAddress] = useState("");
   const [manualPayment, setManualPayment] = useState<"cash" | "card">("cash");
   const [manualNote, setManualNote] = useState("");
+  const [manualScheduledTime, setManualScheduledTime] = useState("");
   const [manualPicked, setManualPicked] = useState<Record<number, number>>({});
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
+  const scheduledPrintTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seenRejectedIds = useRef<Set<number>>(new Set());
   const seenMsgOrderIds = useRef<Set<number>>(new Set());
   const seenAutoApprovedIds = useRef<Set<number>>(new Set());
@@ -725,6 +727,7 @@ export default function Orders() {
     setManualAddress("");
     setManualPayment("cash");
     setManualNote("");
+    setManualScheduledTime("");
     setManualPicked({});
     setManualOrderOpen(true);
     if (manualMenuItems.length === 0) {
@@ -784,8 +787,25 @@ export default function Orders() {
       const created = await res.json();
       setManualOrderOpen(false);
       refetch();
-      setTimeout(() => printOrder(created), 400);
-      toast({ title: "Sipariş oluşturuldu", description: `#${created.monthlyNumber ?? created.id} numaralı sipariş eklendi.` });
+      const orderLabel = `#${created.monthlyNumber ?? created.id}`;
+      if (manualScheduledTime) {
+        const [h, m] = manualScheduledTime.split(":").map(Number);
+        const target = new Date();
+        target.setHours(h, m, 0, 0);
+        const delay = target.getTime() - Date.now();
+        if (delay > 0) {
+          const tid = setTimeout(() => printOrder(created), delay);
+          scheduledPrintTimers.current.push(tid);
+          toast({ title: `${orderLabel} oluşturuldu`, description: `Yazıcı ${manualScheduledTime}'da otomatik tetiklenecek` });
+        } else {
+          // Belirtilen saat geçmişse hemen yazdır
+          setTimeout(() => printOrder(created), 400);
+          toast({ title: `${orderLabel} oluşturuldu`, description: "Belirtilen saat geçmişti — hemen yazdırıldı." });
+        }
+      } else {
+        setTimeout(() => printOrder(created), 400);
+        toast({ title: "Sipariş oluşturuldu", description: `${orderLabel} numaralı sipariş eklendi.` });
+      }
       setTimeout(() => setSelectedOrder(created), 300);
     } catch {
       toast({ title: "Hata", description: "Bağlantı hatası.", variant: "destructive" });
@@ -1964,6 +1984,33 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       />
                     </div>
 
+                    {/* Zamanlama */}
+                    <div>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Zamanlama</p>
+                      <div className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border bg-secondary/30 transition-all ${manualScheduledTime ? "border-amber-400/60 bg-amber-500/5" : "border-border focus-within:border-amber-400/50"}`}>
+                        <Timer className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                        <input
+                          type="time"
+                          value={manualScheduledTime}
+                          onChange={e => setManualScheduledTime(e.target.value)}
+                          className="flex-1 bg-transparent text-sm text-foreground outline-none min-w-0 [color-scheme:dark]"
+                        />
+                        {manualScheduledTime && (
+                          <button
+                            onClick={() => setManualScheduledTime("")}
+                            className="w-4 h-4 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      {manualScheduledTime && (
+                        <p className="mt-1 text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                          Yazıcı {manualScheduledTime}'da otomatik tetiklenecek
+                        </p>
+                      )}
+                    </div>
+
                     {/* Payment */}
                     <div>
                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Ödeme</p>
@@ -2024,10 +2071,20 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       <button
                         onClick={submitManualOrder}
                         disabled={manualSubmitting}
-                        className="w-full py-2.5 rounded-xl bg-primary text-white font-bold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
+                        className={`w-full py-2.5 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 ${manualScheduledTime ? "bg-amber-500 hover:bg-amber-600" : "bg-primary hover:bg-primary/90"}`}
                       >
-                        {manualSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
-                        {manualSubmitting ? "Oluşturuluyor..." : "Oluştur & Yazdır"}
+                        {manualSubmitting
+                          ? <Loader2 className="w-4 h-4 animate-spin" />
+                          : manualScheduledTime
+                          ? <Timer className="w-4 h-4" />
+                          : <Printer className="w-4 h-4" />
+                        }
+                        {manualSubmitting
+                          ? "Oluşturuluyor..."
+                          : manualScheduledTime
+                          ? `Oluştur · ${manualScheduledTime}'da Yaz`
+                          : "Oluştur & Yazdır"
+                        }
                       </button>
                     </div>
                   </div>
