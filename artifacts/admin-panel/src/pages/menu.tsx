@@ -196,14 +196,7 @@ export default function Menu() {
         body: JSON.stringify({ restaurantId, category, available: targetAvailable }),
       });
       if (!res.ok) throw new Error();
-      // Cache'i anında güncelle — yeniden fetch'i beklemeden UI değişsin
-      const queryKey = getListMenuItemsQueryKey({ restaurantId });
-      queryClient.setQueryData(queryKey, (old: any[] | undefined) => {
-        if (!old) return old;
-        return old.map(item =>
-          item.category === category ? { ...item, available: targetAvailable } : item
-        );
-      });
+      await queryClient.invalidateQueries({ queryKey: getListMenuItemsQueryKey({ restaurantId }) });
       toast({ title: targetAvailable ? `"${category}" ürünleri aktif edildi` : `"${category}" ürünleri pasif edildi` });
     } catch {
       toast({ title: "Hata", description: "Durum güncellenemedi.", variant: "destructive" });
