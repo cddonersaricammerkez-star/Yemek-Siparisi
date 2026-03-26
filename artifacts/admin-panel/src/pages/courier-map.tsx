@@ -122,6 +122,18 @@ function AutoFitBounds({ locations }: { locations: CourierWithLocation[] }) {
   return null;
 }
 
+function FlyToMarker({ locations, selectedId }: { locations: CourierWithLocation[]; selectedId: number | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (selectedId === null) return;
+    const loc = locations.find(l => l.courierId === selectedId);
+    if (loc) {
+      map.flyTo([loc.lat, loc.lng], 17, { duration: 1.2 });
+    }
+  }, [selectedId, locations, map]);
+  return null;
+}
+
 function minutesAgo(dateStr: string): string {
   const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000);
   if (diff < 1) return "Az önce";
@@ -139,6 +151,7 @@ export default function CourierMap() {
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null);
 
   const fetchLocations = async () => {
     try {
@@ -217,6 +230,7 @@ export default function CourierMap() {
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               />
               <AutoFitBounds locations={withLocation} />
+              <FlyToMarker locations={withLocation} selectedId={selectedCourierId} />
               {withLocation.map((loc) => {
                 const online = isOnline(loc.updatedAt);
                 const name = `${loc.firstName} ${loc.lastName}`;
@@ -310,7 +324,11 @@ export default function CourierMap() {
                   const online = isOnline(loc.updatedAt);
                   const hasGps = loc.lat !== null;
                   return (
-                    <div key={loc.courierId} className="px-4 py-3 hover:bg-secondary/20 transition-colors">
+                    <div
+                      key={loc.courierId}
+                      onClick={() => { if (hasGps) setSelectedCourierId(loc.courierId); }}
+                      className={`px-4 py-3 transition-colors ${hasGps ? "cursor-pointer hover:bg-primary/10 active:bg-primary/20" : "hover:bg-secondary/20"} ${selectedCourierId === loc.courierId ? "bg-primary/10 border-l-2 border-primary" : ""}`}
+                    >
                       <div className="flex items-center gap-3">
                         <div
                           className="w-9 h-9 rounded-full flex items-center justify-center text-sm flex-shrink-0"
@@ -358,7 +376,7 @@ export default function CourierMap() {
             <div className="px-4 py-2.5 border-t border-border bg-green-500/5">
               <div className="flex items-center gap-2 text-xs text-green-700 font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                15 saniyede bir güncelleniyor
+                10 saniyede bir güncelleniyor
               </div>
             </div>
           )}
