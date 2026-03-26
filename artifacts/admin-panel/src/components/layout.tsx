@@ -32,12 +32,12 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/address-book", label: "Adres Bilgileri", icon: BookUser },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
   {
-    label: "Ön Muhasebe",
+    label: "Muhasebe",
     icon: PieChart,
     children: [
       { href: "/accounting", label: "Raporlar", icon: PieChart },
       { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
-      { href: "/personnel", label: "Muhasebe", icon: UserCog },
+      { href: "/personnel", label: "Personel", icon: UserCog },
     ],
   },
   {
