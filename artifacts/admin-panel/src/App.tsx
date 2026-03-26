@@ -12,6 +12,7 @@ import Dashboard from "@/pages/dashboard";
 import Orders from "@/pages/orders";
 import Accounting from "@/pages/accounting";
 import CourierStats from "@/pages/courier-stats";
+import ManualTask from "@/pages/manual-task";
 import Menu from "@/pages/menu";
 import Couriers from "@/pages/couriers";
 import WorkingHours from "@/pages/working-hours";
@@ -40,6 +41,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/orders" component={Orders} />
         <Route path="/accounting" component={Accounting} />
         <Route path="/courier-stats" component={CourierStats} />
+        <Route path="/manual-task" component={ManualTask} />
         <Route path="/courier-map" component={CourierMap} />
         <Route path="/menu" component={Menu} />
         <Route path="/couriers" component={Couriers} />
