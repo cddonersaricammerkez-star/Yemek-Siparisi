@@ -2051,7 +2051,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 {/* Body: two-column */}
                 <div className="flex flex-1 min-h-0">
                   {/* Left: Customer info */}
-                  <div className="w-64 flex-shrink-0 border-r border-border flex flex-col p-4 gap-3">
+                  <div className="w-80 flex-shrink-0 border-r border-border flex flex-col p-4 gap-3">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Müşteri</p>
 
                     <div className="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
@@ -2061,7 +2061,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         value={manualPhone}
                         onChange={e => setManualPhone(formatPhone(e.target.value))}
                         placeholder=""
-                        className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none min-w-0"
+                        className="flex-1 bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground outline-none min-w-0"
                       />
                     </div>
 
@@ -2078,7 +2078,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           onFocus={() => { if (addrSuggestions.length > 0) setAddrDropdownOpen(true); }}
                           placeholder="Teslimat adresi"
                           rows={3}
-                          className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none min-w-0"
+                          className="flex-1 bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none min-w-0"
                         />
                       </div>
                       {addrDropdownOpen && addrSuggestions.length > 0 && (
@@ -2109,7 +2109,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         onChange={e => setManualNote(e.target.value)}
                         placeholder="Not (opsiyonel)"
                         rows={2}
-                        className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none min-w-0"
+                        className="flex-1 bg-transparent text-sm font-medium text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none min-w-0"
                       />
                     </div>
 
