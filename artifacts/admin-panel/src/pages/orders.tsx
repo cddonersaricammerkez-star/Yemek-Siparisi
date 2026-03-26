@@ -366,11 +366,15 @@ export default function Orders() {
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
+  const [addrSuggestions, setAddrSuggestions] = useState<any[]>([]);
+  const [addrDropdownOpen, setAddrDropdownOpen] = useState(false);
   const scheduledPrintTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seenRejectedIds = useRef<Set<number>>(new Set());
   const seenMsgOrderIds = useRef<Set<number>>(new Set());
   const seenAutoApprovedIds = useRef<Set<number>>(new Set());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const addrDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const addrContainerRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const couriers = useCouriers();
 
@@ -383,6 +387,44 @@ export default function Orders() {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  const searchAddress = useCallback(async (q: string) => {
+    if (q.trim().length < 2) { setAddrSuggestions([]); setAddrDropdownOpen(false); return; }
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + " Sarıçam Adana")}&format=json&addressdetails=1&limit=7&countrycodes=tr`,
+        { headers: { "Accept-Language": "tr" } }
+      );
+      const data = await res.json();
+      setAddrSuggestions(data);
+      setAddrDropdownOpen(data.length > 0);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (addrContainerRef.current && !addrContainerRef.current.contains(e.target as Node)) {
+        setAddrDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  const formatAddrDisplay = (item: any) => {
+    const a = item.address ?? {};
+    return [a.road, a.house_number, a.neighbourhood || a.suburb || a.quarter, a.city_district || a.district]
+      .filter(Boolean).join(", ");
+  };
+
+  const formatAddrFill = (item: any) => {
+    const a = item.address ?? {};
+    const road = a.road ?? "";
+    const no = a.house_number ? ` No:${a.house_number}` : "";
+    const hood = a.neighbourhood || a.suburb || a.quarter || "";
+    const district = a.city_district || a.district || "";
+    return [road + no, hood, district].filter(Boolean).join(", ");
+  };
 
   const handleDeleteOrder = async (id: number) => {
     setDeletingId(id);
@@ -2023,15 +2065,41 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       />
                     </div>
 
-                    <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
-                      <MapPin className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
-                      <textarea
-                        value={manualAddress}
-                        onChange={e => setManualAddress(e.target.value)}
-                        placeholder="Teslimat adresi"
-                        rows={3}
-                        className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none min-w-0"
-                      />
+                    <div ref={addrContainerRef} className="relative">
+                      <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
+                        <MapPin className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                        <textarea
+                          value={manualAddress}
+                          onChange={e => {
+                            setManualAddress(e.target.value);
+                            if (addrDebounceRef.current) clearTimeout(addrDebounceRef.current);
+                            addrDebounceRef.current = setTimeout(() => searchAddress(e.target.value), 400);
+                          }}
+                          onFocus={() => { if (addrSuggestions.length > 0) setAddrDropdownOpen(true); }}
+                          placeholder="Teslimat adresi"
+                          rows={3}
+                          className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none resize-none min-w-0"
+                        />
+                      </div>
+                      {addrDropdownOpen && addrSuggestions.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full mt-1 bg-popover border border-border rounded-xl shadow-xl z-[999] max-h-52 overflow-y-auto">
+                          {addrSuggestions.map((s, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onMouseDown={e => {
+                                e.preventDefault();
+                                setManualAddress(formatAddrFill(s));
+                                setAddrDropdownOpen(false);
+                                setAddrSuggestions([]);
+                              }}
+                              className="w-full text-left px-3 py-2.5 text-xs hover:bg-primary/10 transition-colors border-b border-border last:border-0 leading-snug"
+                            >
+                              <span className="font-medium text-foreground">{formatAddrDisplay(s)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
