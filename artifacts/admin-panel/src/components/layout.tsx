@@ -83,7 +83,7 @@ function NavList({
       {NAV_ENTRIES.map((entry, idx) => {
         if (isGroup(entry)) {
           const anyChildActive = entry.children.some(c => c.href === location);
-          const open = openGroups[entry.label] || anyChildActive;
+          const open = openGroups[entry.label] ?? anyChildActive;
           return (
             <div key={`group-${idx}`}>
               <button
