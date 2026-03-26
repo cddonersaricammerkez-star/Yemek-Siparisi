@@ -109,6 +109,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
   // GPS Konum Takibi
   const [gpsStatus, setGpsStatus] = useState<"idle" | "active" | "error">("idle");
   const gpsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [isHidden, setIsHidden] = useState(false);
 
   // Geçmiş panel
   const [showHistory, setShowHistory] = useState(false);
@@ -331,40 +332,112 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
     }
   }, [pendingNotifs, activeNotif]);
 
-  // GPS konum takibi — her 15 saniyede bir sunucuya gönder
+  // GPS konum takibi — watchPosition + Service Worker + Wake Lock
   useEffect(() => {
     if (!navigator.geolocation) {
       setGpsStatus("error");
       return;
     }
 
-    const sendLocation = () => {
+    // Konumu Service Worker üzerinden API'ye gönder (arka planda çalışır)
+    const sendToSW = (lat: number, lng: number, accuracy: number) => {
+      const location = { lat, lng, accuracy };
+      const sw = navigator.serviceWorker?.controller;
+      if (sw) {
+        sw.postMessage({ type: "LOCATION_UPDATE", location, courierId: courier.id });
+        // Background Sync kaydı (Chrome Android PWA için)
+        navigator.serviceWorker.ready.then((reg) => {
+          (reg as any).sync?.register("location-sync").catch(() => {});
+        }).catch(() => {});
+      } else {
+        // SW henüz hazır değilse doğrudan gönder
+        fetch(`${API}/couriers/${courier.id}/location`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(location),
+        }).catch(() => {});
+      }
+    };
+
+    // Wake Lock — kurye aktifken ekranın kapanmasını engelle
+    let wakeLock: WakeLockSentinel | null = null;
+    const acquireWakeLock = async () => {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await (navigator as any).wakeLock.request("screen");
+        }
+      } catch (_) {}
+    };
+    acquireWakeLock();
+
+    // watchPosition: konum her değiştiğinde otomatik tetiklenir
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setGpsStatus("active");
+        sendToSW(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      },
+      () => setGpsStatus("error"),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+
+    // Yedek interval — durağan telefon için 30 saniyede bir zorunlu güncelleme
+    const fallbackInterval = setInterval(() => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           setGpsStatus("active");
-          fetch(`${API}/couriers/${courier.id}/location`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-              accuracy: pos.coords.accuracy,
-            }),
-          }).catch(() => {});
+          sendToSW(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
         },
-        () => setGpsStatus("error"),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+        () => {},
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
       );
-    };
-
-    sendLocation();
-    const interval = setInterval(sendLocation, 15000);
-    gpsIntervalRef.current = interval;
+    }, 30000);
+    gpsIntervalRef.current = fallbackInterval;
 
     return () => {
+      navigator.geolocation.clearWatch(watchId);
       if (gpsIntervalRef.current) clearInterval(gpsIntervalRef.current);
+      wakeLock?.release().catch(() => {});
     };
   }, [courier.id]);
+
+  // Sayfa arka plana geçince SW'a keepalive ping at
+  useEffect(() => {
+    let keepaliveInterval: ReturnType<typeof setInterval> | null = null;
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        setIsHidden(true);
+        // Arka planda her 25 saniyede SW'a keepalive + son konum gönder
+        keepaliveInterval = setInterval(() => {
+          const sw = navigator.serviceWorker?.controller;
+          if (sw) {
+            const ch = new MessageChannel();
+            sw.postMessage({ type: "KEEPALIVE" }, [ch.port2]);
+          }
+          // Background Sync tekrar kaydet
+          navigator.serviceWorker?.ready.then((reg) => {
+            (reg as any).sync?.register("location-sync").catch(() => {});
+          }).catch(() => {});
+        }, 25000);
+      } else {
+        setIsHidden(false);
+        if (keepaliveInterval) {
+          clearInterval(keepaliveInterval);
+          keepaliveInterval = null;
+        }
+        // Wake Lock'u yeniden al (ekran kapanıp açılmış olabilir)
+        if ("wakeLock" in navigator) {
+          (navigator as any).wakeLock.request("screen").catch(() => {});
+        }
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (keepaliveInterval) clearInterval(keepaliveInterval);
+    };
+  }, []);
 
   const formatTime = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -506,6 +579,13 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
 
   return (
     <div className="min-h-screen bg-secondary/50">
+
+      {/* Arka Plan Uyarısı */}
+      {isHidden && (
+        <div className="fixed top-0 inset-x-0 z-[200] bg-amber-500 text-white text-center px-4 py-2 text-sm font-bold shadow-lg">
+          ⚠️ Uygulama arka planda — GPS aktif, lütfen bu sekmeyi kapatmayın
+        </div>
+      )}
 
       {/* Mesaj Bildirimi Modal */}
       {activeNotif && (
