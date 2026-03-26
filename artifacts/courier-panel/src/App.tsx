@@ -16,6 +16,7 @@ export type CourierUser = {
 
 const STORAGE_KEY = "cd_courier_user";
 const THEME_KEY = "cd_courier_theme";
+const SAVED_PHONE_KEY = "cd_courier_last_phone";
 
 function AppContent() {
   const [courier, setCourier] = useState<CourierUser | null>(() => {
@@ -56,6 +57,7 @@ function AppContent() {
 
   const logout = () => {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(SAVED_PHONE_KEY);
     setCourier(null);
   };
 

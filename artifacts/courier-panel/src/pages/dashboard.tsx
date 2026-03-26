@@ -183,7 +183,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
   }, [courier.id, toast]);
 
   const fetchManualTasks = useCallback(async () => {
-    const res = await fetch(`${API}/couriers/${courier.id}/manual-tasks`);
+    const res = await fetch(`${API}/couriers/${courier.id}/manual-tasks`, { cache: "no-cache" });
     if (res.ok) setManualTasks(await res.json());
   }, [courier.id]);
 
@@ -740,9 +740,11 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
             </button>
             <button
               onClick={onLogout}
-              className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors text-xs font-semibold"
+              title="Çıkış Yap"
             >
               <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Çıkış</span>
             </button>
           </div>
         </div>
