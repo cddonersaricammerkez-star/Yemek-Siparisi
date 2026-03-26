@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap, Sun, Moon } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap, Sun, Moon, PackageCheck, Banknote } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatPhone } from "@/lib/format";
 
@@ -113,6 +113,11 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
   const [isHidden, setIsHidden] = useState(false);
   const [locationUpdating, setLocationUpdating] = useState(false);
 
+  // Manuel Görevler
+  type ManualTask = { id: number; courierId: number; amount: number; note: string | null; status: string; createdAt: string };
+  const [manualTasks, setManualTasks] = useState<ManualTask[]>([]);
+  const [taskActing, setTaskActing] = useState<number | null>(null);
+
   // Geçmiş panel
   const [showHistory, setShowHistory] = useState(false);
   const [historyOrders, setHistoryOrders] = useState<Order[]>([]);
@@ -176,6 +181,28 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }, [courier.id, toast]);
+
+  const fetchManualTasks = useCallback(async () => {
+    const res = await fetch(`${API}/couriers/${courier.id}/manual-tasks`);
+    if (res.ok) setManualTasks(await res.json());
+  }, [courier.id]);
+
+  useEffect(() => {
+    fetchManualTasks();
+    const id = setInterval(fetchManualTasks, 10000);
+    return () => clearInterval(id);
+  }, [fetchManualTasks]);
+
+  const actOnTask = async (taskId: number, action: "accept" | "deliver") => {
+    setTaskActing(taskId);
+    try {
+      const res = await fetch(`${API}/couriers/manual-tasks/${taskId}/${action}`, { method: "PUT" });
+      if (res.ok) {
+        toast({ title: action === "accept" ? "Görev kabul edildi" : "Teslim edildi — alacak kaydedildi", duration: 2000 });
+        fetchManualTasks();
+      }
+    } finally { setTaskActing(null); }
+  };
 
   const fetchOrders = useCallback(async (showSpinner = false) => {
     if (showSpinner) setRefreshing(true);
@@ -1111,6 +1138,55 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
             <p className="text-xs text-muted-foreground font-medium mt-0.5">İptal/Red</p>
           </div>
         </div>
+
+        {/* Manuel Görevler */}
+        {manualTasks.filter(t => t.status !== "delivered").length > 0 && (
+          <section>
+            <h2 className="text-base font-bold text-foreground mb-3 flex items-center gap-2">
+              <PackageCheck className="w-4 h-4 text-primary" /> Yönetimden Görevler
+            </h2>
+            <div className="space-y-3">
+              {manualTasks.filter(t => t.status !== "delivered").map(task => (
+                <div key={task.id} className="bg-card rounded-2xl border-2 border-primary/30 p-4 flex flex-col gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <Banknote className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-black text-xl text-primary">₺{task.amount.toFixed(2)}</p>
+                      {task.note && <p className="text-sm text-muted-foreground truncate">{task.note}</p>}
+                    </div>
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                      task.status === "accepted" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                    }`}>
+                      {task.status === "accepted" ? "Kabul Edildi" : "Bekliyor"}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    {task.status === "pending" && (
+                      <button
+                        onClick={() => actOnTask(task.id, "accept")}
+                        disabled={taskActing === task.id}
+                        className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
+                        <Check className="w-4 h-4" /> Kabul Et
+                      </button>
+                    )}
+                    {task.status === "accepted" && (
+                      <button
+                        onClick={() => actOnTask(task.id, "deliver")}
+                        disabled={taskActing === task.id}
+                        className="flex-1 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-sm transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
+                        <PackageCheck className="w-4 h-4" /> Teslim Ettim
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Active Orders */}
         <section>

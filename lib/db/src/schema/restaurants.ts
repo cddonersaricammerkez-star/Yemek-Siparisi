@@ -205,6 +205,17 @@ export const courierTransfersTable = pgTable("courier_transfers", {
   completedAt: timestamp("completed_at"),
 });
 
+export const courierManualTasksTable = pgTable("courier_manual_tasks", {
+  id: serial("id").primaryKey(),
+  courierId: integer("courier_id").notNull().references(() => couriersTable.id),
+  amount: real("amount").notNull(),
+  note: text("note"),
+  status: text("status").notNull().default("pending"), // pending | accepted | delivered
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  acceptedAt: timestamp("accepted_at"),
+  deliveredAt: timestamp("delivered_at"),
+});
+
 export const insertAdminUserSchema = createInsertSchema(adminUsersTable).omit({ id: true, createdAt: true });
 export type AdminUser = typeof adminUsersTable.$inferSelect;
 

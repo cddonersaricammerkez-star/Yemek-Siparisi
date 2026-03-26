@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock, Hash, Copy, Clock, Share2, QrCode } from "lucide-react";
+import { Plus, Trash2, Edit2, X, Phone, User, CheckCircle, XCircle, Banknote, ChevronDown, ChevronUp, Lock, Hash, Copy, Clock, Share2, QrCode, Send, PackageCheck, Hourglass } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useToast } from "@/hooks/use-toast";
 import { formatPhone, rawPhone } from "@/lib/format";
@@ -119,6 +119,38 @@ export default function Couriers() {
   const [collecting, setCollecting] = useState(false);
   const [collectingCourierPendingCash, setCollectingCourierPendingCash] = useState(0);
   const [collectingCourierPendingCard, setCollectingCourierPendingCard] = useState(0);
+
+  /* ── Manuel Görev Gönder ── */
+  type ManualTask = { id: number; courierId: number; amount: number; note: string | null; status: string; createdAt: string };
+  const [manualCourierId, setManualCourierId] = useState("");
+  const [manualAmount, setManualAmount] = useState("");
+  const [manualNote, setManualNote] = useState("");
+  const [sendingTask, setSendingTask] = useState(false);
+  const [manualTasks, setManualTasks] = useState<ManualTask[]>([]);
+
+  const loadManualTasks = useCallback(async () => {
+    const res = await fetch("/api/couriers/manual-tasks");
+    if (res.ok) setManualTasks(await res.json());
+  }, []);
+
+  useEffect(() => { loadManualTasks(); }, [loadManualTasks]);
+
+  const sendManualTask = async () => {
+    if (!manualCourierId || !manualAmount || Number(manualAmount) <= 0) return;
+    setSendingTask(true);
+    try {
+      const res = await fetch("/api/couriers/manual-tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courierId: Number(manualCourierId), amount: Number(manualAmount), note: manualNote || undefined }),
+      });
+      if (res.ok) {
+        toast({ title: "Görev gönderildi" });
+        setManualAmount(""); setManualNote("");
+        loadManualTasks();
+      }
+    } finally { setSendingTask(false); }
+  };
 
   /* ── Kod ile tahsilat ── */
   const [codeGenOpen, setCodeGenOpen] = useState(false);
@@ -395,6 +427,69 @@ export default function Couriers() {
             <Plus className="w-5 h-5" /> Kurye Ekle
           </button>
         </div>
+      </div>
+
+      {/* ── Manuel Görev Gönder ── */}
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+        <h2 className="font-bold text-foreground flex items-center gap-2"><Send className="w-4 h-4 text-primary" /> Manuel Paket Gönder</h2>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <select
+            value={manualCourierId}
+            onChange={e => setManualCourierId(e.target.value)}
+            className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          >
+            <option value="">Kurye seç…</option>
+            {couriers.filter(c => c.isActive).map(c => (
+              <option key={c.id} value={c.id}>{c.firstName} {c.lastName}</option>
+            ))}
+          </select>
+          <input
+            type="number"
+            min="0"
+            placeholder="Tutar (₺)"
+            value={manualAmount}
+            onChange={e => setManualAmount(e.target.value)}
+            className="w-36 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          <input
+            type="text"
+            placeholder="Not (opsiyonel)"
+            value={manualNote}
+            onChange={e => setManualNote(e.target.value)}
+            className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          <button
+            onClick={sendManualTask}
+            disabled={sendingTask || !manualCourierId || !manualAmount || Number(manualAmount) <= 0}
+            className="px-5 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl font-semibold text-sm transition-all active:scale-95 disabled:opacity-50 flex items-center gap-2"
+          >
+            <Send className="w-4 h-4" /> Gönder
+          </button>
+        </div>
+
+        {/* Son görevler listesi */}
+        {manualTasks.length > 0 && (
+          <div className="space-y-2 max-h-56 overflow-y-auto">
+            {manualTasks.slice(0, 20).map(task => {
+              const courier = couriers.find(c => c.id === task.courierId);
+              const statusIcon = task.status === "delivered"
+                ? <PackageCheck className="w-3.5 h-3.5 text-green-500" />
+                : task.status === "accepted"
+                ? <Hourglass className="w-3.5 h-3.5 text-blue-500" />
+                : <Clock className="w-3.5 h-3.5 text-amber-500" />;
+              const statusLabel = task.status === "delivered" ? "Teslim edildi" : task.status === "accepted" ? "Kabul edildi" : "Bekliyor";
+              return (
+                <div key={task.id} className="flex items-center gap-3 px-3 py-2 rounded-xl bg-secondary/40 text-sm">
+                  {statusIcon}
+                  <span className="font-medium">{courier ? `${courier.firstName} ${courier.lastName}` : `#${task.courierId}`}</span>
+                  <span className="font-bold text-primary">₺{task.amount.toFixed(2)}</span>
+                  {task.note && <span className="text-muted-foreground truncate">{task.note}</span>}
+                  <span className="ml-auto text-xs text-muted-foreground">{statusLabel}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {loading ? (

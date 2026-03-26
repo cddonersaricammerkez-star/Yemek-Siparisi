@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, couriersTable, ordersTable, cashCollectionsTable, cashCollectionCodesTable, courierRatingsTable, courierNotificationsTable, courierNotificationReadsTable, courierTransfersTable, courierLocationsTable } from "@workspace/db";
+import { db, couriersTable, ordersTable, cashCollectionsTable, cashCollectionCodesTable, courierRatingsTable, courierNotificationsTable, courierNotificationReadsTable, courierTransfersTable, courierLocationsTable, courierManualTasksTable } from "@workspace/db";
 import { eq, desc, gte, lt, and } from "drizzle-orm";
 import { z } from "zod";
 
@@ -403,6 +403,76 @@ router.put("/couriers/:id/location", async (req, res) => {
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
+});
+
+// ─── Manuel Görevler ─────────────────────────────────────────────────────────
+
+// POST /api/couriers/manual-tasks — Admin kurye için manuel görev oluşturur
+router.post("/couriers/manual-tasks", async (req, res) => {
+  try {
+    const parsed = z.object({
+      courierId: z.number().int().positive(),
+      amount: z.number().positive(),
+      note: z.string().optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Geçersiz veri" }); return; }
+    const [task] = await db.insert(courierManualTasksTable)
+      .values({ courierId: parsed.data.courierId, amount: parsed.data.amount, note: parsed.data.note ?? null })
+      .returning();
+    res.json(task);
+  } catch { res.status(500).json({ error: "Sunucu hatası" }); }
+});
+
+// GET /api/couriers/manual-tasks — Admin tüm görevleri görür
+router.get("/couriers/manual-tasks", async (_req, res) => {
+  try {
+    const tasks = await db.select().from(courierManualTasksTable).orderBy(desc(courierManualTasksTable.createdAt));
+    res.json(tasks);
+  } catch { res.status(500).json({ error: "Sunucu hatası" }); }
+});
+
+// GET /api/couriers/:id/manual-tasks — Kurye kendi görevlerini görür
+router.get("/couriers/:id/manual-tasks", async (req, res) => {
+  try {
+    const courierId = Number(req.params.id);
+    const tasks = await db.select().from(courierManualTasksTable)
+      .where(eq(courierManualTasksTable.courierId, courierId))
+      .orderBy(desc(courierManualTasksTable.createdAt));
+    res.json(tasks);
+  } catch { res.status(500).json({ error: "Sunucu hatası" }); }
+});
+
+// PUT /api/couriers/manual-tasks/:id/accept — Kurye görevi kabul eder
+router.put("/couriers/manual-tasks/:id/accept", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [task] = await db.update(courierManualTasksTable)
+      .set({ status: "accepted", acceptedAt: new Date() })
+      .where(and(eq(courierManualTasksTable.id, id), eq(courierManualTasksTable.status, "pending")))
+      .returning();
+    if (!task) { res.status(404).json({ error: "Görev bulunamadı" }); return; }
+    res.json(task);
+  } catch { res.status(500).json({ error: "Sunucu hatası" }); }
+});
+
+// PUT /api/couriers/manual-tasks/:id/deliver — Kurye görevi teslim etti, alacak olarak kaydedilir
+router.put("/couriers/manual-tasks/:id/deliver", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [task] = await db.update(courierManualTasksTable)
+      .set({ status: "delivered", deliveredAt: new Date() })
+      .where(and(eq(courierManualTasksTable.id, id), eq(courierManualTasksTable.status, "accepted")))
+      .returning();
+    if (!task) { res.status(404).json({ error: "Görev bulunamadı" }); return; }
+    // Kuryenin alacağına ekle (negatif tahsilat = şirket kurye'ye borçlu)
+    await db.insert(cashCollectionsTable).values({
+      courierId: task.courierId,
+      amount: -(task.amount),
+      paymentType: "manual_task",
+      note: task.note ? `Manuel Görev: ${task.note}` : "Manuel Görev Alacağı",
+    });
+    res.json(task);
+  } catch { res.status(500).json({ error: "Sunucu hatası" }); }
 });
 
 export default router;
