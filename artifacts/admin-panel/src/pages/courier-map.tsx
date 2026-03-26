@@ -43,12 +43,19 @@ function getCourierColor(courierId: number) {
   return COURIER_COLORS[courierId % COURIER_COLORS.length];
 }
 
+const CAR_COURIERS = new Set(["murat şen", "hüseyin gültekin"]);
+
+function getCourierEmoji(name: string) {
+  return CAR_COURIERS.has(name.toLowerCase()) ? "🚗" : "🛵";
+}
+
 function makeCourierIcon(name: string, online: boolean, courierId: number) {
   const palette = getCourierColor(courierId);
   const filterId = `sh${courierId}`;
   const dotColor = online ? "#22c55e" : "#94a3b8";
   const border = online ? palette.main : "#cbd5e1";
   const bg = online ? palette.light : "#f8fafc";
+  const emoji = getCourierEmoji(name);
 
   const pulseRings = online ? `
     <circle cx="24" cy="24" r="22" fill="none" stroke="${palette.main}" stroke-width="2.5" opacity="0">
@@ -85,7 +92,7 @@ function makeCourierIcon(name: string, online: boolean, courierId: number) {
         </g>
 
         <g transform="translate(28,26)">
-          <text x="0" y="8" text-anchor="middle" font-size="24" font-family="system-ui" dominant-baseline="middle">🛵</text>
+          <text x="0" y="8" text-anchor="middle" font-size="24" font-family="system-ui" dominant-baseline="middle">${emoji}</text>
           ${bikeAnim}
         </g>
 
@@ -338,7 +345,7 @@ export default function CourierMap() {
                             boxShadow: online ? `0 0 0 3px ${getCourierColor(loc.courierId).glow}` : "none",
                           }}
                         >
-                          🛵
+                          {getCourierEmoji(`${loc.firstName} ${loc.lastName}`)}
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-foreground truncate">
