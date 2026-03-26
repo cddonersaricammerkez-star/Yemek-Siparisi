@@ -2032,7 +2032,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
             >
               <div
                 className="bg-card border border-border rounded-2xl shadow-2xl w-full flex flex-col overflow-hidden"
-                style={{ maxWidth: 820, maxHeight: "88vh", pointerEvents: "auto" }}
+                style={{ maxWidth: 1080, maxHeight: "88vh", pointerEvents: "auto" }}
               >
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
