@@ -174,7 +174,7 @@ export default function CourierMap() {
 
   useEffect(() => {
     if (!autoRefresh) return;
-    const interval = setInterval(fetchLocations, 10000);
+    const interval = setInterval(fetchLocations, 5000);
     return () => clearInterval(interval);
   }, [autoRefresh]);
 

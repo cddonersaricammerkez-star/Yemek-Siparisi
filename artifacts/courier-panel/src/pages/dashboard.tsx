@@ -438,7 +438,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
 
-    // Yedek interval — durağan telefon için 30 saniyede bir zorunlu güncelleme
+    // Yedek interval — durağan telefon için 5 saniyede bir zorunlu güncelleme
     const fallbackInterval = setInterval(() => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -446,9 +446,9 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
           sendToSW(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
         },
         () => {},
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
       );
-    }, 30000);
+    }, 5000);
     gpsIntervalRef.current = fallbackInterval;
 
     return () => {
