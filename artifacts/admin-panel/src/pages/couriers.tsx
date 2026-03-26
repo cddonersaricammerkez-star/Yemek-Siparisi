@@ -126,6 +126,7 @@ export default function Couriers() {
   const [manualAmount, setManualAmount] = useState("");
   const [manualNote, setManualNote] = useState("");
   const [sendingTask, setSendingTask] = useState(false);
+  const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null);
   const [manualTasks, setManualTasks] = useState<ManualTask[]>([]);
 
   const loadManualTasks = useCallback(async () => {
@@ -134,6 +135,14 @@ export default function Couriers() {
   }, []);
 
   useEffect(() => { loadManualTasks(); }, [loadManualTasks]);
+
+  const deleteManualTask = async (id: number) => {
+    setDeletingTaskId(id);
+    try {
+      const res = await fetch(`/api/couriers/manual-tasks/${id}`, { method: "DELETE" });
+      if (res.ok) { toast({ title: "Görev silindi" }); loadManualTasks(); }
+    } finally { setDeletingTaskId(null); }
+  };
 
   const sendManualTask = async () => {
     if (!manualCourierId || !manualAmount || Number(manualAmount) <= 0) return;
@@ -483,8 +492,16 @@ export default function Couriers() {
                   {statusIcon}
                   <span className="font-medium">{courier ? `${courier.firstName} ${courier.lastName}` : `#${task.courierId}`}</span>
                   <span className="font-bold text-primary">₺{task.amount.toFixed(2)}</span>
-                  {task.note && <span className="text-muted-foreground truncate">{task.note}</span>}
-                  <span className="ml-auto text-xs text-muted-foreground">{statusLabel}</span>
+                  {task.note && <span className="text-muted-foreground truncate flex-1">{task.note}</span>}
+                  <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">{statusLabel}</span>
+                  <button
+                    onClick={() => deleteManualTask(task.id)}
+                    disabled={deletingTaskId === task.id}
+                    className="p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40 flex-shrink-0"
+                    title="Görevi Sil"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               );
             })}

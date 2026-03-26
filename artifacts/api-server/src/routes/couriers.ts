@@ -475,4 +475,15 @@ router.put("/couriers/manual-tasks/:id/deliver", async (req, res) => {
   } catch { res.status(500).json({ error: "Sunucu hatası" }); }
 });
 
+router.delete("/couriers/manual-tasks/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [task] = await db.delete(courierManualTasksTable)
+      .where(eq(courierManualTasksTable.id, id))
+      .returning();
+    if (!task) { res.status(404).json({ error: "Görev bulunamadı" }); return; }
+    res.json({ ok: true });
+  } catch { res.status(500).json({ error: "Sunucu hatası" }); }
+});
+
 export default router;
