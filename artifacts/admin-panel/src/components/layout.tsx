@@ -31,9 +31,15 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/paket", label: "Paket Sipariş", icon: Package },
   { href: "/address-book", label: "Adres Bilgileri", icon: BookUser },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
-  { href: "/accounting", label: "Raporlar", icon: PieChart },
-  { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
-  { href: "/personnel", label: "Muhasebe", icon: UserCog },
+  {
+    label: "Ön Muhasebe",
+    icon: PieChart,
+    children: [
+      { href: "/accounting", label: "Raporlar", icon: PieChart },
+      { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
+      { href: "/personnel", label: "Muhasebe", icon: UserCog },
+    ],
+  },
   {
     label: "Kurye",
     icon: Bike,
@@ -50,8 +56,6 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/restaurants", label: "Restoranlar", icon: Store },
 ];
 
-const COURIER_HREFS = new Set(["/courier-map", "/couriers", "/courier-stats"]);
-
 function NavList({
   location,
   pendingCount,
@@ -61,18 +65,29 @@ function NavList({
   pendingCount: number;
   onNavigate?: () => void;
 }) {
-  const [courierOpen, setCourierOpen] = useState(() => COURIER_HREFS.has(location));
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    NAV_ENTRIES.forEach(e => {
+      if (isGroup(e)) {
+        init[e.label] = e.children.some(c => c.href === location);
+      }
+    });
+    return init;
+  });
+
+  const toggleGroup = (label: string) =>
+    setOpenGroups(prev => ({ ...prev, [label]: !prev[label] }));
 
   return (
     <nav className="flex-1 px-3 py-2 flex flex-col gap-0.5 overflow-y-auto">
       {NAV_ENTRIES.map((entry, idx) => {
         if (isGroup(entry)) {
           const anyChildActive = entry.children.some(c => c.href === location);
-          const open = courierOpen || anyChildActive;
+          const open = openGroups[entry.label] || anyChildActive;
           return (
             <div key={`group-${idx}`}>
               <button
-                onClick={() => setCourierOpen(v => !v)}
+                onClick={() => toggleGroup(entry.label)}
                 className={`w-full px-3 py-2 flex items-center gap-2.5 rounded-xl transition-colors text-left ${
                   anyChildActive
                     ? "text-sidebar-accent-foreground font-semibold bg-sidebar-accent/60"
