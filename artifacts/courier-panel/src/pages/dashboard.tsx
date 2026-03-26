@@ -91,6 +91,7 @@ type CashSummary = {
 };
 
 export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }: Props) {
+  const { toast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -110,6 +111,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
   const [gpsStatus, setGpsStatus] = useState<"idle" | "active" | "error">("idle");
   const gpsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [isHidden, setIsHidden] = useState(false);
+  const [locationUpdating, setLocationUpdating] = useState(false);
 
   // Geçmiş panel
   const [showHistory, setShowHistory] = useState(false);
@@ -145,6 +147,35 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
 
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
+
+  const updateLocationNow = useCallback(() => {
+    if (!navigator.geolocation) return;
+    setLocationUpdating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const location = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+        const sw = navigator.serviceWorker?.controller;
+        const send = () => fetch(`${API}/couriers/${courier.id}/location`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(location),
+        }).catch(() => {});
+        if (sw) {
+          sw.postMessage({ type: "LOCATION_UPDATE", location, courierId: courier.id });
+        } else {
+          send();
+        }
+        setGpsStatus("active");
+        setLocationUpdating(false);
+        toast({ title: "Konum güncellendi", duration: 1500 });
+      },
+      () => {
+        setLocationUpdating(false);
+        toast({ title: "Konum alınamadı", variant: "destructive", duration: 2000 });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }, [courier.id, toast]);
 
   const fetchOrders = useCallback(async (showSpinner = false) => {
     if (showSpinner) setRefreshing(true);
@@ -651,6 +682,14 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              onClick={updateLocationNow}
+              disabled={locationUpdating}
+              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors disabled:opacity-50"
+              title="Konumu Şimdi Güncelle"
+            >
+              <MapPin className={`w-4 h-4 ${locationUpdating ? "animate-pulse text-primary" : ""}`} />
+            </button>
             <button
               onClick={() => { setShowHistory(true); fetchHistory(); }}
               className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
