@@ -3,6 +3,7 @@ import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
   BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useListAdminOrders, getListAdminOrdersQueryKey } from "@workspace/api-client-react";
@@ -15,7 +16,15 @@ import { useRestaurant } from "@/context/RestaurantContext";
 
 const API = "/api";
 
-const NAV_ITEMS = [
+type NavLeaf = { href: string; label: string; icon: LucideIcon };
+type NavGroup = { label: string; icon: LucideIcon; children: NavLeaf[] };
+type NavEntry = NavLeaf | NavGroup;
+
+function isGroup(e: NavEntry): e is NavGroup {
+  return "children" in e;
+}
+
+const NAV_ENTRIES: NavEntry[] = [
   { href: "/", label: "Genel Bakış", icon: LayoutDashboard },
   { href: "/orders", label: "Siparişler", icon: ShoppingBag },
   { href: "/salon", label: "Salon", icon: UtensilsCrossed },
@@ -25,15 +34,23 @@ const NAV_ITEMS = [
   { href: "/accounting", label: "Raporlar", icon: PieChart },
   { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
   { href: "/personnel", label: "Muhasebe", icon: UserCog },
-  { href: "/couriers", label: "Kurye Muhasebe", icon: Bike },
-  { href: "/courier-map", label: "Kurye Haritası", icon: MapPin },
+  {
+    label: "Kurye",
+    icon: Bike,
+    children: [
+      { href: "/courier-map", label: "Kurye Haritası", icon: MapPin },
+      { href: "/couriers", label: "Kurye Muhasebe", icon: Bike },
+      { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
+    ],
+  },
   { href: "/messages", label: "Mesajlar", icon: MessageSquare },
-  { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
   { href: "/working-hours", label: "Çalışma Saatleri", icon: Clock },
   { href: "/social-media", label: "Sosyal Medya", icon: Share2 },
   { href: "/settings", label: "Ayarlar", icon: Settings },
   { href: "/restaurants", label: "Restoranlar", icon: Store },
 ];
+
+const COURIER_HREFS = new Set(["/courier-map", "/couriers", "/courier-stats"]);
 
 function NavList({
   location,
@@ -44,13 +61,79 @@ function NavList({
   pendingCount: number;
   onNavigate?: () => void;
 }) {
+  const [courierOpen, setCourierOpen] = useState(() => COURIER_HREFS.has(location));
+
   return (
     <nav className="flex-1 px-3 py-2 flex flex-col gap-0.5 overflow-y-auto">
-      {NAV_ITEMS.map((item) => {
-        const isActive = location === item.href;
-        const isPending = item.href === "/orders" && pendingCount > 0;
+      {NAV_ENTRIES.map((entry, idx) => {
+        if (isGroup(entry)) {
+          const anyChildActive = entry.children.some(c => c.href === location);
+          const open = courierOpen || anyChildActive;
+          return (
+            <div key={`group-${idx}`}>
+              <button
+                onClick={() => setCourierOpen(v => !v)}
+                className={`w-full px-3 py-2 flex items-center gap-2.5 rounded-xl transition-colors text-left ${
+                  anyChildActive
+                    ? "text-sidebar-accent-foreground font-semibold bg-sidebar-accent/60"
+                    : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                }`}
+              >
+                <entry.icon className={`w-4 h-4 flex-shrink-0 ${anyChildActive ? "text-primary" : ""}`} />
+                <span className="flex-1 text-xs">{entry.label}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+                />
+              </button>
+              <AnimatePresence initial={false}>
+                {open && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="ml-3 mt-0.5 flex flex-col gap-0.5 border-l-2 border-primary/20 pl-2">
+                      {entry.children.map(child => {
+                        const isActive = location === child.href;
+                        return (
+                          <Link key={child.href} href={child.href} onClick={onNavigate}>
+                            <div className="relative group cursor-pointer">
+                              {isActive && (
+                                <motion.div
+                                  layoutId="sidebar-active"
+                                  className="absolute inset-0 bg-sidebar-accent rounded-xl"
+                                  initial={false}
+                                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                                />
+                              )}
+                              <div
+                                className={`relative px-3 py-2 flex items-center gap-2.5 rounded-xl transition-colors z-10 ${
+                                  isActive
+                                    ? "text-sidebar-accent-foreground font-semibold"
+                                    : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                                }`}
+                              >
+                                <child.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
+                                <span className="flex-1 text-xs">{child.label}</span>
+                              </div>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        }
+
+        const isActive = location === entry.href;
+        const isPending = entry.href === "/orders" && pendingCount > 0;
         return (
-          <Link key={item.href} href={item.href} onClick={onNavigate}>
+          <Link key={entry.href} href={entry.href} onClick={onNavigate}>
             <div className="relative group cursor-pointer">
               {isActive && (
                 <motion.div
@@ -67,8 +150,8 @@ function NavList({
                     : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
                 }`}
               >
-                <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
-                <span className="flex-1 text-xs">{item.label}</span>
+                <entry.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
+                <span className="flex-1 text-xs">{entry.label}</span>
                 {isPending && (
                   <motion.span
                     key={pendingCount}
@@ -242,7 +325,8 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   ];
 
   const pendingCount = orders.filter((o) => o.status === "pending").length;
-  const currentNavLabel = NAV_ITEMS.find((i) => i.href === location)?.label || "ÇD Döner GO";
+  const allNavLeafs = NAV_ENTRIES.flatMap(e => isGroup(e) ? e.children : [e]);
+  const currentNavLabel = allNavLeafs.find((i) => i.href === location)?.label || "ÇD Döner GO";
   const initials = user.username.slice(0, 2).toUpperCase();
 
   return (
