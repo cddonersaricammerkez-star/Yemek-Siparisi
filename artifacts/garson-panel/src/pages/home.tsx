@@ -186,6 +186,22 @@ export default function Home() {
   }
 
   function handleItemClick(item: MenuItem) {
+    // İçecek kategorisiyse modal açma, direkt sepete ekle
+    if (item.category.toLowerCase().includes("içecek")) {
+      const price = item.discountPrice ?? item.price;
+      setPendingItems(prev => {
+        const existingIdx = prev.findIndex(
+          p => p.menuItemId === item.id && !p.note && (!p.options || p.options.length === 0)
+        );
+        if (existingIdx >= 0) {
+          const next = [...prev];
+          next[existingIdx] = { ...next[existingIdx], quantity: next[existingIdx].quantity + 1 };
+          return next;
+        }
+        return [...prev, { menuItemId: item.id, name: item.name, price, quantity: 1 }];
+      });
+      return;
+    }
     setOptionSearch("");
     setItemModal({ item, qty: 1, note: "", selectedOptions: [] });
   }
