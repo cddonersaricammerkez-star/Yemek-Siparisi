@@ -847,8 +847,8 @@ export default function Orders() {
       toast({ title: "Eksik bilgi", description: "Telefon numarası ve adres zorunludur.", variant: "destructive" });
       return;
     }
-    if (rawPhone(manualPhone).length < 10) {
-      toast({ title: "Geçersiz telefon", description: "En az 10 haneli telefon numarası girin.", variant: "destructive" });
+    if (rawPhone(manualPhone).length !== 11) {
+      toast({ title: "Geçersiz telefon", description: "Telefon numarası 11 haneli olmalıdır (05XXXXXXXXX).", variant: "destructive" });
       return;
     }
     const items = manualCart;
@@ -880,6 +880,17 @@ export default function Orders() {
       const created = await res.json();
       // Bu siparişin ID'si ses uyarısı listesine alınmasın — admin tarafından manuel girildi
       addAdminCreatedOrder(created.id);
+      // Telefon → adres eşlemesini localStorage'a kaydet
+      try {
+        const digits = rawPhone(manualPhone);
+        const addr = manualAddress.trim();
+        if (digits.length === 11 && addr) {
+          const map = JSON.parse(localStorage.getItem("cd_phone_addr_map") || "{}");
+          map[digits] = addr;
+          localStorage.setItem("cd_phone_addr_map", JSON.stringify(map));
+        }
+      } catch {}
+      setMenuSearch("");
       setManualOrderOpen(false);
       refetch();
       const orderLabel = `#${created.monthlyNumber ?? created.id}`;
@@ -2055,16 +2066,40 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   <div className="w-80 flex-shrink-0 border-r border-border flex flex-col p-4 gap-3">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Müşteri</p>
 
-                    <div className="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
-                      <Phone className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                    <div className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border bg-secondary/30 transition-all ${
+                      rawPhone(manualPhone).length === 11
+                        ? "border-emerald-500/60"
+                        : rawPhone(manualPhone).length > 0
+                        ? "border-red-400/60"
+                        : "border-border focus-within:border-primary/40"
+                    }`}>
+                      <Phone className={`w-3.5 h-3.5 flex-shrink-0 ${rawPhone(manualPhone).length > 0 && rawPhone(manualPhone).length !== 11 ? "text-red-400" : "text-muted-foreground"}`} />
                       <input
                         type="tel"
                         value={manualPhone}
-                        onChange={e => setManualPhone(formatPhone(e.target.value))}
-                        placeholder=""
-                        className="flex-1 bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground outline-none min-w-0"
+                        onChange={e => {
+                          const formatted = formatPhone(e.target.value);
+                          setManualPhone(formatted);
+                          const digits = rawPhone(formatted);
+                          if (digits.length === 11) {
+                            try {
+                              const map = JSON.parse(localStorage.getItem("cd_phone_addr_map") || "{}");
+                              if (map[digits]) setManualAddress(map[digits]);
+                            } catch {}
+                          }
+                        }}
+                        placeholder="05__ ___ __ __"
+                        maxLength={14}
+                        className={`flex-1 bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground/50 outline-none min-w-0 ${
+                          rawPhone(manualPhone).length > 0 && rawPhone(manualPhone).length !== 11 ? "text-red-500" : ""
+                        }`}
                       />
                     </div>
+                    {rawPhone(manualPhone).length > 0 && rawPhone(manualPhone).length !== 11 && (
+                      <p className="text-[10px] text-red-400 -mt-1 px-1">
+                        {rawPhone(manualPhone).length}/11 hane — 05XXXXXXXXX formatında girin
+                      </p>
+                    )}
 
                     <div ref={addrContainerRef} className="relative">
                       <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
