@@ -2091,7 +2091,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 {/* Body: two-column */}
                 <div className="flex flex-1 min-h-0">
                   {/* Left: Customer info */}
-                  <div className="w-80 flex-shrink-0 border-r border-border flex flex-col p-4 gap-3">
+                  <div className="w-80 flex-shrink-0 border-r border-border flex flex-col">
+                  <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Müşteri</p>
 
                     <div className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border bg-secondary/30 transition-all ${
@@ -2163,8 +2164,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                             }}
                             onFocus={() => { setSelectedAddrSlot(1); if (addrSuggestions.length > 0) setAddrDropdownOpen(true); }}
                             placeholder="Teslimat adresi 1"
-                            rows={2}
-                            className="w-full bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none"
+                            rows={1}
+                            className="w-full bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-y"
                           />
                         </div>
                       </div>
@@ -2204,8 +2205,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           onChange={e => setManualAddress2(e.target.value)}
                           onFocus={() => setSelectedAddrSlot(2)}
                           placeholder="Teslimat adresi 2 (opsiyonel)"
-                          rows={2}
-                          className="w-full bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none"
+                          rows={1}
+                          className="w-full bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-y"
                         />
                       </div>
                     </div>
@@ -2216,8 +2217,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         value={manualNote}
                         onChange={e => setManualNote(e.target.value)}
                         placeholder="Not (opsiyonel)"
-                        rows={2}
-                        className="flex-1 bg-transparent text-sm font-medium text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none min-w-0"
+                        rows={1}
+                        className="flex-1 bg-transparent text-sm font-medium text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-y min-w-0"
                       />
                     </div>
 
@@ -2268,10 +2269,13 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       </div>
                     </div>
 
-                    {/* Selected items summary */}
+                  </div>{/* end scrollable area */}
+
+                    {/* Cart + Submit — fixed footer */}
+                    <div className="flex-shrink-0 border-t border-border p-3 space-y-2">
                     {manualCart.length > 0 && (
-                      <div className="mt-auto pt-3 border-t border-border space-y-1 overflow-y-auto max-h-40">
-                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Sepet</p>
+                      <div className="space-y-1 overflow-y-auto max-h-28">
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Sepet</p>
                         {manualCart.map((c, idx) => (
                           <div key={idx} className="flex items-start gap-1.5 text-xs">
                             <span className="w-5 h-5 rounded-md bg-primary/10 text-primary font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{c.quantity}</span>
@@ -2290,7 +2294,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     )}
 
                     {/* Submit */}
-                    <div className="mt-auto pt-3 border-t border-border space-y-1.5">
+                    <div className="space-y-1.5">
                       {(() => {
                         const total = manualCart.reduce((s, c) => s + c.price * c.quantity, 0);
                         return total > 0 ? (
@@ -2319,7 +2323,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         }
                       </button>
                     </div>
-                  </div>
+                  </div>{/* end fixed footer */}
+                  </div>{/* end w-80 wrapper */}
 
                   {/* Right: Menu items */}
                   <div className="flex-1 flex flex-col min-h-0">
