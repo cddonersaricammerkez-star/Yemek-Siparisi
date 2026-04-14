@@ -148,9 +148,10 @@ export default function Home() {
     fetchTables();
     fetchMenu();
     fetchOptions();
-    const interval = setInterval(() => fetchTables(true), 8000);
+    // Overlay açıkken 3s, kapalıyken 8s polling
+    const interval = setInterval(() => fetchTables(true), overlay.mode !== "closed" ? 3000 : 8000);
     return () => clearInterval(interval);
-  }, [fetchTables, fetchMenu, fetchOptions]);
+  }, [fetchTables, fetchMenu, fetchOptions, overlay.mode]);
 
   // Admin masayı kapatınca overlay'i kapat — sadece sipariş DB'ye kaydedildikten sonra izle
   useEffect(() => {
@@ -170,8 +171,10 @@ export default function Home() {
     setMenuSearch("");
     setOptionSearch("");
     setPendingItems([]);
-    tableCommittedRef.current = isActive; // Aktif masada zaten DB'de kayıtlı
+    tableCommittedRef.current = isActive;
     if (isActive) {
+      // Güncel ürün listesi için hemen taze veri çek
+      fetchTables(true);
       setOverlay({ mode: "ordering", tableNum: num });
     } else {
       setOverlay({ mode: "open_prompt", tableNum: num });
