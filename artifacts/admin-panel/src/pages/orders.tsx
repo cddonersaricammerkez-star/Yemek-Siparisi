@@ -894,22 +894,36 @@ export default function Orders() {
       setManualOrderOpen(false);
       refetch();
       const orderLabel = `#${created.monthlyNumber ?? created.id}`;
+      // Teslim saatini adisyon için order nesnesine ekle
+      const augmented = { ...created, scheduledDeliveryTime: manualScheduledTime || null };
       if (manualScheduledTime) {
         const [h, m] = manualScheduledTime.split(":").map(Number);
         const target = new Date();
         target.setHours(h, m, 0, 0);
         const delay = target.getTime() - Date.now();
         if (delay > 0) {
-          const tid = setTimeout(() => printOrder(created), delay);
+          const tid = setTimeout(() => printOrder(augmented), delay);
           scheduledPrintTimers.current.push(tid);
+          // 20 dakika önce hatırlatma
+          const reminderDelay = delay - 20 * 60 * 1000;
+          if (reminderDelay > 0) {
+            const rtid = setTimeout(() => {
+              toast({
+                title: `⏰ Saatli Sipariş Hatırlatması`,
+                description: `${orderLabel} nolu sipariş ${manualScheduledTime}'da teslim edilecek — 20 dakika kaldı, unutmayın!`,
+                variant: "destructive",
+              });
+            }, reminderDelay);
+            scheduledPrintTimers.current.push(rtid);
+          }
           toast({ title: `${orderLabel} oluşturuldu`, description: `Yazıcı ${manualScheduledTime}'da otomatik tetiklenecek` });
         } else {
           // Belirtilen saat geçmişse hemen yazdır
-          setTimeout(() => printOrder(created), 400);
+          setTimeout(() => printOrder(augmented), 400);
           toast({ title: `${orderLabel} oluşturuldu`, description: "Belirtilen saat geçmişti — hemen yazdırıldı." });
         }
       } else {
-        setTimeout(() => printOrder(created), 400);
+        setTimeout(() => printOrder(augmented), 400);
         toast({ title: "Sipariş oluşturuldu", description: `${orderLabel} numaralı sipariş eklendi.` });
       }
       setTimeout(() => setSelectedOrder(created), 300);
@@ -974,6 +988,7 @@ export default function Orders() {
 <div class="divider"></div>
 <div class="info">Sipariş No : #${(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</div>
 <div class="info">Tarih      : ${dateStr} ${timeStr}</div>
+${(order as any).scheduledDeliveryTime ? `<div class="info" style="font-weight:900;font-size:${fs + 1}px;border:1px dashed #000;padding:2px 4px;margin:4px 0">TESLİMAT   : ${(order as any).scheduledDeliveryTime}</div>` : ""}
 <div class="info">Telefon    : ${formatPhone(order.phoneNumber)}</div>
 <div class="divider"></div>
 <table>
