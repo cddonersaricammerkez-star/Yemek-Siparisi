@@ -2086,6 +2086,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                               const map = JSON.parse(localStorage.getItem("cd_phone_addr_map") || "{}");
                               if (map[digits]) setManualAddress(map[digits]);
                             } catch {}
+                          } else {
+                            setManualAddress("");
                           }
                         }}
                         placeholder="05__ ___ __ __"
