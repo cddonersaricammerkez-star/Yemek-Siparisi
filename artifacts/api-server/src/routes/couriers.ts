@@ -81,6 +81,8 @@ router.delete("/couriers/:id", async (req, res) => {
     await db.update(ordersTable).set({ courierId: null }).where(eq(ordersTable.courierId, id));
     await db.delete(cashCollectionCodesTable).where(eq(cashCollectionCodesTable.courierId, id));
     await db.delete(cashCollectionsTable).where(eq(cashCollectionsTable.courierId, id));
+    await db.delete(courierManualTasksTable).where(eq(courierManualTasksTable.courierId, id));
+    await db.delete(courierLocationsTable).where(eq(courierLocationsTable.courierId, id));
     await db.delete(courierTransfersTable).where(eq(courierTransfersTable.fromCourierId, id));
     await db.delete(courierTransfersTable).where(eq(courierTransfersTable.toCourierId, id));
     await db.delete(courierRatingsTable).where(eq(courierRatingsTable.courierId, id));
