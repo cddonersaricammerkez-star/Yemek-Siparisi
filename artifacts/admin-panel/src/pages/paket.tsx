@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
-  Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck
+  Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck,
+  History, ChevronLeft, Globe
 } from "lucide-react";
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
@@ -51,8 +52,20 @@ function cartTotal(items: PaketOrderItem[]): number {
   return items.reduce((s, i) => s + i.price * i.qty, 0);
 }
 
+type CounterOrder = {
+  id: number;
+  phoneNumber: string;
+  items: PaketOrderItem[];
+  deliveryAddress: string;
+  note: string | null;
+  paymentMethod: "cash" | "card" | "online";
+  totalPrice: number;
+  createdAt: string;
+};
+
 export default function Paket() {
   const { restaurantId } = useRestaurant();
+  const [view, setView] = useState<"order" | "history">("order");
   const [cart, setCart] = useState<PaketOrderItem[]>([]);
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
@@ -60,6 +73,28 @@ export default function Paket() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [paidModal, setPaidModal] = useState<"cash" | "card" | null>(null);
   const { toast } = useToast();
+
+  const [historyOrders, setHistoryOrders] = useState<CounterOrder[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyDate, setHistoryDate] = useState<string>(() => {
+    const now = new Date();
+    const ist = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+    return ist.toISOString().slice(0, 10);
+  });
+
+  const loadHistory = useCallback(async (date: string) => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/orders/counter?restaurantId=${restaurantId}&date=${date}`);
+      if (res.ok) setHistoryOrders(await res.json());
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [restaurantId]);
+
+  useEffect(() => {
+    if (view === "history") loadHistory(historyDate);
+  }, [view, historyDate, loadHistory]);
 
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -228,10 +263,9 @@ ${phoneRow}${addrRow}
     };
   };
 
-  const completeOrder = (paymentMethod: "cash" | "card" | "online") => {
+  const completeOrder = async (paymentMethod: "cash" | "card" | "online") => {
     if (cart.length === 0) return;
 
-    // Müşteri rehberini güncelle
     const phoneTrimmed = rawPhone(phone);
     const addressTrimmed = address.trim();
     if (phoneTrimmed && addressTrimmed) {
@@ -239,7 +273,7 @@ ${phoneRow}${addrRow}
       saveCustomerBook({ ...book, [phoneTrimmed]: addressTrimmed });
     }
 
-    const order: PaketOrder = {
+    const localOrder: PaketOrder = {
       id: `${Date.now()}`,
       items: [...cart],
       total,
@@ -248,7 +282,25 @@ ${phoneRow}${addrRow}
       phone: phoneTrimmed || undefined,
       address: addressTrimmed || undefined,
     };
-    savePaketOrders([...loadPaketOrders(), order]);
+    savePaketOrders([...loadPaketOrders(), localOrder]);
+
+    try {
+      await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId,
+          phoneNumber: phoneTrimmed || "0000000000",
+          items: cart.map(i => ({ menuItemId: i.id, name: i.name, price: i.price, quantity: i.qty })),
+          deliveryAddress: addressTrimmed || "",
+          note: null,
+          paymentMethod,
+          totalPrice: total,
+          orderType: "counter",
+        }),
+      });
+    } catch {}
+
     setCart([]);
     setPhone("");
     setAddress("");
@@ -260,15 +312,130 @@ ${phoneRow}${addrRow}
     });
   };
 
+  const pmLabel = (pm: string) => pm === "cash" ? "Nakit" : pm === "online" ? "Online" : "Kart";
+  const pmColor = (pm: string) => pm === "cash"
+    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+    : pm === "online"
+    ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
+    : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
+
+  const historyTotals = historyOrders.reduce(
+    (acc, o) => {
+      acc.total += parseFloat(String(o.totalPrice));
+      if (o.paymentMethod === "cash") acc.cash += parseFloat(String(o.totalPrice));
+      else if (o.paymentMethod === "online") acc.online += parseFloat(String(o.totalPrice));
+      else acc.card += parseFloat(String(o.totalPrice));
+      return acc;
+    },
+    { total: 0, cash: 0, card: 0, online: 0 }
+  );
+
   return (
     <div className="space-y-4 h-full">
       {/* Page header */}
-      <div>
-        <h1 className="text-3xl font-display font-bold text-foreground">Paket Sipariş</h1>
-        <p className="text-muted-foreground mt-1">Salona gelip paket alan müşteriler için sipariş girişi</p>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-3xl font-display font-bold text-foreground">Paket Sipariş</h1>
+          <p className="text-muted-foreground mt-1">Salona gelip paket alan müşteriler için sipariş girişi</p>
+        </div>
+        <button
+          onClick={() => setView(v => v === "order" ? "history" : "order")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm transition-colors border ${
+            view === "history"
+              ? "bg-primary text-white border-primary"
+              : "bg-card border-border text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {view === "history" ? <ChevronLeft className="w-4 h-4" /> : <History className="w-4 h-4" />}
+          {view === "history" ? "Siparişe Dön" : "Geçmiş Kayıtlar"}
+        </button>
       </div>
 
-      {/* Main two-column layout */}
+      {/* History view */}
+      {view === "history" && (
+        <div className="space-y-4">
+          {/* Date filter + summary */}
+          <div className="bg-card border border-border/50 rounded-2xl p-4 shadow-subtle flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-semibold text-muted-foreground">Tarih:</label>
+              <input
+                type="date"
+                value={historyDate}
+                onChange={e => setHistoryDate(e.target.value)}
+                className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </div>
+            {!historyLoading && historyOrders.length > 0 && (
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="text-sm text-muted-foreground">{historyOrders.length} sipariş</span>
+                <span className="text-sm font-bold text-foreground">Toplam: {formatCurrency(historyTotals.total)}</span>
+                {historyTotals.cash > 0 && <span className="text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 px-2 py-0.5 rounded-lg">Nakit: {formatCurrency(historyTotals.cash)}</span>}
+                {historyTotals.card > 0 && <span className="text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-2 py-0.5 rounded-lg">Kart: {formatCurrency(historyTotals.card)}</span>}
+                {historyTotals.online > 0 && <span className="text-xs font-semibold bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400 px-2 py-0.5 rounded-lg">Online: {formatCurrency(historyTotals.online)}</span>}
+              </div>
+            )}
+          </div>
+
+          {/* Order list */}
+          {historyLoading ? (
+            <div className="flex items-center justify-center py-20 gap-2 text-muted-foreground">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span className="text-sm">Yükleniyor…</span>
+            </div>
+          ) : historyOrders.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
+              <History className="w-12 h-12 opacity-20" />
+              <p className="text-sm">Bu tarihte kayıt bulunamadı</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {historyOrders.map((order, idx) => {
+                const items = Array.isArray(order.items) ? order.items as any[] : [];
+                const timeStr = new Date(order.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <div key={order.id} className="bg-card border border-border/50 rounded-2xl p-4 shadow-subtle">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-0.5 rounded-lg">#{historyOrders.length - idx}</span>
+                        <span className="text-xs text-muted-foreground">{timeStr}</span>
+                        {order.phoneNumber && order.phoneNumber !== "0000000000" && (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Phone className="w-3 h-3" />{formatPhone(order.phoneNumber)}
+                          </span>
+                        )}
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-lg ${pmColor(order.paymentMethod)}`}>
+                          {pmLabel(order.paymentMethod)}
+                        </span>
+                      </div>
+                      <span className="font-bold text-foreground text-sm whitespace-nowrap">{formatCurrency(parseFloat(String(order.totalPrice)))}</span>
+                    </div>
+                    <div className="mt-2 space-y-0.5">
+                      {items.map((item: any, i: number) => (
+                        <div key={i} className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>{item.quantity ?? item.qty}× {item.name}</span>
+                          <span>{formatCurrency((item.price ?? 0) * (item.quantity ?? item.qty ?? 1))}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {order.deliveryAddress && (
+                      <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+                        <MapPin className="w-3 h-3" />{order.deliveryAddress}
+                      </div>
+                    )}
+                    {order.note && (
+                      <div className="mt-1 text-xs text-amber-600 dark:text-amber-400">Not: {order.note}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── Sipariş görünümü ─── */}
+      {view === "order" && (
+      <>
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4" style={{ minHeight: "calc(100vh - 220px)" }}>
 
         {/* LEFT — Menu picker */}
@@ -522,6 +689,8 @@ ${phoneRow}${addrRow}
           </motion.div>
         )}
       </AnimatePresence>
+      </>
+      )}
     </div>
   );
 }

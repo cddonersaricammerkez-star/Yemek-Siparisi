@@ -15,15 +15,15 @@ const orderItemSchema = z.object({
 });
 
 const createOrderSchema = z.object({
-  phoneNumber: z.string().min(1),
+  phoneNumber: z.string().optional().default(""),
   restaurantId: z.number().int(),
   items: z.array(orderItemSchema).min(1),
   deliveryAddress: z.string().optional().default(""),
   note: z.string().nullable().optional(),
-  paymentMethod: z.enum(["cash", "card"]),
+  paymentMethod: z.enum(["cash", "card", "online"]),
   totalPrice: z.number().positive(),
   scheduledDeliveryTime: z.string().nullable().optional(),
-  orderType: z.enum(["delivery", "salon"]).optional().default("delivery"),
+  orderType: z.enum(["delivery", "salon", "counter"]).optional().default("delivery"),
   tableNumber: z.number().int().min(1).max(50).optional(),
 });
 
@@ -146,6 +146,48 @@ router.post("/orders", async (req, res) => {
       .returning();
 
     res.status(201).json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// GET /api/orders/counter?date=YYYY-MM-DD|all (default: today) — paket sayacı geçmiş kayıtları
+router.get("/orders/counter", async (req, res) => {
+  try {
+    const dateParam = req.query.date as string | undefined;
+    const restaurantId = parseInt((req.query.restaurantId as string) || "3");
+
+    let whereClause;
+    if (dateParam === "all") {
+      whereClause = eq(ordersTable.orderType, "counter");
+    } else {
+      const dateStr = dateParam || todayIstanbul();
+      const { start, end } = dayRange(dateStr);
+      whereClause = and(
+        eq(ordersTable.orderType, "counter"),
+        eq(ordersTable.restaurantId, restaurantId),
+        gte(ordersTable.createdAt, start),
+        lt(ordersTable.createdAt, end)
+      );
+    }
+
+    const orders = await db
+      .select({
+        id: ordersTable.id,
+        phoneNumber: ordersTable.phoneNumber,
+        items: ordersTable.items,
+        deliveryAddress: ordersTable.deliveryAddress,
+        note: ordersTable.note,
+        paymentMethod: ordersTable.paymentMethod,
+        totalPrice: ordersTable.totalPrice,
+        createdAt: ordersTable.createdAt,
+        restaurantId: ordersTable.restaurantId,
+      })
+      .from(ordersTable)
+      .where(whereClause)
+      .orderBy(desc(ordersTable.createdAt));
+
+    res.json(orders);
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }
