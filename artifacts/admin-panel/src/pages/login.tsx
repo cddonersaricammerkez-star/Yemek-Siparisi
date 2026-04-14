@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
-type Props = { onLogin: (user: { id: number; username: string }) => void };
+type Props = { onLogin: (user: { id: number; username: string; restaurantId: number | null }) => void };
 
 export default function Login({ onLogin }: Props) {
   const [username, setUsername] = useState("");

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
-import { RestaurantProvider } from "@/context/RestaurantContext";
+import { RestaurantProvider, useRestaurant } from "@/context/RestaurantContext";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
 
@@ -32,7 +32,7 @@ const queryClient = new QueryClient();
 
 const STORAGE_KEY = "cd_admin_user";
 
-export type AdminUser = { id: number; username: string };
+export type AdminUser = { id: number; username: string; restaurantId: number | null };
 
 function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
   return (
@@ -66,6 +66,8 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
 }
 
 function AppContent() {
+  const { setRestaurantId } = useRestaurant();
+
   const [user, setUser] = useState<AdminUser | null>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -78,6 +80,9 @@ function AppContent() {
   const handleLogin = (u: AdminUser) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(u));
     setUser(u);
+    if (u.restaurantId != null) {
+      setRestaurantId(u.restaurantId);
+    }
   };
 
   const handleLogout = () => {

@@ -63,7 +63,7 @@ type CourierStat = {
   distribution: Record<number, number>;
 };
 
-type AdminUser = { id: number; username: string; createdAt: string };
+type AdminUser = { id: number; username: string; restaurantId: number | null; createdAt: string };
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 function StarDisplay({ value, size = 16 }: { value: number; size?: number }) {
@@ -385,6 +385,7 @@ function KayanYaziTab() {
 
 // ─── Tab: Kullanıcılar ────────────────────────────────────────────────────────
 function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
+  const { restaurantId } = useRestaurant();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -432,7 +433,7 @@ function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({ username: username.trim(), password, restaurantId }),
       });
       const data = await res.json();
       if (!res.ok) { setFormError(data.error || "Bir hata oluştu."); return; }

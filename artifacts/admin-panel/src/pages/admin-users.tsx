@@ -1,16 +1,19 @@
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock } from "lucide-react";
+import { Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Store } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useRestaurant } from "@/context/RestaurantContext";
 
-type AdminUser = { id: number; username: string; createdAt: string };
+type AdminUser = { id: number; username: string; restaurantId: number | null; createdAt: string };
 type Props = { currentUserId: number };
 
 export default function AdminUsers({ currentUserId }: Props) {
+  const { restaurants } = useRestaurant();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -56,13 +59,13 @@ export default function AdminUsers({ currentUserId }: Props) {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({ username: username.trim(), password, restaurantId: selectedRestaurantId }),
       });
       const data = await res.json();
       if (!res.ok) { setFormError(data.error || "Bir hata oluştu."); return; }
       toast({ title: "Kullanıcı eklendi" });
       setIsModalOpen(false);
-      setUsername(""); setPassword("");
+      setUsername(""); setPassword(""); setSelectedRestaurantId(null);
       fetchUsers();
     } catch {
       setFormError("Bir hata oluştu.");
@@ -148,41 +151,55 @@ export default function AdminUsers({ currentUserId }: Props) {
             <thead>
               <tr className="bg-secondary/30">
                 <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">Kullanıcı Adı</th>
-                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 hidden md:table-cell">Eklenme Tarihi</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 hidden md:table-cell">İşletme</th>
+                <th className="text-left text-xs font-bold text-muted-foreground uppercase tracking-wide px-4 py-3 hidden lg:table-cell">Eklenme Tarihi</th>
                 <th className="text-right text-xs font-bold text-muted-foreground uppercase tracking-wide px-5 py-3">İşlemler</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
-              {users.map(user => (
-                <tr key={user.id} className="group hover:bg-secondary/20 transition-colors">
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                        <User className="w-4 h-4 text-primary" />
+              {users.map(user => {
+                const restaurant = user.restaurantId ? restaurants.find(r => r.id === user.restaurantId) : null;
+                return (
+                  <tr key={user.id} className="group hover:bg-secondary/20 transition-colors">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                          <User className="w-4 h-4 text-primary" />
+                        </div>
+                        <div>
+                          <span className="font-semibold text-sm text-foreground">{user.username}</span>
+                          {user.id === currentUserId && (
+                            <span className="ml-2 text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold">Siz</span>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <span className="font-semibold text-sm text-foreground">{user.username}</span>
-                        {user.id === currentUserId && (
-                          <span className="ml-2 text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold">Siz</span>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 hidden md:table-cell">
-                    <span className="text-sm text-muted-foreground">{formatDate(user.createdAt)}</span>
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <button
-                      onClick={() => handleDelete(user)}
-                      disabled={user.id === currentUserId}
-                      className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                      title={user.id === currentUserId ? "Kendi hesabınızı silemezsiniz" : "Sil"}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-4 py-4 hidden md:table-cell">
+                      {restaurant ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 px-2.5 py-1 rounded-full">
+                          <Store className="w-3 h-3" />
+                          {restaurant.name}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground italic">Tüm işletmeler</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4 hidden lg:table-cell">
+                      <span className="text-sm text-muted-foreground">{formatDate(user.createdAt)}</span>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <button
+                        onClick={() => handleDelete(user)}
+                        disabled={user.id === currentUserId}
+                        className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                        title={user.id === currentUserId ? "Kendi hesabınızı silemezsiniz" : "Sil"}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -278,6 +295,20 @@ export default function AdminUsers({ currentUserId }: Props) {
                   placeholder="En az 4 karakter"
                   className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-foreground">İşletme</label>
+                <select
+                  value={selectedRestaurantId ?? ""}
+                  onChange={e => setSelectedRestaurantId(e.target.value === "" ? null : Number(e.target.value))}
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all"
+                >
+                  <option value="">Tüm işletmeler (süper admin)</option>
+                  {restaurants.map(r => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">Boş bırakılırsa kullanıcı tüm işletmeleri yönetebilir.</p>
               </div>
               {formError && (
                 <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">
