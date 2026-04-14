@@ -35,8 +35,9 @@ const STEPS: { key: OrderStatus; label: string; icon: React.FC<any> }[] = [
   { key: "delivered",  label: "Teslim", icon: CheckCircle2 },
 ];
 
-function formatPrice(p: number) {
-  return p.toFixed(0) + " ₺";
+function formatPrice(p: number | string | null | undefined) {
+  const n = parseFloat(String(p ?? 0));
+  return (isNaN(n) ? 0 : n).toFixed(0) + " ₺";
 }
 
 export default function OrderStatus() {
@@ -183,7 +184,7 @@ export default function OrderStatus() {
                   <span className="font-semibold text-primary mr-1">{item.quantity}x</span>
                   {item.name}
                 </span>
-                <span className="text-muted-foreground font-medium">{formatPrice(item.price * item.quantity)}</span>
+                <span className="text-muted-foreground font-medium">{formatPrice(parseFloat(String(item.price)) * item.quantity)}</span>
               </div>
             ))}
             <div className="border-t border-border pt-2 flex items-center justify-between">
