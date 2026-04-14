@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate, formatPhone, rawPhone } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { addAdminCreatedOrder } from "@/hooks/use-order-notification";
@@ -366,6 +366,7 @@ export default function Orders() {
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
+  const [menuSearch, setMenuSearch] = useState("");
   const [addrSuggestions, setAddrSuggestions] = useState<any[]>([]);
   const [addrDropdownOpen, setAddrDropdownOpen] = useState(false);
   const scheduledPrintTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -2019,7 +2020,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => !manualSubmitting && setManualOrderOpen(false)}
+              onClick={() => { if (!manualSubmitting) { setManualOrderOpen(false); setMenuSearch(""); } }}
               className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm"
             />
             <motion.div
@@ -2041,7 +2042,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     <h3 className="font-bold text-foreground">Yeni Sipariş</h3>
                   </div>
                   <button
-                    onClick={() => !manualSubmitting && setManualOrderOpen(false)}
+                    onClick={() => { if (!manualSubmitting) { setManualOrderOpen(false); setMenuSearch(""); } }}
                     className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors"
                   >
                     <X className="w-4 h-4 text-muted-foreground" />
@@ -2215,8 +2216,26 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 
                   {/* Right: Menu items */}
                   <div className="flex-1 flex flex-col min-h-0">
-                    <div className="px-4 pt-3 pb-2 flex-shrink-0">
+                    <div className="px-4 pt-3 pb-2 flex-shrink-0 space-y-2">
                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Menü — Tıklayarak ekle</p>
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+                        <input
+                          type="text"
+                          value={menuSearch}
+                          onChange={e => setMenuSearch(e.target.value)}
+                          placeholder="Ürün ara..."
+                          className="w-full pl-8 pr-8 py-1.5 text-sm rounded-lg border border-border bg-secondary/40 focus:outline-none focus:ring-1 focus:ring-primary/40 placeholder:text-muted-foreground/60"
+                        />
+                        {menuSearch && (
+                          <button
+                            onClick={() => setMenuSearch("")}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="flex-1 overflow-y-auto px-3 pb-3">
                       {manualMenuLoading ? (
@@ -2231,12 +2250,23 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         </div>
                       ) : (
                         (() => {
-                          const categories = [...new Set(manualMenuItems.map((m: any) => m.category))];
+                          const q = menuSearch.toLowerCase().trim();
+                          const filtered = manualMenuItems.filter((m: any) =>
+                            m.isAvailable !== false &&
+                            (q === "" || m.name.toLowerCase().includes(q) || (m.category ?? "").toLowerCase().includes(q))
+                          );
+                          if (filtered.length === 0) return (
+                            <div className="flex flex-col items-center justify-center py-12 gap-2">
+                              <AlertCircle className="w-6 h-6 text-muted-foreground opacity-40" />
+                              <p className="text-sm text-muted-foreground">"{menuSearch}" için sonuç yok</p>
+                            </div>
+                          );
+                          const categories = q !== "" ? ["Sonuçlar"] : [...new Set(filtered.map((m: any) => m.category))];
                           return categories.map(cat => (
                             <div key={cat} className="mb-4">
                               <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-1 mb-1.5 sticky top-0 bg-card py-1">{cat}</p>
                               <div className="grid grid-cols-2 gap-1.5">
-                                {manualMenuItems.filter((m: any) => m.category === cat && m.isAvailable !== false).map((item: any) => {
+                                {(q !== "" ? filtered : filtered.filter((m: any) => m.category === cat)).map((item: any) => {
                                   const qty = manualPicked[item.id] ?? 0;
                                   const price = item.discountedPrice ?? item.price;
                                   return (
