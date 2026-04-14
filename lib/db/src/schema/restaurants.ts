@@ -18,6 +18,8 @@ export const restaurantsTable = pgTable("restaurants", {
   marqueeText: text("marquee_text").notNull().default("📱 WhatsApp üzerinden bize sipariş verin!"),
   collectionPin: text("collection_pin"),
   costTablePin: text("cost_table_pin"),
+  qrToken: varchar("qr_token", { length: 16 }),
+  qrManageCode: varchar("qr_manage_code", { length: 10 }),
   autoApprove: boolean("auto_approve").notNull().default(false),
   messagingEnabled: boolean("messaging_enabled").notNull().default(true),
   phone1: text("phone1"),

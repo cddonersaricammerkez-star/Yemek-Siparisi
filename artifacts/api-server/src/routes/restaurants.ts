@@ -106,6 +106,60 @@ router.put("/restaurants/:id", async (req, res) => {
   }
 });
 
+router.get("/restaurants/:id/qr", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+    const [r] = await db.select({ qrToken: restaurantsTable.qrToken, qrManageCode: restaurantsTable.qrManageCode }).from(restaurantsTable).where(eq(restaurantsTable.id, id));
+    if (!r) { res.status(404).json({ error: "Restoran bulunamadı" }); return; }
+    res.json({ qrToken: r.qrToken ?? null, hasManageCode: !!r.qrManageCode });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+router.patch("/restaurants/:id/qr", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+
+    const parsed = z.object({
+      manageCode: z.string().length(10),
+      action: z.enum(["generate", "delete", "set-code"]),
+      newCode: z.string().length(10).optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Geçersiz istek" }); return; }
+
+    const { manageCode, action, newCode } = parsed.data;
+
+    const [r] = await db.select({ qrManageCode: restaurantsTable.qrManageCode }).from(restaurantsTable).where(eq(restaurantsTable.id, id));
+    if (!r) { res.status(404).json({ error: "Restoran bulunamadı" }); return; }
+
+    if (r.qrManageCode && r.qrManageCode !== manageCode) {
+      res.status(403).json({ error: "Yanlış kod" });
+      return;
+    }
+
+    let updateValues: Record<string, any> = {};
+    if (action === "generate") {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const token = Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+      updateValues.qrToken = token;
+      if (!r.qrManageCode) updateValues.qrManageCode = manageCode;
+    } else if (action === "delete") {
+      updateValues.qrToken = null;
+    } else if (action === "set-code") {
+      if (!newCode) { res.status(400).json({ error: "Yeni kod gerekli" }); return; }
+      updateValues.qrManageCode = newCode;
+    }
+
+    const [updated] = await db.update(restaurantsTable).set(updateValues).where(eq(restaurantsTable.id, id)).returning({ qrToken: restaurantsTable.qrToken });
+    res.json({ qrToken: updated?.qrToken ?? null });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.delete("/restaurants/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
