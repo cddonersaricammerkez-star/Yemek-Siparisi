@@ -356,6 +356,8 @@ export default function Orders() {
   const [manualOrderOpen, setManualOrderOpen] = useState(false);
   const [manualPhone, setManualPhone] = useState("");
   const [manualAddress, setManualAddress] = useState("");
+  const [manualAddress2, setManualAddress2] = useState("");
+  const [selectedAddrSlot, setSelectedAddrSlot] = useState<1 | 2>(1);
   const [manualPayment, setManualPayment] = useState<"cash" | "card">("cash");
   const [manualNote, setManualNote] = useState("");
   const [manualScheduledTime, setManualScheduledTime] = useState("");
@@ -774,6 +776,8 @@ export default function Orders() {
   const openManualOrder = async () => {
     setManualPhone("");
     setManualAddress("");
+    setManualAddress2("");
+    setSelectedAddrSlot(1);
     setManualPayment("cash");
     setManualNote("");
     setManualScheduledTime("");
@@ -843,7 +847,8 @@ export default function Orders() {
   };
 
   const submitManualOrder = async () => {
-    if (!rawPhone(manualPhone) || !manualAddress.trim()) {
+    const activeAddr = (selectedAddrSlot === 2 ? manualAddress2 : manualAddress).trim();
+    if (!rawPhone(manualPhone) || !activeAddr) {
       toast({ title: "Eksik bilgi", description: "Telefon numarası ve adres zorunludur.", variant: "destructive" });
       return;
     }
@@ -866,7 +871,7 @@ export default function Orders() {
           phoneNumber: rawPhone(manualPhone),
           restaurantId,
           items,
-          deliveryAddress: manualAddress.trim(),
+          deliveryAddress: (selectedAddrSlot === 2 ? manualAddress2 : manualAddress).trim(),
           paymentMethod: manualPayment,
           totalPrice,
           note: manualNote.trim() || undefined,
@@ -881,13 +886,14 @@ export default function Orders() {
       const created = await res.json();
       // Bu siparişin ID'si ses uyarısı listesine alınmasın — admin tarafından manuel girildi
       addAdminCreatedOrder(created.id);
-      // Telefon → adres eşlemesini localStorage'a kaydet
+      // Telefon → adres eşlemesini localStorage'a kaydet (her iki adresi de)
       try {
         const digits = rawPhone(manualPhone);
-        const addr = manualAddress.trim();
-        if (digits.length === 11 && addr) {
+        const addr1 = manualAddress.trim();
+        const addr2 = manualAddress2.trim();
+        if (digits.length === 11 && (addr1 || addr2)) {
           const map = JSON.parse(localStorage.getItem("cd_phone_addr_map") || "{}");
-          map[digits] = addr;
+          map[digits] = { addr1, addr2 };
           localStorage.setItem("cd_phone_addr_map", JSON.stringify(map));
         }
       } catch {}
@@ -2106,10 +2112,22 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           if (digits.length === 11) {
                             try {
                               const map = JSON.parse(localStorage.getItem("cd_phone_addr_map") || "{}");
-                              if (map[digits]) setManualAddress(map[digits]);
+                              const saved = map[digits];
+                              if (saved) {
+                                if (typeof saved === "string") {
+                                  setManualAddress(saved);
+                                  setManualAddress2("");
+                                } else {
+                                  setManualAddress(saved.addr1 || "");
+                                  setManualAddress2(saved.addr2 || "");
+                                }
+                                setSelectedAddrSlot(1);
+                              }
                             } catch {}
                           } else {
                             setManualAddress("");
+                            setManualAddress2("");
+                            setSelectedAddrSlot(1);
                           }
                         }}
                         placeholder="05__ ___ __ __"
@@ -2125,21 +2143,30 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       </p>
                     )}
 
+                    {/* Adres 1 */}
                     <div ref={addrContainerRef} className="relative">
-                      <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
-                        <MapPin className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />
-                        <textarea
-                          value={manualAddress}
-                          onChange={e => {
-                            setManualAddress(e.target.value);
-                            if (addrDebounceRef.current) clearTimeout(addrDebounceRef.current);
-                            addrDebounceRef.current = setTimeout(() => searchAddress(e.target.value), 400);
-                          }}
-                          onFocus={() => { if (addrSuggestions.length > 0) setAddrDropdownOpen(true); }}
-                          placeholder="Teslimat adresi"
-                          rows={3}
-                          className="flex-1 bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none min-w-0"
+                      <div className={`flex items-start gap-2 px-2.5 py-2 rounded-lg border transition-all ${selectedAddrSlot === 1 ? "border-primary/60 bg-primary/5" : "border-border bg-secondary/30"}`}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAddrSlot(1)}
+                          title="Bu adresi seç"
+                          className={`mt-0.5 flex-shrink-0 w-4 h-4 rounded-full border-2 transition-colors ${selectedAddrSlot === 1 ? "border-primary bg-primary" : "border-muted-foreground/40 bg-transparent"}`}
                         />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Adres 1</p>
+                          <textarea
+                            value={manualAddress}
+                            onChange={e => {
+                              setManualAddress(e.target.value);
+                              if (addrDebounceRef.current) clearTimeout(addrDebounceRef.current);
+                              addrDebounceRef.current = setTimeout(() => searchAddress(e.target.value), 400);
+                            }}
+                            onFocus={() => { setSelectedAddrSlot(1); if (addrSuggestions.length > 0) setAddrDropdownOpen(true); }}
+                            placeholder="Teslimat adresi 1"
+                            rows={2}
+                            className="w-full bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none"
+                          />
+                        </div>
                       </div>
                       {addrDropdownOpen && addrSuggestions.length > 0 && (
                         <div className="absolute left-0 right-0 top-full mt-1 bg-popover border border-border rounded-xl shadow-xl z-[999] max-h-52 overflow-y-auto">
@@ -2160,6 +2187,27 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                           ))}
                         </div>
                       )}
+                    </div>
+
+                    {/* Adres 2 */}
+                    <div className={`flex items-start gap-2 px-2.5 py-2 rounded-lg border transition-all ${selectedAddrSlot === 2 ? "border-primary/60 bg-primary/5" : "border-border bg-secondary/30"}`}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAddrSlot(2)}
+                        title="Bu adresi seç"
+                        className={`mt-0.5 flex-shrink-0 w-4 h-4 rounded-full border-2 transition-colors ${selectedAddrSlot === 2 ? "border-primary bg-primary" : "border-muted-foreground/40 bg-transparent"}`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Adres 2</p>
+                        <textarea
+                          value={manualAddress2}
+                          onChange={e => setManualAddress2(e.target.value)}
+                          onFocus={() => setSelectedAddrSlot(2)}
+                          placeholder="Teslimat adresi 2 (opsiyonel)"
+                          rows={2}
+                          className="w-full bg-transparent text-sm font-semibold text-foreground placeholder:text-muted-foreground placeholder:font-normal outline-none resize-none"
+                        />
+                      </div>
                     </div>
 
                     <div className="flex items-start gap-2 px-2.5 py-2 rounded-lg border border-border bg-secondary/30 focus-within:border-primary/40 transition-all">
