@@ -382,7 +382,7 @@ router.patch("/orders/:id/payment-method", async (req, res) => {
   }
   try {
     const id = Number(req.params.id);
-    const parsed = z.object({ paymentMethod: z.enum(["cash", "card"]) }).safeParse(req.body);
+    const parsed = z.object({ paymentMethod: z.enum(["cash", "card", "online"]) }).safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz ödeme yöntemi" });
       return;
@@ -438,7 +438,7 @@ router.patch("/orders/:id/status", async (req, res) => {
     const parsed = z.object({
       status: z.enum(["pending", "preparing", "on-the-way", "delivered", "rejected"]),
       rejectionReason: z.string().optional(),
-      paymentMethod: z.enum(["cash", "card"]).optional(),
+      paymentMethod: z.enum(["cash", "card", "online"]).optional(),
     }).safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz durum" });
@@ -970,7 +970,7 @@ router.post("/salon/tables/:tableNumber/checkout", async (req, res) => {
     const tableNumber = parseInt(req.params.tableNumber);
     const parsed = z.object({
       restaurantId: z.number().int().default(3),
-      paymentMethod: z.enum(["cash", "card"]),
+      paymentMethod: z.enum(["cash", "card", "online"]),
     }).safeParse(req.body);
     if (!parsed.success || isNaN(tableNumber)) {
       res.status(400).json({ error: "Geçersiz veri" }); return;
