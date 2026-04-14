@@ -40,7 +40,9 @@ if (process.env.NODE_ENV === "production") {
 
   const adminDist = path.join(workspaceRoot, "artifacts", "admin-panel", "dist", "public");
   const courierDist = path.join(workspaceRoot, "artifacts", "courier-panel", "dist", "public");
-  const mobileDist = path.join(workspaceRoot, "artifacts", "mobile", "web-export");
+  const garsonDist = path.join(workspaceRoot, "artifacts", "garson-panel", "dist", "public");
+  const administratorDist = path.join(workspaceRoot, "artifacts", "administrator-panel", "dist", "public");
+  const siparisDist = path.join(workspaceRoot, "artifacts", "mockup-sandbox", "dist");
 
   // Admin panel
   app.use("/admin-panel", express.static(adminDist));
@@ -54,10 +56,22 @@ if (process.env.NODE_ENV === "production") {
     res.sendFile(path.join(courierDist, "index.html"));
   });
 
-  // Mobile web app (Expo web export)
-  app.use(express.static(mobileDist));
-  app.get("/*splat", (_req, res) => {
-    res.sendFile(path.join(mobileDist, "index.html"));
+  // Garson panel
+  app.use("/garson-panel", express.static(garsonDist));
+  app.get("/garson-panel/*splat", (_req, res) => {
+    res.sendFile(path.join(garsonDist, "index.html"));
+  });
+
+  // Administrator panel
+  app.use("/administrator-panel", express.static(administratorDist));
+  app.get("/administrator-panel/*splat", (_req, res) => {
+    res.sendFile(path.join(administratorDist, "index.html"));
+  });
+
+  // Sipariş (müşteri) app — QR menü dahil
+  app.use("/siparis", express.static(siparisDist));
+  app.get("/siparis/*splat", (_req, res) => {
+    res.sendFile(path.join(siparisDist, "index.html"));
   });
 }
 
