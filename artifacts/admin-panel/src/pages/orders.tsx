@@ -954,8 +954,8 @@ export default function Orders() {
     const rows = items.map(it => {
       const itemNote = (it as any).note;
       const itemOptions = (it as any).options as string[] | undefined;
-      const noteHtml = itemNote ? `<tr><td colspan="4" style="font-size:${fs - 2}px;color:#555;padding-left:8px;padding-top:0;font-style:italic">↳ Not: ${itemNote}</td></tr>` : "";
-      const optsHtml = itemOptions && itemOptions.length > 0 ? `<tr><td colspan="4" style="font-size:${fs - 2}px;color:#555;padding-left:8px;padding-top:0;font-style:italic">↳ ${itemOptions.join(", ")}</td></tr>` : "";
+      const noteHtml = itemNote ? `<tr><td colspan="4" style="font-size:${fs - 2}px;color:#555;padding-left:10px;padding-top:0;font-style:italic">${itemNote}</td></tr>` : "";
+      const optsHtml = itemOptions && itemOptions.length > 0 ? `<tr><td colspan="4" style="font-size:${fs - 2}px;color:#555;padding-left:10px;padding-top:0;font-style:italic">${itemOptions.join(", ")}</td></tr>` : "";
       return `<tr>
       <td style="width:38%">${it.name}</td>
       <td style="text-align:center;width:12%">${it.quantity}</td>

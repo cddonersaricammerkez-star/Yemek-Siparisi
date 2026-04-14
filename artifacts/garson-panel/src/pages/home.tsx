@@ -241,8 +241,8 @@ export default function Home() {
       const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
       const rows = items.map(it => {
-        const noteHtml = it.note ? `<div style="font-size:${fs - 1}px;color:#444;padding-left:8px;font-style:italic">↳ Not: ${it.note}</div>` : "";
-        const optsHtml = it.options && it.options.length > 0 ? `<div style="font-size:${fs - 1}px;color:#444;padding-left:8px;font-style:italic">↳ ${it.options.join(", ")}</div>` : "";
+        const noteHtml = it.note ? `<div style="font-size:${fs - 1}px;color:#444;padding-left:8px;font-style:italic">${it.note}</div>` : "";
+        const optsHtml = it.options && it.options.length > 0 ? `<div style="font-size:${fs - 1}px;color:#444;padding-left:8px;font-style:italic">${it.options.join(", ")}</div>` : "";
         return `<div style="margin-bottom:6px"><span style="font-weight:900;font-size:${fs + 1}px">${it.quantity}×</span> ${it.name}${noteHtml}${optsHtml}</div>`;
       }).join("");
 
