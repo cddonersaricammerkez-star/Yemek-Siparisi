@@ -229,6 +229,58 @@ export default function Home() {
     });
   }
 
+  function printKitchenTicket(tableNum: number, items: OrderItem[]) {
+    try {
+      const PRINTER_KEY = "cdDoner_printerSettings";
+      const raw = localStorage.getItem(PRINTER_KEY);
+      const ps = raw ? { printerEnabled: true, paperWidth: "80mm", fontSize: "medium", ...JSON.parse(raw) } : { printerEnabled: true, paperWidth: "80mm", fontSize: "medium" };
+      if (!ps.printerEnabled) return;
+      const fs = ({ small: 13, medium: 15, large: 17 } as Record<string,number>)[ps.fontSize] ?? 15;
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+      const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+      const rows = items.map(it => {
+        const noteHtml = it.note ? `<div style="font-size:${fs - 1}px;color:#444;padding-left:8px;font-style:italic">↳ Not: ${it.note}</div>` : "";
+        const optsHtml = it.options && it.options.length > 0 ? `<div style="font-size:${fs - 1}px;color:#444;padding-left:8px;font-style:italic">↳ ${it.options.join(", ")}</div>` : "";
+        return `<div style="margin-bottom:6px"><span style="font-weight:900;font-size:${fs + 1}px">${it.quantity}×</span> ${it.name}${noteHtml}${optsHtml}</div>`;
+      }).join("");
+
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Mutfak Fişi</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;font-weight:600;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word}
+  .center{text-align:center}
+  .divider{border-top:2px dashed #000;margin:6px 0}
+  @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
+</style></head><body>
+<div class="center" style="font-size:${fs + 6}px;font-weight:900;letter-spacing:2px">MUTFAK FİŞİ</div>
+<div class="center" style="font-size:${fs + 3}px;font-weight:900;margin-top:3px">MASA ${tableNum}</div>
+${waiterName ? `<div class="center" style="font-size:${fs - 1}px;margin-top:2px">Garson: ${waiterName}</div>` : ""}
+<div class="center" style="font-size:${fs - 1}px;margin-top:2px">${dateStr} ${timeStr}</div>
+<div class="divider"></div>
+${rows}
+<div class="divider"></div>
+<div class="center" style="font-size:${fs - 1}px">ÇD Döner</div>
+</body></html>`;
+
+      const old = document.getElementById("__cd-garson-print");
+      if (old) old.remove();
+      const iframe = document.createElement("iframe");
+      iframe.id = "__cd-garson-print";
+      Object.assign(iframe.style, { position: "fixed", top: "-9999px", left: "-9999px", width: ps.paperWidth, height: "1px", border: "none", opacity: "0" });
+      document.body.appendChild(iframe);
+      iframe.onload = () => {
+        setTimeout(() => {
+          iframe.contentWindow?.print();
+          setTimeout(() => iframe.remove(), 3000);
+        }, 200);
+      };
+      const doc = iframe.contentDocument ?? iframe.contentWindow?.document;
+      if (doc) { doc.open(); doc.write(html); doc.close(); }
+    } catch { /* print hatası sessizce geç */ }
+  }
+
   async function submitOrder() {
     if (overlay.mode !== "ordering" || pendingItems.length === 0) return;
     const tableNum = overlay.tableNum;
@@ -243,6 +295,8 @@ export default function Home() {
       });
       if (!r.ok) throw new Error();
       const sentItems = [...pendingItems];
+      // Sipariş başarılı → hemen yazdır
+      setTimeout(() => printKitchenTicket(tableNum, sentItems), 300);
       setPendingItems([]);
       tableCommittedRef.current = true; // Sipariş DB'ye kaydedildi, artık admin kapanışını izle
       await fetchTables(true);
