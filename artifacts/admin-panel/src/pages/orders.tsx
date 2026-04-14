@@ -870,6 +870,7 @@ export default function Orders() {
           paymentMethod: manualPayment,
           totalPrice,
           note: manualNote.trim() || undefined,
+          scheduledDeliveryTime: manualScheduledTime || null,
         }),
       });
       if (!res.ok) {

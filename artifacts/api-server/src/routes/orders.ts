@@ -22,6 +22,7 @@ const createOrderSchema = z.object({
   note: z.string().nullable().optional(),
   paymentMethod: z.enum(["cash", "card"]),
   totalPrice: z.number().positive(),
+  scheduledDeliveryTime: z.string().nullable().optional(),
 });
 
 const orderWithItemsSelect = {
@@ -53,6 +54,7 @@ const orderWithItemsSelect = {
   tableNumber: ordersTable.tableNumber,
   waiterName: ordersTable.waiterName,
   courierName: ordersTable.courierName,
+  scheduledDeliveryTime: ordersTable.scheduledDeliveryTime,
 };
 
 // UTC+3 İstanbul — sabit offset, DST yok
@@ -135,6 +137,7 @@ router.post("/orders", async (req, res) => {
         paymentMethod: data.paymentMethod,
         totalPrice: data.totalPrice,
         status: "pending",
+        scheduledDeliveryTime: data.scheduledDeliveryTime ?? null,
       })
       .returning();
 
