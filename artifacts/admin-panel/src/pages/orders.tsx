@@ -540,7 +540,7 @@ export default function Orders() {
     for (const order of orders) {
       if (
         (order as any).autoApproved &&
-        order.status === "preparing" &&
+        (order.status === "preparing" || order.status === "salon_open") &&
         !seenAutoApprovedIds.current.has(order.id)
       ) {
         seenAutoApprovedIds.current.add(order.id);
@@ -1002,7 +1002,7 @@ export default function Orders() {
 <div class="info">Sipariş No : #${(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</div>
 <div class="info">Tarih      : ${dateStr} ${timeStr}</div>
 ${(order as any).scheduledDeliveryTime ? `<div class="info" style="font-weight:900;font-size:${fs + 1}px;border:1px dashed #000;padding:2px 4px;margin:4px 0">TESLİMAT   : ${(order as any).scheduledDeliveryTime}</div>` : ""}
-<div class="info">Telefon    : ${formatPhone(order.phoneNumber)}</div>
+${(order as any).orderType === "salon" ? `<div style="font-size:${fs + 4}px;font-weight:900;letter-spacing:1px;border:2px solid #000;padding:4px 8px;margin:4px 0;text-align:center">MASA ${(order as any).tableNumber ?? "?"}</div>` : `<div class="info">Telefon    : ${formatPhone(order.phoneNumber)}</div>`}
 <div class="divider"></div>
 <table>
   <thead><tr>
@@ -1020,8 +1020,8 @@ ${(order as any).discountPercent ? `<table>
 <tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice * (1 - (order as any).discountPercent / 100))}</td></tr>
 </table>` : `<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr></table>`}
 <div class="divider"></div>
-<div class="address">Adres: ${order.deliveryAddress}</div>
-<div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
+${(order as any).orderType === "salon" ? "" : `<div class="address">Adres: ${order.deliveryAddress}</div>`}
+<div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}</div>
 ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 <div class="divider"></div>
 <div class="center" style="font-size:${fs - 1}px;margin-top:4px;margin-bottom:0;padding-bottom:0">${ps.footer}</div>
@@ -1757,8 +1757,22 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   <div className="mt-auto pt-2 flex gap-3">
                     {order.status === "pending" && (
                       <>
-                        <button onClick={() => updateStatus(order.id, "preparing")} disabled={isThisUpdating} className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center">
-                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Hazırlamaya Başla"}
+                        <button
+                          onClick={() => {
+                            if ((order as any).orderType === "salon") {
+                              printOrder(order);
+                            }
+                            updateStatus(order.id, "preparing");
+                          }}
+                          disabled={isThisUpdating}
+                          className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-amber-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center gap-2"
+                        >
+                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : (
+                            <>
+                              {(order as any).orderType === "salon" && <Printer className="w-4 h-4" />}
+                              {(order as any).orderType === "salon" ? "Onayla & Yazdır" : "Hazırlamaya Başla"}
+                            </>
+                          )}
                         </button>
                         <button onClick={() => openRejectModal(order.id)} disabled={isThisUpdating} className="py-3 px-5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2">
                           <XCircle className="w-4 h-4" /> Reddet
@@ -1772,6 +1786,19 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                         </button>
                         <button onClick={() => openRejectModal(order.id, "cancel")} disabled={isThisUpdating} className="py-3 px-5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2">
                           <XCircle className="w-4 h-4" /> İptal Et
+                        </button>
+                      </>
+                    )}
+                    {order.status === "salon_open" && (
+                      <>
+                        <button onClick={() => printOrder(order)} className="py-3 px-4 border border-border bg-secondary/50 hover:bg-orange-500/10 hover:border-orange-300 hover:text-orange-600 text-foreground rounded-xl font-bold transition-all active:scale-[0.98] flex items-center gap-2">
+                          <Printer className="w-4 h-4" /> Yazdır
+                        </button>
+                        <button onClick={() => updateStatus(order.id, "delivered")} disabled={isThisUpdating} className="flex-1 py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 active:scale-[0.98] disabled:opacity-70 flex justify-center items-center">
+                          {isThisUpdating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Masa Kapat"}
+                        </button>
+                        <button onClick={() => openRejectModal(order.id, "cancel")} disabled={isThisUpdating} className="py-3 px-5 bg-destructive/10 text-destructive hover:bg-destructive hover:text-white border border-destructive/20 hover:border-destructive rounded-xl font-bold transition-all active:scale-[0.98] disabled:opacity-70 flex items-center gap-2">
+                          <XCircle className="w-4 h-4" /> İptal
                         </button>
                       </>
                     )}
