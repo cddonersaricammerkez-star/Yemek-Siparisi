@@ -358,7 +358,7 @@ export default function Orders() {
   const [manualAddress, setManualAddress] = useState("");
   const [manualAddress2, setManualAddress2] = useState("");
   const [selectedAddrSlot, setSelectedAddrSlot] = useState<1 | 2>(1);
-  const [manualPayment, setManualPayment] = useState<"cash" | "card">("cash");
+  const [manualPayment, setManualPayment] = useState<"cash" | "card" | "online">("cash");
   const [manualNote, setManualNote] = useState("");
   const [manualScheduledTime, setManualScheduledTime] = useState("");
   const [manualPicked, setManualPicked] = useState<Record<number, number>>({});
@@ -1021,7 +1021,7 @@ ${(order as any).discountPercent ? `<table>
 </table>` : `<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr></table>`}
 <div class="divider"></div>
 ${(order as any).orderType === "salon" ? "" : `<div class="address">Adres: ${order.deliveryAddress}</div>`}
-<div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}</div>
+<div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Nakit" : order.paymentMethod === "online" ? "Online" : "Kredi Kartı"}</div>
 ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 <div class="divider"></div>
 <div class="center" style="font-size:${fs - 1}px;margin-top:4px;margin-bottom:0;padding-bottom:0">${ps.footer}</div>
@@ -1529,7 +1529,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                       <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5" />
                       <div className="flex-1">
                         <p className="text-xs font-medium text-muted-foreground uppercase">Ödeme</p>
-                        <p className="text-sm font-semibold mt-0.5">{order.paymentMethod === 'cash' ? 'Kapıda Nakit' : 'Kredi Kartı'}</p>
+                        <p className="text-sm font-semibold mt-0.5">{order.paymentMethod === 'cash' ? 'Kapıda Nakit' : order.paymentMethod === 'online' ? 'Online Ödeme' : 'Kredi Kartı'}</p>
                       </div>
                     </div>
                     {order.note && (
@@ -1985,7 +1985,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                   <hr className="border-dashed border-black my-2" />
                   <div className="text-[10px] space-y-0.5">
                     <div>Adres: {o.deliveryAddress}</div>
-                    <div>Ödeme: {o.paymentMethod === "cash" ? "Kapıda Nakit" : "Kredi Kartı"}</div>
+                    <div>Ödeme: {o.paymentMethod === "cash" ? "Kapıda Nakit" : o.paymentMethod === "online" ? "Online Ödeme" : "Kredi Kartı"}</div>
                     {o.note && <div className="italic text-gray-600">Not: {o.note}</div>}
                   </div>
                   <hr className="border-dashed border-black my-2" />
@@ -2280,7 +2280,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                     <div>
                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Ödeme</p>
                       <div className="flex gap-1.5">
-                        {(["cash", "card"] as const).map(pm => (
+                        {(["cash", "card", "online"] as const).map(pm => (
                           <button
                             key={pm}
                             onClick={() => setManualPayment(pm)}
@@ -2290,7 +2290,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                                 : "border-border text-muted-foreground hover:border-primary/40"
                             }`}
                           >
-                            {pm === "cash" ? "Nakit" : "Kart"}
+                            {pm === "cash" ? "Nakit" : pm === "card" ? "Kart" : "Online"}
                           </button>
                         ))}
                       </div>

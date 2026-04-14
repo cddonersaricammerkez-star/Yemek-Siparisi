@@ -119,9 +119,11 @@ export default function Accounting() {
   const paymentData = useMemo(() => {
     const cash = filteredOrders.filter(o => o.paymentMethod === "cash").reduce((acc, o) => acc + o.totalPrice, 0);
     const card = filteredOrders.filter(o => o.paymentMethod === "card").reduce((acc, o) => acc + o.totalPrice, 0);
+    const online = filteredOrders.filter(o => o.paymentMethod === "online").reduce((acc, o) => acc + o.totalPrice, 0);
     return [
       { name: "Nakit", value: cash, color: "#10b981" },
       { name: "Kredi Kartı", value: card, color: "#3b82f6" },
+      { name: "Online", value: online, color: "#8b5cf6" },
     ];
   }, [filteredOrders]);
 
@@ -176,7 +178,8 @@ export default function Accounting() {
   const salonStats = useMemo(() => {
     const cash = salonDateFiltered.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.total, 0);
     const card = salonDateFiltered.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.total, 0);
-    return { cash, card, total: cash + card, count: salonDateFiltered.length };
+    const online = salonDateFiltered.filter(o => o.paymentMethod === "online").reduce((s, o) => s + o.total, 0);
+    return { cash, card, online, total: cash + card + online, count: salonDateFiltered.length };
   }, [salonDateFiltered]);
 
   const paketDateFiltered = useMemo(() => {
@@ -187,12 +190,14 @@ export default function Accounting() {
   const paketStats = useMemo(() => {
     const cash = paketDateFiltered.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.total, 0);
     const card = paketDateFiltered.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.total, 0);
-    return { cash, card, total: cash + card, count: paketDateFiltered.length };
+    const online = paketDateFiltered.filter(o => o.paymentMethod === "online").reduce((s, o) => s + o.total, 0);
+    return { cash, card, online, total: cash + card + online, count: paketDateFiltered.length };
   }, [paketDateFiltered]);
 
   const combinedStats = useMemo(() => ({
     cash: salonStats.cash + paketStats.cash,
     card: salonStats.card + paketStats.card,
+    online: salonStats.online + paketStats.online,
     total: salonStats.total + paketStats.total,
     count: salonStats.count + paketStats.count,
   }), [salonStats, paketStats]);
@@ -204,13 +209,13 @@ export default function Accounting() {
     const salonRows = salonDateFiltered.map(o => `<tr>
       <td>Masa ${o.tableNum}</td>
       <td>${format(new Date(o.closedAt), "HH:mm", { locale: tr })}</td>
-      <td>${o.paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}</td>
+      <td>${o.paymentMethod === "cash" ? "Nakit" : o.paymentMethod === "online" ? "Online" : "Kredi Kartı"}</td>
       <td class="r">${fmt(o.total)} ₺</td>
     </tr>`).join("");
     const paketRows = paketDateFiltered.map((o, idx) => `<tr>
       <td>Paket #${idx + 1}</td>
       <td>${format(new Date(o.createdAt), "HH:mm", { locale: tr })}</td>
-      <td>${o.paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}</td>
+      <td>${o.paymentMethod === "cash" ? "Nakit" : o.paymentMethod === "online" ? "Online" : "Kredi Kartı"}</td>
       <td class="r">${fmt(o.total)} ₺</td>
     </tr>`).join("");
 
@@ -240,6 +245,7 @@ export default function Accounting() {
     <div class="summary">
       <div class="sum-box"><div class="label">Toplam Nakit</div><div class="val">${fmt(combinedStats.cash)} ₺</div></div>
       <div class="sum-box"><div class="label">Toplam Kart</div><div class="val">${fmt(combinedStats.card)} ₺</div></div>
+      <div class="sum-box" style="background:#f5f3ff;border-color:#8b5cf6"><div class="label">Toplam Online</div><div class="val" style="color:#8b5cf6">${fmt(combinedStats.online)} ₺</div></div>
       <div class="sum-box" style="background:#fff3f0;border-color:#FF5722"><div class="label">Genel Toplam</div><div class="val" style="color:#FF5722">${fmt(combinedStats.total)} ₺</div></div>
     </div>
 
@@ -354,8 +360,9 @@ export default function Accounting() {
     const total = zFilteredOrders.reduce((a, o) => a + o.totalPrice, 0);
     const cash = zFilteredOrders.filter(o => o.paymentMethod === "cash").reduce((a, o) => a + o.totalPrice, 0);
     const card = zFilteredOrders.filter(o => o.paymentMethod === "card").reduce((a, o) => a + o.totalPrice, 0);
+    const online = zFilteredOrders.filter(o => o.paymentMethod === "online").reduce((a, o) => a + o.totalPrice, 0);
     const delivered = zFilteredOrders.filter(o => o.status === "delivered").length;
-    return { total, cash, card, count: zFilteredOrders.length, delivered };
+    return { total, cash, card, online, count: zFilteredOrders.length, delivered };
   }, [zFilteredOrders]);
 
   const zGrandTotal = useMemo(() => zProductReport.reduce((a, p) => a + p.total, 0), [zProductReport]);
@@ -829,6 +836,13 @@ export default function Accounting() {
               </div>
               <p className="text-xl font-black text-blue-700 dark:text-blue-300">{formatCurrencyInt(zStats.card)}</p>
             </div>
+            <div className="bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-4 border border-purple-200/60 dark:border-purple-800/40">
+              <div className="flex items-center gap-1.5 mb-1">
+                <CreditCard className="w-3 h-3 text-purple-600" />
+                <p className="text-xs text-purple-700 dark:text-purple-400 font-semibold">Online</p>
+              </div>
+              <p className="text-xl font-black text-purple-700 dark:text-purple-300">{formatCurrencyInt(zStats.online)}</p>
+            </div>
           </div>
         )}
 
@@ -1127,6 +1141,7 @@ export default function Accounting() {
           <div className="summary">
             <div className="summary-row"><span>Nakit Tahsilat</span><span>{formatCurrencyInt(zStats.cash)}</span></div>
             <div className="summary-row"><span>Kredi Kartı Tahsilat</span><span>{formatCurrencyInt(zStats.card)}</span></div>
+            <div className="summary-row"><span>Online Tahsilat</span><span>{formatCurrencyInt(zStats.online)}</span></div>
             <div className="summary-row bold"><span>TOPLAM CİRO</span><span>{formatCurrencyInt(zStats.total)}</span></div>
           </div>
         </div>

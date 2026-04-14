@@ -348,7 +348,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
     }
   };
 
-  const handleDeliver = async (orderId: number, paymentMethod: "cash" | "card") => {
+  const handleDeliver = async (orderId: number, paymentMethod: "cash" | "card" | "online") => {
     setDeliveringId(orderId);
     try {
       const res = await fetch(`${API}/orders/${orderId}/status`, {
@@ -633,7 +633,8 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
 
   const cashTotal = deliveredOrders.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.totalPrice, 0);
   const cardTotal = deliveredOrders.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.totalPrice, 0);
-  const grandTotal = cashTotal + cardTotal;
+  const onlineTotal = deliveredOrders.filter(o => o.paymentMethod === "online").reduce((s, o) => s + o.totalPrice, 0);
+  const grandTotal = cashTotal + cardTotal + onlineTotal;
 
   return (
     <div className="min-h-screen bg-secondary/50">
@@ -1072,7 +1073,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
               </div>
               <p className="text-xs text-muted-foreground pb-1">{deliveredOrders.length} teslimat</p>
             </div>
-            <div className="grid grid-cols-2 gap-2 mb-2">
+            <div className="grid grid-cols-3 gap-2 mb-2">
               <div className="bg-green-50 dark:bg-green-950/30 rounded-xl px-3 py-2.5 border border-green-200 dark:border-green-800">
                 <p className="text-xs font-semibold text-green-700 dark:text-green-400 mb-1">💵 Nakit</p>
                 <p className="text-base font-black text-green-800 dark:text-green-300">{formatCurrency(cashTotal)}</p>
@@ -1080,6 +1081,10 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
               <div className="bg-blue-50 dark:bg-blue-950/30 rounded-xl px-3 py-2.5 border border-blue-200 dark:border-blue-800">
                 <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 mb-1">💳 Kart</p>
                 <p className="text-base font-black text-blue-800 dark:text-blue-300">{formatCurrency(cardTotal)}</p>
+              </div>
+              <div className="bg-purple-50 dark:bg-purple-950/30 rounded-xl px-3 py-2.5 border border-purple-200 dark:border-purple-800">
+                <p className="text-xs font-semibold text-purple-700 dark:text-purple-400 mb-1">🌐 Online</p>
+                <p className="text-base font-black text-purple-800 dark:text-purple-300">{formatCurrency(onlineTotal)}</p>
               </div>
             </div>
             {cashSummary && (() => {
@@ -1321,51 +1326,69 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
       )}
 
       {/* Deliver Payment Method Modal */}
-      {confirmDeliverId !== null && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end justify-center p-4">
-          <div className="bg-card w-full max-w-sm rounded-3xl border border-border shadow-2xl p-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 bg-emerald-500/10 rounded-2xl flex items-center justify-center">
-                <CheckCheck className="w-5 h-5 text-emerald-600" />
+      {confirmDeliverId !== null && (() => {
+        const confirmOrder = orders.find(o => o.id === confirmDeliverId);
+        const isOnline = confirmOrder?.paymentMethod === "online";
+        return (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end justify-center p-4">
+            <div className="bg-card w-full max-w-sm rounded-3xl border border-border shadow-2xl p-6">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 bg-emerald-500/10 rounded-2xl flex items-center justify-center">
+                  <CheckCheck className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-foreground">{isOnline ? "Online ödeme onayı" : "Ödeme nasıl yapıldı?"}</h3>
+                  <p className="text-sm text-muted-foreground">#{confirmDeliverId} numaralı sipariş</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-foreground">Ödeme nasıl yapıldı?</h3>
-                <p className="text-sm text-muted-foreground">#{confirmDeliverId} numaralı sipariş</p>
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground mb-5">
-              Teslim etmeden önce müşterinin nasıl ödeme yaptığını seçin.
-            </p>
-            <div className="grid grid-cols-2 gap-3 mb-4">
+              <p className="text-sm text-muted-foreground mb-5">
+                {isOnline
+                  ? "Bu sipariş online ödeme ile oluşturuldu. Ödeme alındıysa teslim edin."
+                  : "Teslim etmeden önce müşterinin nasıl ödeme yaptığını seçin."}
+              </p>
+              {isOnline ? (
+                <button
+                  onClick={() => handleDeliver(confirmDeliverId!, "online")}
+                  disabled={deliveringId !== null}
+                  className="w-full flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-purple-50 dark:bg-purple-900/20 border-2 border-purple-300 dark:border-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/40 active:scale-95 transition-all disabled:opacity-60 mb-3"
+                >
+                  <span className="text-3xl">🌐</span>
+                  <span className="font-extrabold text-purple-700 dark:text-purple-400 text-base">Online Ödendi — Teslim Et</span>
+                  {deliveringId !== null && <span className="text-xs text-muted-foreground">Kaydediliyor…</span>}
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <button
+                    onClick={() => handleDeliver(confirmDeliverId!, "cash")}
+                    disabled={deliveringId !== null}
+                    className="flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/40 active:scale-95 transition-all disabled:opacity-60"
+                  >
+                    <span className="text-3xl">💵</span>
+                    <span className="font-extrabold text-amber-700 dark:text-amber-400 text-base">Nakit</span>
+                    {deliveringId !== null && <span className="text-xs text-muted-foreground">Kaydediliyor…</span>}
+                  </button>
+                  <button
+                    onClick={() => handleDeliver(confirmDeliverId!, "card")}
+                    disabled={deliveringId !== null}
+                    className="flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-blue-50 dark:bg-blue-900/20 border-2 border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900/40 active:scale-95 transition-all disabled:opacity-60"
+                  >
+                    <span className="text-3xl">💳</span>
+                    <span className="font-extrabold text-blue-700 dark:text-blue-400 text-base">Kredi Kartı</span>
+                    {deliveringId !== null && <span className="text-xs text-muted-foreground">Kaydediliyor…</span>}
+                  </button>
+                </div>
+              )}
               <button
-                onClick={() => handleDeliver(confirmDeliverId!, "cash")}
+                onClick={() => setConfirmDeliverId(null)}
                 disabled={deliveringId !== null}
-                className="flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/40 active:scale-95 transition-all disabled:opacity-60"
+                className="w-full py-3 font-bold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors text-sm disabled:opacity-50"
               >
-                <span className="text-3xl">💵</span>
-                <span className="font-extrabold text-amber-700 dark:text-amber-400 text-base">Nakit</span>
-                {deliveringId !== null && <span className="text-xs text-muted-foreground">Kaydediliyor…</span>}
-              </button>
-              <button
-                onClick={() => handleDeliver(confirmDeliverId!, "card")}
-                disabled={deliveringId !== null}
-                className="flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-blue-50 dark:bg-blue-900/20 border-2 border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900/40 active:scale-95 transition-all disabled:opacity-60"
-              >
-                <span className="text-3xl">💳</span>
-                <span className="font-extrabold text-blue-700 dark:text-blue-400 text-base">Kredi Kartı</span>
-                {deliveringId !== null && <span className="text-xs text-muted-foreground">Kaydediliyor…</span>}
+                {isOnline ? "İptal Et" : "Vazgeç"}
               </button>
             </div>
-            <button
-              onClick={() => setConfirmDeliverId(null)}
-              disabled={deliveringId !== null}
-              className="w-full py-3 font-bold text-muted-foreground hover:text-foreground rounded-xl border border-border transition-colors text-sm disabled:opacity-50"
-            >
-              Vazgeç
-            </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Reject Confirmation Modal */}
       {confirmRejectId !== null && (
@@ -1447,8 +1470,8 @@ function PastOrderCard({
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"}`}>
-            {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
+          <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : order.paymentMethod === "online" ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400" : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"}`}>
+            {order.paymentMethod === "cash" ? "Nakit" : order.paymentMethod === "online" ? "Online" : "Kart"}
           </span>
           <span className="text-xs text-muted-foreground">{formatTime(order.createdAt)}</span>
         </div>
@@ -1497,8 +1520,8 @@ function HistoryOrderCard({
         ) : (
           <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
         )}
-        <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
-          {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
+        <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${order.paymentMethod === "cash" ? "bg-green-100 text-green-700" : order.paymentMethod === "online" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+          {order.paymentMethod === "cash" ? "Nakit" : order.paymentMethod === "online" ? "Online" : "Kart"}
         </span>
       </div>
     </div>
@@ -1611,7 +1634,7 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverReques
 
           {/* Payment */}
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Ödeme: <span className="font-semibold text-foreground">{order.paymentMethod === "cash" ? "Nakit" : "Kart"}</span></span>
+            <span>Ödeme: <span className="font-semibold text-foreground">{order.paymentMethod === "cash" ? "Nakit" : order.paymentMethod === "online" ? "Online" : "Kart"}</span></span>
             {order.note && <span className="text-amber-600 font-medium">Not: {order.note}</span>}
           </div>
 
