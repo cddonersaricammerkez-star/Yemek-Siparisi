@@ -19,7 +19,7 @@ export type PaketOrder = {
   id: string;
   items: PaketOrderItem[];
   total: number;
-  paymentMethod: "cash" | "card";
+  paymentMethod: "cash" | "card" | "online";
   createdAt: string;
   phone?: string;
   address?: string;
@@ -165,7 +165,7 @@ export default function Paket() {
     if (!rawPhone(formatted)) setAddress("");
   };
 
-  const buildReceiptHtml = (paymentMethod: "cash" | "card") => {
+  const buildReceiptHtml = (paymentMethod: "cash" | "card" | "online") => {
     const ps = loadPrinterSettings();
     const fs = ({ small: 11, medium: 13, large: 15 } as Record<string, number>)[ps.fontSize] ?? 13;
     const now = new Date();
@@ -177,7 +177,7 @@ export default function Paket() {
         <td style="text-align:right;width:40%">${(i.price * i.qty).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td>
       </tr>`
     ).join("");
-    const pmLabel = paymentMethod === "cash" ? "NAKİT" : "KREDİ KARTI";
+    const pmLabel = paymentMethod === "cash" ? "NAKİT" : paymentMethod === "online" ? "ONLİNE ÖDEME" : "KREDİ KARTI";
     const phoneRow = phone.trim() ? `<div class="info">Tel: ${phone.trim()}</div>` : "";
     const addrRow = address.trim() ? `<div class="info">Adres: ${address.trim()}</div>` : "";
     return `<!DOCTYPE html><html><head><meta charset="UTF-8">
@@ -208,7 +208,7 @@ ${phoneRow}${addrRow}
 </body></html>`;
   };
 
-  const doPrint = (paymentMethod?: "cash" | "card") => {
+  const doPrint = (paymentMethod?: "cash" | "card" | "online") => {
     if (cart.length === 0) return;
     const pm = paymentMethod ?? "cash";
     const html = buildReceiptHtml(pm);
@@ -228,7 +228,7 @@ ${phoneRow}${addrRow}
     };
   };
 
-  const completeOrder = (paymentMethod: "cash" | "card") => {
+  const completeOrder = (paymentMethod: "cash" | "card" | "online") => {
     if (cart.length === 0) return;
 
     // Müşteri rehberini güncelle
@@ -256,7 +256,7 @@ ${phoneRow}${addrRow}
     setPaidModal(null);
     toast({
       title: "Paket sipariş tamamlandı",
-      description: `${formatCurrency(total)} · ${paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}`,
+      description: `${formatCurrency(total)} · ${paymentMethod === "cash" ? "Nakit" : paymentMethod === "online" ? "Online" : "Kredi Kartı"}`,
     });
   };
 
@@ -466,7 +466,7 @@ ${phoneRow}${addrRow}
               <span className="text-2xl font-display font-bold text-foreground">{formatCurrency(total)}</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 disabled={cart.length === 0}
                 onClick={() => completeOrder("cash")}
@@ -481,7 +481,15 @@ ${phoneRow}${addrRow}
                 className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-blue-500 text-white font-bold hover:bg-blue-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
               >
                 <CreditCard className="w-5 h-5" />
-                <span className="text-sm">Kredi Kartı</span>
+                <span className="text-sm">Kart</span>
+              </button>
+              <button
+                disabled={cart.length === 0}
+                onClick={() => completeOrder("online")}
+                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-purple-500 text-white font-bold hover:bg-purple-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              >
+                <CreditCard className="w-5 h-5" />
+                <span className="text-sm">Online</span>
               </button>
             </div>
 
