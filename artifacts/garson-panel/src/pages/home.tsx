@@ -3,7 +3,7 @@ import {
   UtensilsCrossed, Plus, Minus, Trash2, Printer,
   CreditCard, Banknote, CheckCircle, X, ChefHat,
   RefreshCw, ShoppingBag, AlertCircle, StickyNote,
-  ArrowLeft, FileText, LogOut
+  ArrowLeft, FileText, LogOut, Search, Check
 } from "lucide-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 
@@ -71,6 +71,8 @@ export default function Home() {
   const [menuOptions, setMenuOptions] = useState<MenuOption[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
+  const [menuSearch, setMenuSearch] = useState("");
+  const [optionSearch, setOptionSearch] = useState("");
   const printItemsRef = useRef<OrderItem[]>([]);
   const printTableRef = useRef<number | null>(null);
   // Garsonun açtığı masa DB'ye kaydedildiyse true — sadece o zaman admin kapatınca auto-close yapıyoruz
@@ -165,6 +167,8 @@ export default function Home() {
   function handleTableClick(num: number) {
     const isActive = activeTables.some(t => t.tableNumber === num);
     setSelectedCategory("Tümü");
+    setMenuSearch("");
+    setOptionSearch("");
     setPendingItems([]);
     tableCommittedRef.current = isActive; // Aktif masada zaten DB'de kayıtlı
     if (isActive) {
@@ -182,6 +186,7 @@ export default function Home() {
   }
 
   function handleItemClick(item: MenuItem) {
+    setOptionSearch("");
     setItemModal({ item, qty: 1, note: "", selectedOptions: [] });
   }
 
@@ -262,9 +267,12 @@ export default function Home() {
   );
   const currentItems: OrderItem[] = currentTableOrder?.items ?? [];
   const categories = ["Tümü", ...Array.from(new Set(menuItems.map(m => m.category)))];
-  const filteredMenu = selectedCategory === "Tümü"
-    ? menuItems
-    : menuItems.filter(m => m.category === selectedCategory);
+  const filteredMenu = menuItems.filter(m => {
+    const matchCat = selectedCategory === "Tümü" || m.category === selectedCategory;
+    const q = menuSearch.toLowerCase().trim();
+    const matchSearch = q === "" || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q);
+    return matchCat && matchSearch;
+  });
 
   const pendingTotal = pendingItems.reduce((s, i) => s + i.price * i.quantity, 0);
   const tableTotal_ = tableTotal(currentItems);
@@ -517,18 +525,37 @@ export default function Home() {
           <div className="flex flex-1 overflow-hidden">
             {/* Sol: Menü */}
             <div className="flex-1 flex flex-col overflow-hidden border-r border-border">
+              {/* Arama çubuğu */}
+              <div className="px-3 pt-3 pb-2 flex-shrink-0">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+                  <input
+                    type="text"
+                    value={menuSearch}
+                    onChange={e => setMenuSearch(e.target.value)}
+                    placeholder="Ürün ara..."
+                    className="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-border bg-secondary/40 focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/60"
+                  />
+                  {menuSearch && (
+                    <button onClick={() => setMenuSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
               {/* Kategoriler */}
-              <div className="px-4 py-2 border-b border-border bg-card flex gap-2 overflow-x-auto flex-shrink-0">
+              <div className="px-3 pb-2 border-b border-border bg-card flex gap-1.5 overflow-x-auto flex-shrink-0">
                 {menuLoading ? (
                   <div className="text-xs text-muted-foreground animate-pulse py-1">Yükleniyor...</div>
                 ) : (
                   categories.map(cat => (
                     <button
                       key={cat}
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
+                      onClick={() => { setSelectedCategory(cat); setMenuSearch(""); }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0 ${
                         selectedCategory === cat
-                          ? "bg-primary text-white"
+                          ? "bg-primary text-white shadow-sm"
                           : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
                       }`}
                     >
@@ -538,15 +565,15 @@ export default function Home() {
                 )}
               </div>
 
-              {/* Ürünler */}
-              <div className="flex-1 overflow-y-auto p-3">
+              {/* Ürünler — düzenli liste */}
+              <div className="flex-1 overflow-y-auto">
                 {filteredMenu.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
-                    <AlertCircle className="w-6 h-6" />
-                    <p className="text-sm">Bu kategoride ürün yok</p>
+                    <AlertCircle className="w-6 h-6 opacity-40" />
+                    <p className="text-sm">{menuSearch ? `"${menuSearch}" bulunamadı` : "Bu kategoride ürün yok"}</p>
                   </div>
                 ) : (
-                  <div className="flex flex-col divide-y divide-border">
+                  <div className="divide-y divide-border">
                     {filteredMenu.map(item => {
                       const price = item.discountPrice ?? item.price;
                       const pendingQty = pendingItems
@@ -556,20 +583,28 @@ export default function Home() {
                         <button
                           key={item.id}
                           onClick={() => handleItemClick(item)}
-                          className="relative flex items-center justify-between px-4 py-3 hover:bg-secondary/60 transition-colors group text-left"
+                          className={`w-full flex items-center justify-between px-4 py-3.5 transition-colors text-left group ${
+                            pendingQty > 0 ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-secondary/50"
+                          }`}
                         >
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm group-hover:text-primary transition-colors">{item.name}</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">{item.category}</p>
-                          </div>
-                          <div className="flex items-center gap-3 flex-shrink-0 ml-3">
-                            {pendingQty > 0 && (
-                              <span className="w-5 h-5 bg-primary text-white rounded-full text-[10px] font-bold flex items-center justify-center">
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            {pendingQty > 0 ? (
+                              <span className="w-6 h-6 bg-primary text-white rounded-full text-xs font-bold flex items-center justify-center flex-shrink-0">
                                 {pendingQty}
                               </span>
+                            ) : (
+                              <span className="w-6 h-6 rounded-full border-2 border-border group-hover:border-primary/40 transition-colors flex-shrink-0" />
                             )}
-                            <span className="text-sm font-bold text-primary">{formatCurrencyInt(price)}</span>
+                            <div className="min-w-0">
+                              <p className={`font-semibold text-sm leading-tight group-hover:text-primary transition-colors ${pendingQty > 0 ? "text-primary" : ""}`}>
+                                {item.name}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">{item.category}</p>
+                            </div>
                           </div>
+                          <span className={`text-sm font-bold flex-shrink-0 ml-3 ${pendingQty > 0 ? "text-primary" : "text-foreground"}`}>
+                            {formatCurrencyInt(price)}
+                          </span>
                         </button>
                       );
                     })}
@@ -771,18 +806,40 @@ export default function Home() {
               {menuOptions.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Opsiyonlar</p>
-                  <div className="flex flex-wrap gap-2">
-                    {menuOptions.map(opt => {
-                      const selected = itemModal.selectedOptions.includes(opt.name);
-                      return (
-                        <button
-                          key={opt.id}
-                          onClick={() => toggleModalOption(opt.name)}
-                          className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${selected ? "bg-primary text-white border-primary shadow-sm" : "bg-secondary border-border text-foreground hover:border-primary/40"}`}
-                        >
-                          {opt.name}
+                  {menuOptions.length > 4 && (
+                    <div className="relative mb-2">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
+                      <input
+                        type="text"
+                        value={optionSearch}
+                        onChange={e => setOptionSearch(e.target.value)}
+                        placeholder="Opsiyon ara..."
+                        className="w-full pl-7 pr-7 py-1.5 text-xs rounded-lg border border-border bg-secondary/40 focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/60"
+                      />
+                      {optionSearch && (
+                        <button onClick={() => setOptionSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground">
+                          <X className="w-3 h-3" />
                         </button>
-                      );
+                      )}
+                    </div>
+                  )}
+                  <div className="border border-border rounded-xl overflow-hidden divide-y divide-border max-h-44 overflow-y-auto">
+                    {menuOptions
+                      .filter(opt => optionSearch === "" || opt.name.toLowerCase().includes(optionSearch.toLowerCase()))
+                      .map(opt => {
+                        const selected = itemModal.selectedOptions.includes(opt.name);
+                        return (
+                          <button
+                            key={opt.id}
+                            onClick={() => toggleModalOption(opt.name)}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 text-left transition-colors ${selected ? "bg-primary/8" : "hover:bg-secondary/60"}`}
+                          >
+                            <span className={`text-sm font-medium ${selected ? "text-primary" : ""}`}>{opt.name}</span>
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${selected ? "bg-primary border-primary" : "border-border"}`}>
+                              {selected && <Check className="w-3 h-3 text-white" />}
+                            </div>
+                          </button>
+                        );
                     })}
                   </div>
                 </div>

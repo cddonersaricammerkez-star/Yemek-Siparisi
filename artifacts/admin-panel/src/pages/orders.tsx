@@ -951,12 +951,18 @@ export default function Orders() {
     const fmt = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
     const num = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",");
 
-    const rows = items.map(it => `<tr>
+    const rows = items.map(it => {
+      const itemNote = (it as any).note;
+      const itemOptions = (it as any).options as string[] | undefined;
+      const noteHtml = itemNote ? `<tr><td colspan="4" style="font-size:${fs - 2}px;color:#555;padding-left:8px;padding-top:0;font-style:italic">↳ Not: ${itemNote}</td></tr>` : "";
+      const optsHtml = itemOptions && itemOptions.length > 0 ? `<tr><td colspan="4" style="font-size:${fs - 2}px;color:#555;padding-left:8px;padding-top:0;font-style:italic">↳ ${itemOptions.join(", ")}</td></tr>` : "";
+      return `<tr>
       <td style="width:38%">${it.name}</td>
       <td style="text-align:center;width:12%">${it.quantity}</td>
       <td style="text-align:right;width:25%">${num(it.price)}</td>
       <td style="text-align:right;width:25%">${num(it.price * it.quantity)}</td>
-    </tr>`).join("");
+    </tr>${noteHtml}${optsHtml}`;
+    }).join("");
 
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon</title>
 <style>
