@@ -187,7 +187,7 @@ export default function Home() {
 
   function handleItemClick(item: MenuItem) {
     // İçecek kategorisiyse modal açma, direkt sepete ekle
-    if (item.category.toLowerCase().includes("içecek")) {
+    if (item.category.toLocaleLowerCase("tr-TR").includes("içecek")) {
       const price = item.discountPrice ?? item.price;
       setPendingItems(prev => {
         const existingIdx = prev.findIndex(
