@@ -1,0 +1,22 @@
+{
+  "name": "ÇD Döner GO",
+  "short_name": "ÇD Döner",
+  "description": "ÇD Döner GO — Online sipariş uygulaması",
+  "start_url": "/siparis/",
+  "display": "standalone",
+  "background_color": "#FAFAFA",
+  "theme_color": "#FF5722",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/siparis/cd-logo.jpeg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "/siparis/cd-logo.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
