@@ -8,6 +8,7 @@ import CartPage from "@/pages/cart";
 import OrderStatus from "@/pages/order-status";
 import OrderHistory from "@/pages/order-history";
 import Rate from "@/pages/rate";
+import TableMenu from "@/pages/table-menu";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 2 } },
@@ -18,27 +19,30 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 function AppRoutes() {
   const { phone } = useAuth();
 
-  if (!phone) {
-    return (
-      <Router base={BASE}>
-        <Switch>
-          <Route path="/" component={Login} />
-          <Route>{() => <Redirect to="/" />}</Route>
-        </Switch>
-      </Router>
-    );
-  }
-
   return (
     <Router base={BASE}>
       <Switch>
-        <Route path="/" component={() => <Redirect to="/menu" />} />
-        <Route path="/menu" component={Menu} />
-        <Route path="/sepet" component={CartPage} />
-        <Route path="/siparis/:id" component={OrderStatus} />
-        <Route path="/gecmis" component={OrderHistory} />
-        <Route path="/puan/:orderId" component={Rate} />
-        <Route>{() => <Redirect to="/menu" />}</Route>
+        {/* Public QR table menu — no login required */}
+        <Route path="/masa" component={TableMenu} />
+        <Route path="/masa/" component={TableMenu} />
+
+        {/* Auth-gated delivery app */}
+        {!phone ? (
+          <>
+            <Route path="/" component={Login} />
+            <Route>{() => <Redirect to="/" />}</Route>
+          </>
+        ) : (
+          <>
+            <Route path="/" component={() => <Redirect to="/menu" />} />
+            <Route path="/menu" component={Menu} />
+            <Route path="/sepet" component={CartPage} />
+            <Route path="/siparis/:id" component={OrderStatus} />
+            <Route path="/gecmis" component={OrderHistory} />
+            <Route path="/puan/:orderId" component={Rate} />
+            <Route>{() => <Redirect to="/menu" />}</Route>
+          </>
+        )}
       </Switch>
     </Router>
   );

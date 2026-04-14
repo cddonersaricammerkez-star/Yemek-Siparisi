@@ -15,14 +15,16 @@ const orderItemSchema = z.object({
 });
 
 const createOrderSchema = z.object({
-  phoneNumber: z.string().min(10),
+  phoneNumber: z.string().min(1),
   restaurantId: z.number().int(),
   items: z.array(orderItemSchema).min(1),
-  deliveryAddress: z.string().min(5),
+  deliveryAddress: z.string().optional().default(""),
   note: z.string().nullable().optional(),
   paymentMethod: z.enum(["cash", "card"]),
   totalPrice: z.number().positive(),
   scheduledDeliveryTime: z.string().nullable().optional(),
+  orderType: z.enum(["delivery", "salon"]).optional().default("delivery"),
+  tableNumber: z.number().int().min(1).max(50).optional(),
 });
 
 const orderWithItemsSelect = {
@@ -132,11 +134,13 @@ router.post("/orders", async (req, res) => {
         phoneNumber: data.phoneNumber,
         restaurantId: data.restaurantId,
         items: data.items,
-        deliveryAddress: data.deliveryAddress,
+        deliveryAddress: data.deliveryAddress ?? "",
         note: data.note ?? null,
         paymentMethod: data.paymentMethod,
         totalPrice: data.totalPrice,
         status: "pending",
+        orderType: data.orderType ?? "delivery",
+        tableNumber: data.tableNumber ?? null,
         scheduledDeliveryTime: data.scheduledDeliveryTime ?? null,
       })
       .returning();
@@ -398,6 +402,16 @@ router.patch("/orders/:id/status", async (req, res) => {
       res.status(400).json({ error: "Geçersiz durum" });
       return;
     }
+
+    // Fetch current order to check orderType
+    const [existing] = await db.select({ orderType: ordersTable.orderType }).from(ordersTable).where(eq(ordersTable.id, id));
+
+    // Salon/QR orders: when admin approves ("preparing"), open the table directly ("salon_open")
+    let finalStatus: string = parsed.data.status;
+    if (parsed.data.status === "preparing" && existing?.orderType === "salon") {
+      finalStatus = "salon_open";
+    }
+
     const now = new Date();
     const timestampFields: Record<string, Date | null> = {};
     if (parsed.data.status === "preparing") timestampFields.acceptedAt = now;
@@ -407,7 +421,7 @@ router.patch("/orders/:id/status", async (req, res) => {
     const [order] = await db
       .update(ordersTable)
       .set({
-        status: parsed.data.status,
+        status: finalStatus,
         rejectionReason: parsed.data.rejectionReason ?? null,
         ...timestampFields,
         ...(parsed.data.status === "delivered" && parsed.data.paymentMethod

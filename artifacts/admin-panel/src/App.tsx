@@ -26,6 +26,7 @@ import Paket from "@/pages/paket";
 import AddressBook from "@/pages/address-book";
 import RestaurantsPage from "@/pages/restaurants";
 import CourierMap from "@/pages/courier-map";
+import QrMenuPage from "@/pages/qr-menu";
 
 const queryClient = new QueryClient();
 
@@ -54,6 +55,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/address-book" component={AddressBook} />
         <Route path="/messages" component={Messages} />
         <Route path="/restaurants" component={RestaurantsPage} />
+        <Route path="/qr-menu" component={QrMenuPage} />
         <Route path="/settings">
           {() => <Settings currentUserId={user.id} />}
         </Route>
