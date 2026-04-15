@@ -270,7 +270,10 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
     query: { queryKey: getListAdminOrdersQueryKey(), refetchInterval: 5000 },
   });
 
-  useOrderNotification(orders, () => {
+  const notificationOrders = orders.filter((o: any) =>
+    !(o.orderType === "counter" && (!o.phoneNumber || o.phoneNumber === "0000000000"))
+  );
+  useOrderNotification(notificationOrders, () => {
     setBellFlash(true);
     setTimeout(() => setBellFlash(false), 3000);
   }, soundMuted);

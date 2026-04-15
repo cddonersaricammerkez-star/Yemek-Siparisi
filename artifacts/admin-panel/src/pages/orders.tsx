@@ -655,7 +655,11 @@ export default function Orders() {
       .catch(() => setHistoryLoading(false));
   };
 
-  const filteredOrders = filter === "all" ? orders : orders.filter((o: any) => o.status === filter);
+  // Telefonsuz/adressiz counter (tezgah) siparişleri sipariş yönetiminde gösterme — raporlarda kalır
+  const managedOrders = orders.filter((o: any) =>
+    !(o.orderType === "counter" && (!o.phoneNumber || o.phoneNumber === "0000000000"))
+  );
+  const filteredOrders = filter === "all" ? managedOrders : managedOrders.filter((o: any) => o.status === filter);
 
   const updateStatus = async (id: number, status: string, rejectionReason?: string) => {
     setUpdatingId(id);
@@ -1227,14 +1231,14 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
               }`}
             >
               {f.label}
-              {f.value === "pending" && orders.filter(o => o.status === "pending").length > 0 && (
+              {f.value === "pending" && managedOrders.filter(o => o.status === "pending").length > 0 && (
                 <span className="ml-2 inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-[10px] text-primary-foreground font-bold">
-                  {orders.filter(o => o.status === "pending").length}
+                  {managedOrders.filter(o => o.status === "pending").length}
                 </span>
               )}
-              {f.value === "salon_open" && orders.filter((o: any) => o.status === "salon_open").length > 0 && (
+              {f.value === "salon_open" && managedOrders.filter((o: any) => o.status === "salon_open").length > 0 && (
                 <span className="ml-2 inline-flex items-center justify-center w-5 h-5 rounded-full bg-purple-600 text-[10px] text-white font-bold">
-                  {orders.filter((o: any) => o.status === "salon_open").length}
+                  {managedOrders.filter((o: any) => o.status === "salon_open").length}
                 </span>
               )}
             </button>
