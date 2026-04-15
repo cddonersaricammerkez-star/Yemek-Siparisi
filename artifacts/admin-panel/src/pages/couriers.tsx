@@ -327,22 +327,7 @@ export default function Couriers() {
       toast({ title: "Geçerli bir tutar girin", variant: "destructive" });
       return;
     }
-    if (collectPaymentType === "cash" && amount > collectingCourierPendingCash) {
-      toast({
-        title: "Yetersiz nakit",
-        description: `${collectingCourier.firstName} ${collectingCourier.lastName} kuryesinde bu kadar nakit yok. Mevcut: ${formatCurrency(collectingCourierPendingCash)}`,
-        variant: "destructive",
-      });
-      return;
-    }
-    if (collectPaymentType === "card" && amount > collectingCourierPendingCard) {
-      toast({
-        title: "Yetersiz kart bakiyesi",
-        description: `${collectingCourier.firstName} ${collectingCourier.lastName} kuryesinde bu kadar kart bakiyesi yok. Mevcut: ${formatCurrency(collectingCourierPendingCard)}`,
-        variant: "destructive",
-      });
-      return;
-    }
+    // Bakiye yeterli olmasa bile tahsilat kaydedilebilir — admin kararı
     setCollecting(true);
     try {
       const res = await fetch(`/api/couriers/${collectingCourier.id}/collect-cash`, {
@@ -666,9 +651,7 @@ export default function Couriers() {
                           onChange={e => setCollectAmount(e.target.value)}
                           placeholder="0.00"
                           className={`w-full px-4 py-3 pr-12 bg-secondary/50 border rounded-xl focus:outline-none text-lg font-bold transition-colors ${
-                            isOver
-                              ? "border-destructive ring-2 ring-destructive/30"
-                              : collectPaymentType === "cash"
+                            collectPaymentType === "cash"
                               ? "border-border focus:ring-2 focus:ring-green-500/50"
                               : "border-border focus:ring-2 focus:ring-blue-500/50"
                           }`}
@@ -677,8 +660,8 @@ export default function Couriers() {
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">₺</span>
                       </div>
                       {isOver && (
-                        <p className="text-xs text-destructive font-semibold flex items-center gap-1">
-                          ⚠ Kuryede bu kadar {collectPaymentType === "cash" ? "nakit" : "kart bakiyesi"} yok! Maks: {formatCurrency(limit)}
+                        <p className="text-xs text-amber-600 font-semibold flex items-center gap-1">
+                          ℹ Hesaplanan bakiyeden fazla — yine de kaydedilebilir
                         </p>
                       )}
                     </>
@@ -704,11 +687,7 @@ export default function Couriers() {
                 </button>
                 <button
                   onClick={handleCollect}
-                  disabled={collecting || !collectAmount || (() => {
-                    const entered = parseFloat(collectAmount.replace(",", ".")) || 0;
-                    const limit = collectPaymentType === "cash" ? collectingCourierPendingCash : collectingCourierPendingCard;
-                    return entered > 0 && entered > limit;
-                  })()}
+                  disabled={collecting || !collectAmount}
                   className={`flex-1 py-3 font-bold rounded-xl text-white transition-colors disabled:opacity-70 flex items-center justify-center gap-2 ${
                     collectPaymentType === "cash" ? "bg-green-600 hover:bg-green-700" : "bg-blue-600 hover:bg-blue-700"
                   }`}
@@ -1041,24 +1020,20 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
-          {/* Bugün kazanılan özet — her zaman göster */}
-          {summary && (summary.cashEarned > 0 || summary.cardEarned > 0) && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary text-muted-foreground">
-              {summary.cashEarned > 0 && <span>💵 {formatCurrency(summary.cashEarned)}</span>}
-              {summary.cashEarned > 0 && summary.cardEarned > 0 && <span>·</span>}
-              {summary.cardEarned > 0 && <span>💳 {formatCurrency(summary.cardEarned)}</span>}
-            </span>
-          )}
-          {/* Bekleyen bakiye varsa sarı vurgu */}
+          {/* Bekleyen bakiye varsa sarı vurgu — tahsil edilecek tutar */}
           {(hasPendingCash || hasPendingCard) && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-              {hasPendingCash && <span>⏳ {formatCurrency(summary!.pendingCash)}</span>}
+            <button
+              onClick={() => setExpanded(e => !e)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 hover:bg-amber-200 transition-colors"
+            >
+              {hasPendingCash && <span>💵 {formatCurrency(summary!.pendingCash)}</span>}
               {hasPendingCash && hasPendingCard && <span className="text-amber-400">·</span>}
               {hasPendingCard && <span>💳 {formatCurrency(summary!.pendingCard)}</span>}
-            </span>
+              {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
           )}
-          {/* Expand butonu her zaman görünür */}
-          {summary && (
+          {/* Bekleyen yoksa da detay görüntülenebilsin */}
+          {summary && !hasPendingCash && !hasPendingCard && (
             <button
               onClick={() => setExpanded(e => !e)}
               className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-secondary text-muted-foreground hover:bg-secondary/80 transition-colors"
