@@ -481,7 +481,7 @@ export default function Salon() {
     const total = tableTotal(data);
 
     const rows = data.items.map(it => `<tr>
-      <td style="width:40%">${it.name}${it.options && it.options.length > 0 ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${it.options.join(", ")}</span>` : ""}</td>
+      <td style="width:40%">${it.name}${it.options && it.options.length > 0 ? `<br/><span style="font-size:${fs}px;font-weight:700;color:#000">${it.options.join(", ")}</span>` : ""}</td>
       <td style="text-align:center;width:10%">${it.qty}</td>
       <td style="text-align:right;width:25%">${num(it.price)}</td>
       <td style="text-align:right;width:25%">${num(it.price * it.qty)}</td>
@@ -562,7 +562,7 @@ export default function Salon() {
     const num = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",");
 
     const rows = apiT.items.map(it => `<tr>
-      <td style="width:40%">${it.name}${it.note ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${it.note}</span>` : ""}</td>
+      <td style="width:40%">${it.name}${it.note ? `<br/><span style="font-size:${fs}px;font-weight:700;color:#000">${it.note}</span>` : ""}</td>
       <td style="text-align:center;width:10%">${it.quantity}</td>
       <td style="text-align:right;width:25%">${num(it.price)}</td>
       <td style="text-align:right;width:25%">${num(it.price * it.quantity)}</td>
