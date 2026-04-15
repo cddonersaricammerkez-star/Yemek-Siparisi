@@ -1,7 +1,8 @@
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import path from "path";
+import fs from "fs";
 import { fileURLToPath } from "url";
 import router from "./routes";
 import { logger } from "./lib/logger";
@@ -44,35 +45,37 @@ if (process.env.NODE_ENV === "production") {
   const administratorDist = path.join(workspaceRoot, "artifacts", "administrator-panel", "dist", "public");
   const siparisDist = path.join(workspaceRoot, "artifacts", "mockup-sandbox", "dist");
 
+  function spaFallback(distDir: string) {
+    return (_req: Request, res: Response) => {
+      const file = path.join(distDir, "index.html");
+      if (!fs.existsSync(file)) {
+        res.status(404).send("Uygulama henüz yüklenmedi.");
+        return;
+      }
+      res.sendFile(file);
+    };
+  }
+
   // Admin panel
   app.use("/admin-panel", express.static(adminDist));
-  app.get("/admin-panel/*splat", (_req, res) => {
-    res.sendFile(path.join(adminDist, "index.html"));
-  });
+  app.get("/admin-panel/*splat", spaFallback(adminDist));
 
   // Courier panel
   app.use("/courier-panel", express.static(courierDist));
-  app.get("/courier-panel/*splat", (_req, res) => {
-    res.sendFile(path.join(courierDist, "index.html"));
-  });
+  app.get("/courier-panel/*splat", spaFallback(courierDist));
 
   // Garson panel
   app.use("/garson-panel", express.static(garsonDist));
-  app.get("/garson-panel/*splat", (_req, res) => {
-    res.sendFile(path.join(garsonDist, "index.html"));
-  });
+  app.get("/garson-panel/*splat", spaFallback(garsonDist));
 
   // Administrator panel
   app.use("/administrator-panel", express.static(administratorDist));
-  app.get("/administrator-panel/*splat", (_req, res) => {
-    res.sendFile(path.join(administratorDist, "index.html"));
-  });
+  app.get("/administrator-panel/*splat", spaFallback(administratorDist));
 
   // Sipariş (müşteri) app — QR menü dahil
   app.use("/siparis", express.static(siparisDist));
-  app.get("/siparis/*splat", (_req, res) => {
-    res.sendFile(path.join(siparisDist, "index.html"));
-  });
+  app.get("/siparis", spaFallback(siparisDist));
+  app.get("/siparis/*splat", spaFallback(siparisDist));
 }
 
 export default app;
