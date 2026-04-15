@@ -47,7 +47,15 @@ const TABLE_COUNT = 20;
 const STORAGE_KEY = "cd_salon_tables";
 export const CLOSED_ORDERS_KEY = "cd_salon_closed_orders";
 
-export type TableItem = { id: number; name: string; qty: number; price: number; note?: string };
+export const ITEM_OPTIONS = [
+  "Az Acılı", "Acısız", "Çok Acılı",
+  "Az Tuzlu", "Tuzsuz",
+  "Soğansız", "Sarımsaklı",
+  "Ekstra Sos", "Sossuz",
+  "Yarım Porsiyon", "Ekmeksiz",
+];
+
+export type TableItem = { id: number; name: string; qty: number; price: number; options?: string[] };
 type TableData = { items: TableItem[] };
 type TablesState = Record<number, TableData>;
 
@@ -111,22 +119,27 @@ export default function Salon() {
   const { apiTables, refetchApiTables } = useApiTables(restaurantId);
   const { toast } = useToast();
 
-  // ─── Ürün Özelliği / Not ──────────────────────────────────────────────────
-  const [noteItemId, setNoteItemId] = useState<number | null>(null);
-  const [noteText, setNoteText] = useState("");
+  // ─── Ürün Opsiyonları ────────────────────────────────────────────────────
+  const [optionItemId, setOptionItemId] = useState<number | null>(null);
 
-  const saveItemNote = (tableNum: number, itemId: number, note: string) => {
+  const toggleItemOption = (tableNum: number, itemId: number, option: string) => {
     setTables(prev => {
       const data = prev[tableNum];
       if (!data) return prev;
       return {
         ...prev,
         [tableNum]: {
-          items: data.items.map(i => i.id === itemId ? { ...i, note: note.trim() || undefined } : i),
+          items: data.items.map(i => {
+            if (i.id !== itemId) return i;
+            const current = i.options ?? [];
+            const next = current.includes(option)
+              ? current.filter(o => o !== option)
+              : [...current, option];
+            return { ...i, options: next.length > 0 ? next : undefined };
+          }),
         },
       };
     });
-    setNoteItemId(null);
   };
 
   // ─── Geçmiş & Masa Düzeni ─────────────────────────────────────────────────
@@ -427,7 +440,7 @@ export default function Salon() {
     const total = tableTotal(data);
 
     const rows = data.items.map(it => `<tr>
-      <td style="width:40%">${it.name}${it.note ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${it.note}</span>` : ""}</td>
+      <td style="width:40%">${it.name}${it.options && it.options.length > 0 ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${it.options.join(", ")}</span>` : ""}</td>
       <td style="text-align:center;width:10%">${it.qty}</td>
       <td style="text-align:right;width:25%">${num(it.price)}</td>
       <td style="text-align:right;width:25%">${num(it.price * it.qty)}</td>
@@ -833,18 +846,17 @@ export default function Salon() {
                               <div className="flex items-center gap-2 px-2 py-2 rounded-xl bg-secondary/40 border border-border/50">
                                 <div
                                   className="flex-1 min-w-0 cursor-pointer select-none"
-                                  onClick={() => {
-                                    if (noteItemId === item.id) { setNoteItemId(null); }
-                                    else { setNoteItemId(item.id); setNoteText(item.note ?? ""); }
-                                  }}
+                                  onClick={() => setOptionItemId(optionItemId === item.id ? null : item.id)}
                                 >
                                   <p className="text-xs font-semibold text-foreground truncate leading-tight">{item.name}</p>
-                                  {item.note ? (
-                                    <p className="text-[10px] text-amber-600 dark:text-amber-400 truncate flex items-center gap-0.5 mt-0.5">
-                                      <FileText className="w-2.5 h-2.5 flex-shrink-0" />{item.note}
-                                    </p>
+                                  {item.options && item.options.length > 0 ? (
+                                    <div className="flex flex-wrap gap-0.5 mt-0.5">
+                                      {item.options.map(o => (
+                                        <span key={o} className="text-[9px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-1 py-0.5 rounded">{o}</span>
+                                      ))}
+                                    </div>
                                   ) : (
-                                    <p className="text-[10px] text-muted-foreground/60 italic">özellik ekle...</p>
+                                    <p className="text-[10px] text-muted-foreground/50 italic">opsiyon seç...</p>
                                   )}
                                   <p className="text-[10px] text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</p>
                                 </div>
@@ -864,36 +876,29 @@ export default function Salon() {
                                   </button>
                                 </div>
                               </div>
-                              {noteItemId === item.id && (
-                                <div className="mx-1 mb-1 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2 py-1.5 flex items-center gap-1.5">
-                                  <FileText className="w-3 h-3 text-amber-500 flex-shrink-0" />
-                                  <input
-                                    autoFocus
-                                    type="text"
-                                    value={noteText}
-                                    onChange={e => setNoteText(e.target.value)}
-                                    onKeyDown={e => {
-                                      if (e.key === "Enter") saveItemNote(activeTable!, item.id, noteText);
-                                      if (e.key === "Escape") setNoteItemId(null);
-                                    }}
-                                    placeholder="Özellik / not (az tuz, acısız...)"
-                                    className="flex-1 bg-transparent text-xs text-foreground focus:outline-none placeholder:text-amber-400/70"
-                                  />
+                              {optionItemId === item.id && (
+                                <div className="mx-1 mb-1 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg p-2">
+                                  <p className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5">Opsiyonlar</p>
+                                  <div className="flex flex-wrap gap-1">
+                                    {ITEM_OPTIONS.map(opt => {
+                                      const selected = item.options?.includes(opt) ?? false;
+                                      return (
+                                        <button
+                                          key={opt}
+                                          onClick={() => toggleItemOption(activeTable!, item.id, opt)}
+                                          className={`text-[10px] font-semibold px-2 py-1 rounded-lg border transition-all ${selected ? "bg-amber-500 border-amber-500 text-white" : "bg-background border-border text-foreground hover:border-amber-300"}`}
+                                        >
+                                          {opt}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
                                   <button
-                                    onClick={() => saveItemNote(activeTable!, item.id, noteText)}
-                                    className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-800 flex-shrink-0 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40"
+                                    onClick={() => setOptionItemId(null)}
+                                    className="mt-1.5 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
                                   >
-                                    Tamam
+                                    Kapat
                                   </button>
-                                  {item.note && (
-                                    <button
-                                      onClick={() => saveItemNote(activeTable!, item.id, "")}
-                                      className="text-[10px] text-muted-foreground hover:text-destructive flex-shrink-0"
-                                      title="Notu sil"
-                                    >
-                                      <X className="w-3 h-3" />
-                                    </button>
-                                  )}
                                 </div>
                               )}
                             </div>

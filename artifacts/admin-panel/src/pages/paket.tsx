@@ -3,18 +3,19 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
   Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck,
-  History, ChevronLeft, Globe, FileText
+  History, ChevronLeft, Globe
 } from "lucide-react";
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
+import { ITEM_OPTIONS } from "./salon";
 import { useRestaurant } from "@/context/RestaurantContext";
 
 export const PAKET_ORDERS_KEY = "cd_paket_orders";
 const CUSTOMER_BOOK_KEY = "cd_customer_book";
 const PREFILL_KEY = "cd_paket_prefill";
 
-export type PaketOrderItem = { id: number; name: string; qty: number; price: number; note?: string };
+export type PaketOrderItem = { id: number; name: string; qty: number; price: number; options?: string[] };
 
 export type PaketOrder = {
   id: string;
@@ -74,13 +75,16 @@ export default function Paket() {
   const [paidModal, setPaidModal] = useState<"cash" | "card" | null>(null);
   const { toast } = useToast();
 
-  // ─── Ürün Özelliği / Not ──────────────────────────────────────────────────
-  const [noteItemId, setNoteItemId] = useState<number | null>(null);
-  const [noteText, setNoteText] = useState("");
+  // ─── Ürün Opsiyonları ────────────────────────────────────────────────────
+  const [optionItemId, setOptionItemId] = useState<number | null>(null);
 
-  const saveCartItemNote = (itemId: number, note: string) => {
-    setCart(prev => prev.map(i => i.id === itemId ? { ...i, note: note.trim() || undefined } : i));
-    setNoteItemId(null);
+  const toggleCartItemOption = (itemId: number, option: string) => {
+    setCart(prev => prev.map(i => {
+      if (i.id !== itemId) return i;
+      const current = i.options ?? [];
+      const next = current.includes(option) ? current.filter(o => o !== option) : [...current, option];
+      return { ...i, options: next.length > 0 ? next : undefined };
+    }));
   };
 
   const [historyOrders, setHistoryOrders] = useState<CounterOrder[]>([]);
@@ -217,7 +221,7 @@ export default function Paket() {
     const dateStr = now.toLocaleDateString("tr-TR");
     const itemRows = cart.map(i =>
       `<tr>
-        <td style="width:60%">${i.qty}x ${i.name}${i.note ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${i.note}</span>` : ""}</td>
+        <td style="width:60%">${i.qty}x ${i.name}${i.options && i.options.length > 0 ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${i.options.join(", ")}</span>` : ""}</td>
         <td style="text-align:right;width:40%">${(i.price * i.qty).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td>
       </tr>`
     ).join("");
@@ -604,18 +608,17 @@ ${phoneRow}${addrRow}
                     <div className="flex items-center gap-2 py-2">
                       <div
                         className="flex-1 min-w-0 cursor-pointer select-none"
-                        onClick={() => {
-                          if (noteItemId === item.id) setNoteItemId(null);
-                          else { setNoteItemId(item.id); setNoteText(item.note ?? ""); }
-                        }}
+                        onClick={() => setOptionItemId(optionItemId === item.id ? null : item.id)}
                       >
                         <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
-                        {item.note ? (
-                          <p className="text-xs text-amber-600 dark:text-amber-400 truncate flex items-center gap-0.5 mt-0.5">
-                            <FileText className="w-3 h-3 flex-shrink-0" />{item.note}
-                          </p>
+                        {item.options && item.options.length > 0 ? (
+                          <div className="flex flex-wrap gap-0.5 mt-0.5">
+                            {item.options.map(o => (
+                              <span key={o} className="text-[9px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-1 py-0.5 rounded">{o}</span>
+                            ))}
+                          </div>
                         ) : (
-                          <p className="text-xs text-muted-foreground/60 italic">özellik ekle...</p>
+                          <p className="text-xs text-muted-foreground/50 italic">opsiyon seç...</p>
                         )}
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
@@ -643,36 +646,29 @@ ${phoneRow}${addrRow}
                         <p className="text-sm font-bold text-foreground">{formatCurrency(item.price * item.qty)}</p>
                       </div>
                     </div>
-                    {noteItemId === item.id && (
-                      <div className="mb-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-                        <input
-                          autoFocus
-                          type="text"
-                          value={noteText}
-                          onChange={e => setNoteText(e.target.value)}
-                          onKeyDown={e => {
-                            if (e.key === "Enter") saveCartItemNote(item.id, noteText);
-                            if (e.key === "Escape") setNoteItemId(null);
-                          }}
-                          placeholder="Özellik / not (az tuz, acısız...)"
-                          className="flex-1 bg-transparent text-xs text-foreground focus:outline-none placeholder:text-amber-400/70"
-                        />
+                    {optionItemId === item.id && (
+                      <div className="mb-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg p-2">
+                        <p className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5">Opsiyonlar</p>
+                        <div className="flex flex-wrap gap-1">
+                          {ITEM_OPTIONS.map(opt => {
+                            const selected = item.options?.includes(opt) ?? false;
+                            return (
+                              <button
+                                key={opt}
+                                onClick={() => toggleCartItemOption(item.id, opt)}
+                                className={`text-[10px] font-semibold px-2 py-1 rounded-lg border transition-all ${selected ? "bg-amber-500 border-amber-500 text-white" : "bg-background border-border text-foreground hover:border-amber-300"}`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
                         <button
-                          onClick={() => saveCartItemNote(item.id, noteText)}
-                          className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-800 flex-shrink-0 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40"
+                          onClick={() => setOptionItemId(null)}
+                          className="mt-1.5 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
                         >
-                          Tamam
+                          Kapat
                         </button>
-                        {item.note && (
-                          <button
-                            onClick={() => saveCartItemNote(item.id, "")}
-                            className="text-[10px] text-muted-foreground hover:text-destructive flex-shrink-0"
-                            title="Notu sil"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        )}
                       </div>
                     )}
                   </motion.div>
