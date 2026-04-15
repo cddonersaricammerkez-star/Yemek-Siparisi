@@ -94,6 +94,20 @@ export default function AddressBook() {
         </button>
       </div>
 
+      {/* İstatistikler */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-2.5 shadow-sm">
+          <BookUser className="w-4 h-4 text-primary" />
+          <span className="text-sm font-semibold text-foreground">{customers.filter(c => c.phone.trim()).length}</span>
+          <span className="text-xs text-muted-foreground">kayıtlı müşteri</span>
+        </div>
+        <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-2.5 shadow-sm">
+          <Home className="w-4 h-4 text-primary" />
+          <span className="text-sm font-semibold text-foreground">{customers.filter(c => c.homeAddress.trim() || c.workAddress.trim()).length}</span>
+          <span className="text-xs text-muted-foreground">kayıtlı adres</span>
+        </div>
+      </div>
+
       {/* Search */}
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

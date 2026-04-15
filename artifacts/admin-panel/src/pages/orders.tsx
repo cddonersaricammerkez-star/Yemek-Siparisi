@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate, formatPhone, rawPhone } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search, BookUser, Home } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { loadItemOptions, saveItemOptions } from "./salon";
@@ -30,13 +30,6 @@ function loadAddressBook(): BookCustomer[] {
 
 function saveAddressBook(book: BookCustomer[]) {
   try { localStorage.setItem(BOOK_KEY, JSON.stringify(book)); } catch {}
-}
-
-function getBookStats() {
-  const book = loadAddressBook();
-  const totalPhones = book.filter(c => c.phone.trim()).length;
-  const totalAddresses = book.filter(c => c.homeAddress.trim() || c.workAddress.trim()).length;
-  return { totalPhones, totalAddresses };
 }
 
 function upsertAddressBook(phone: string, addr1: string, addr2: string) {
@@ -417,7 +410,6 @@ export default function Orders() {
   const [menuSearch, setMenuSearch] = useState("");
   const [addrSuggestions, setAddrSuggestions] = useState<any[]>([]);
   const [addrDropdownOpen, setAddrDropdownOpen] = useState(false);
-  const [bookStats, setBookStats] = useState<{ totalPhones: number; totalAddresses: number }>(() => getBookStats());
   const scheduledPrintTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seenRejectedIds = useRef<Set<number>>(new Set());
   const seenMsgOrderIds = useRef<Set<number>>(new Set());
@@ -966,7 +958,6 @@ export default function Orders() {
           localStorage.setItem("cd_phone_addr_map", JSON.stringify(map));
           // Adres defterine de kaydet
           upsertAddressBook(digits, addr1, addr2);
-          setBookStats(getBookStats());
         }
       } catch {}
       setMenuSearch("");
@@ -1261,20 +1252,6 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
             <History className="w-4 h-4" />
             Geçmiş Siparişler
           </button>
-        </div>
-      </div>
-
-      {/* Adres defteri istatistikleri */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-2.5 shadow-sm">
-          <BookUser className="w-4 h-4 text-primary" />
-          <span className="text-sm font-semibold text-foreground">{bookStats.totalPhones}</span>
-          <span className="text-xs text-muted-foreground">kayıtlı müşteri</span>
-        </div>
-        <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-2.5 shadow-sm">
-          <Home className="w-4 h-4 text-primary" />
-          <span className="text-sm font-semibold text-foreground">{bookStats.totalAddresses}</span>
-          <span className="text-xs text-muted-foreground">kayıtlı adres</span>
         </div>
       </div>
 
