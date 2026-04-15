@@ -140,7 +140,7 @@ function RatingCard({ title, icon: Icon, stats, color }: {
 }
 
 // ─── Tab: Puanlama ────────────────────────────────────────────────────────────
-type RatingComment = { id: number; rating: number; comment: string | null; displayName: string; createdAt: string };
+type RatingComment = { id: number; rating: number; comment: string | null; displayName: string; courierInitials: string | null; createdAt: string };
 
 function PuanlamaTab() {
   const [restaurantStats, setRestaurantStats] = useState<RatingStats | null>(null);
@@ -252,9 +252,14 @@ function PuanlamaTab() {
             {comments.map(c => (
               <div key={c.id} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="text-amber-500 text-sm font-bold">{"★".repeat(c.rating)}{"☆".repeat(5 - c.rating)}</span>
                     <span className="text-[11px] text-muted-foreground font-medium">{c.displayName}</span>
+                    {c.courierInitials && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-1.5 py-0.5 rounded-md font-semibold">
+                        🛵 {c.courierInitials}
+                      </span>
+                    )}
                     <span className="text-[11px] text-muted-foreground ml-auto">
                       {new Date(c.createdAt).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" })}
                     </span>

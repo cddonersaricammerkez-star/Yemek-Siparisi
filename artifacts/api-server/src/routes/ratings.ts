@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, ratingsTable, courierRatingsTable } from "@workspace/db";
+import { db, ratingsTable, courierRatingsTable, ordersTable, couriersTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -46,7 +46,7 @@ router.get("/ratings/stats", async (_req, res) => {
   }
 });
 
-// Yorum olan en son 20 değerlendirmeyi döndürür
+// Yorumları listele — kurye adı ile birlikte
 router.get("/ratings/comments", async (_req, res) => {
   try {
     const rows = await db
@@ -56,22 +56,33 @@ router.get("/ratings/comments", async (_req, res) => {
         comment: ratingsTable.comment,
         phoneNumber: ratingsTable.phoneNumber,
         createdAt: ratingsTable.createdAt,
+        courierFirstName: couriersTable.firstName,
+        courierLastName: couriersTable.lastName,
       })
       .from(ratingsTable)
+      .leftJoin(ordersTable, eq(ratingsTable.orderId, ordersTable.id))
+      .leftJoin(couriersTable, eq(ordersTable.courierId, couriersTable.id))
       .orderBy(desc(ratingsTable.createdAt))
       .limit(50);
 
     // Yorumu olmayanları filtrele
     const withComments = rows.filter(r => r.comment && r.comment.trim().length > 0);
 
-    // Telefon numarasını maskele: 05** *** **34
-    const masked = withComments.map(r => ({
-      id: r.id,
-      rating: r.rating,
-      comment: r.comment,
-      displayName: maskPhone(r.phoneNumber),
-      createdAt: r.createdAt,
-    }));
+    const masked = withComments.map(r => {
+      // Kurye baş harfleri: A. Y. formatı
+      const courierInitials =
+        r.courierFirstName && r.courierLastName
+          ? `${r.courierFirstName[0].toUpperCase()}. ${r.courierLastName[0].toUpperCase()}.`
+          : null;
+      return {
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment,
+        displayName: maskPhone(r.phoneNumber),
+        courierInitials,
+        createdAt: r.createdAt,
+      };
+    });
 
     res.json(masked);
   } catch {
