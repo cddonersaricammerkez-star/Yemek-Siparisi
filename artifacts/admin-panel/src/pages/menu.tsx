@@ -9,7 +9,7 @@ import {
 } from "@/hooks/use-menu-items";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
-import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent, Settings2, FolderOpen } from "lucide-react";
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -231,23 +231,9 @@ export default function Menu() {
     }
   };
 
-  type MenuOption = { id: number; name: string; isActive: boolean };
-  const [options, setOptions] = useState<MenuOption[]>([]);
-  const [newOptionName, setNewOptionName] = useState("");
-  const [optionSaving, setOptionSaving] = useState(false);
-
   const [dbCategories, setDbCategories] = useState<MenuCategory[]>([]);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [categorySaving, setCategorySaving] = useState(false);
 
   const API = import.meta.env.VITE_API_URL ?? "";
-
-  const fetchOptions = () => {
-    fetch(`${API}/api/menu-options?restaurantId=${restaurantId}`)
-      .then(r => r.json())
-      .then(d => setOptions(Array.isArray(d) ? d : []))
-      .catch(() => {});
-  };
 
   const fetchCategories = () => {
     fetch(`${API}/api/menu-categories?restaurantId=${restaurantId}`)
@@ -256,68 +242,7 @@ export default function Menu() {
       .catch(() => {});
   };
 
-  const addCategory = async () => {
-    const name = newCategoryName.trim();
-    if (!name) return;
-    setCategorySaving(true);
-    try {
-      const r = await fetch(`${API}/api/menu-categories`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId, name, displayOrder: dbCategories.length }),
-      });
-      if (!r.ok) throw new Error();
-      setNewCategoryName("");
-      fetchCategories();
-      toast({ title: "Kategori eklendi" });
-    } catch { toast({ title: "Kategori eklenemedi", variant: "destructive" }); }
-    finally { setCategorySaving(false); }
-  };
-
-  const deleteCategory = async (id: number, name: string) => {
-    if (!confirm(`"${name}" kategorisini silmek istediğinizden emin misiniz?`)) return;
-    try {
-      await fetch(`${API}/api/menu-categories/${id}`, { method: "DELETE" });
-      fetchCategories();
-      toast({ title: "Kategori silindi" });
-    } catch { toast({ title: "Kategori silinemedi", variant: "destructive" }); }
-  };
-
-  useEffect(() => { fetchOptions(); fetchCategories(); }, [restaurantId]);
-
-  const addOption = async () => {
-    const name = newOptionName.trim();
-    if (!name) return;
-    setOptionSaving(true);
-    try {
-      const r = await fetch(`${API}/api/menu-options`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId, name }),
-      });
-      if (!r.ok) throw new Error();
-      setNewOptionName("");
-      fetchOptions();
-      toast({ title: "Opsiyon eklendi" });
-    } catch { toast({ title: "Eklenemedi", variant: "destructive" }); }
-    finally { setOptionSaving(false); }
-  };
-
-  const toggleOption = async (opt: MenuOption) => {
-    await fetch(`${API}/api/menu-options/${opt.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !opt.isActive }),
-    });
-    fetchOptions();
-  };
-
-  const deleteOption = async (id: number) => {
-    if (!confirm("Bu opsiyonu silmek istediğinizden emin misiniz?")) return;
-    await fetch(`${API}/api/menu-options/${id}`, { method: "DELETE" });
-    fetchOptions();
-    toast({ title: "Opsiyon silindi" });
-  };
+  useEffect(() => { fetchCategories(); }, [restaurantId]);
 
   const dbCategoryNames = dbCategories.map(c => c.name);
   const categories = Array.from(new Set(menuItems.map(item => item.category))).sort((a, b) => {
@@ -607,104 +532,6 @@ export default function Menu() {
           })}
         </div>
       )}
-
-      {/* Kategori Yönetimi */}
-      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-        <div className="flex items-center gap-3 px-6 py-4 border-b border-border bg-secondary/30">
-          <FolderOpen className="w-5 h-5 text-primary" />
-          <div>
-            <h2 className="font-bold text-foreground">Kategori Yönetimi</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Yeni ürün eklerken kullanılacak kategorileri buradan tanımlayın</p>
-          </div>
-        </div>
-        <div className="p-6 space-y-4">
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newCategoryName}
-              onChange={e => setNewCategoryName(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addCategory(); } }}
-              placeholder="Örn: Et, Tavuk, İçecekler..."
-              className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-            />
-            <button
-              onClick={addCategory}
-              disabled={categorySaving || !newCategoryName.trim()}
-              className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-sm transition-all disabled:opacity-50 flex items-center gap-2"
-            >
-              {categorySaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-              Ekle
-            </button>
-          </div>
-          {dbCategories.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4 italic">Henüz kategori eklenmedi.</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {dbCategories.map(cat => (
-                <div key={cat.id} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-secondary border-border text-sm font-medium">
-                  <span className="text-foreground">{cat.name}</span>
-                  <button
-                    onClick={() => deleteCategory(cat.id, cat.name)}
-                    className="ml-1 text-muted-foreground hover:text-destructive transition-colors"
-                    title="Kategoriyi sil"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">💡 Kategori silinirse mevcut ürünler etkilenmez. Ürünlerin kategorisi değişmez.</p>
-        </div>
-      </div>
-
-      {/* Opsiyonlar Bölümü */}
-      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-        <div className="flex items-center gap-3 px-6 py-4 border-b border-border bg-secondary/30">
-          <Settings2 className="w-5 h-5 text-primary" />
-          <div>
-            <h2 className="font-bold text-foreground">Opsiyonlar</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Bol soslu, az soslu, acılı, sade gibi seçenekler — garson panelinde ürün eklerken görünür</p>
-          </div>
-        </div>
-        <div className="p-6 space-y-4">
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newOptionName}
-              onChange={e => setNewOptionName(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addOption(); } }}
-              placeholder="Örn: Bol soslu, Az soslu, Acılı, Soğansız..."
-              className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-            />
-            <button
-              onClick={addOption}
-              disabled={optionSaving || !newOptionName.trim()}
-              className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-sm transition-all disabled:opacity-50 flex items-center gap-2"
-            >
-              {optionSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-              Ekle
-            </button>
-          </div>
-          {options.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4 italic">Henüz opsiyon eklenmedi.</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {options.map(opt => (
-                <div key={opt.id} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-medium transition-all ${opt.isActive ? "bg-primary/10 border-primary/30 text-primary" : "bg-secondary border-border text-muted-foreground line-through opacity-60"}`}>
-                  <button onClick={() => toggleOption(opt)} className="hover:opacity-70 transition-opacity" title={opt.isActive ? "Devre dışı bırak" : "Etkinleştir"}>
-                    {opt.name}
-                  </button>
-                  <button onClick={() => deleteOption(opt.id)} className="ml-1 text-muted-foreground hover:text-destructive transition-colors">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">💡 İsme tıklayarak aktif/pasif yapabilirsiniz. Aktif opsiyonlar garson panelinde görünür.</p>
-        </div>
-      </div>
 
       {/* Modal */}
       {isModalOpen && (
