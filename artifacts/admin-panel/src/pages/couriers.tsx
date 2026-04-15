@@ -1041,15 +1041,30 @@ function CourierRow({ courier, onEdit, onDelete, onToggle, onCollectCash, onColl
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+          {/* Bugün kazanılan özet — her zaman göster */}
+          {summary && (summary.cashEarned > 0 || summary.cardEarned > 0) && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary text-muted-foreground">
+              {summary.cashEarned > 0 && <span>💵 {formatCurrency(summary.cashEarned)}</span>}
+              {summary.cashEarned > 0 && summary.cardEarned > 0 && <span>·</span>}
+              {summary.cardEarned > 0 && <span>💳 {formatCurrency(summary.cardEarned)}</span>}
+            </span>
+          )}
+          {/* Bekleyen bakiye varsa sarı vurgu */}
           {(hasPendingCash || hasPendingCard) && (
-            <button
-              onClick={() => setExpanded(e => !e)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 hover:bg-amber-200 transition-colors"
-            >
-              {hasPendingCash && <span>💵 {formatCurrency(summary!.pendingCash)}</span>}
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+              {hasPendingCash && <span>⏳ {formatCurrency(summary!.pendingCash)}</span>}
               {hasPendingCash && hasPendingCard && <span className="text-amber-400">·</span>}
               {hasPendingCard && <span>💳 {formatCurrency(summary!.pendingCard)}</span>}
-              {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </span>
+          )}
+          {/* Expand butonu her zaman görünür */}
+          {summary && (
+            <button
+              onClick={() => setExpanded(e => !e)}
+              className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-secondary text-muted-foreground hover:bg-secondary/80 transition-colors"
+              title="Detayları Göster"
+            >
+              {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           )}
           <button

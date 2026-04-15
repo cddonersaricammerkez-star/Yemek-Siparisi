@@ -1456,16 +1456,16 @@ function PastOrderCard({
       <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">{order.deliveryAddress}</p>
 
       {/* Fiyat ve ödeme yöntemi — sadece görüntüleme */}
-      <div className="flex items-center justify-between mt-0.5">
+      <div className="flex items-center justify-between mt-1">
         <div className="flex items-center gap-1.5 flex-wrap">
           {order.discountPercent ? (
             <>
               <span className="text-xs text-muted-foreground line-through">{formatCurrency(order.totalPrice)}</span>
-              <span className="text-xs font-bold text-emerald-600">{formatCurrency(order.totalPrice * (1 - order.discountPercent / 100))}</span>
+              <span className="text-sm font-black text-emerald-600">{formatCurrency(order.totalPrice * (1 - order.discountPercent / 100))}</span>
               <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded-full">%{order.discountPercent} İndirim</span>
             </>
           ) : (
-            <span className="text-xs font-bold text-foreground">{formatCurrency(order.totalPrice)}</span>
+            <span className={`text-sm font-black ${isDelivered ? "text-foreground" : "text-muted-foreground"}`}>{formatCurrency(order.totalPrice)}</span>
           )}
         </div>
 
