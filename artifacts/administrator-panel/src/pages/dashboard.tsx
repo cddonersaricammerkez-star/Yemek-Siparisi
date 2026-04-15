@@ -4,9 +4,12 @@ import { logout } from "@/App";
 import { useToast } from "@/hooks/use-toast";
 import {
   Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
-  ExternalLink, LogOut, ShieldCheck, CheckCircle2, X, ChevronRight,
-  LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2, Settings
+  ExternalLink, LogOut, ShieldCheck, X,
+  LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2, Settings,
+  PanelLeftClose, PanelLeftOpen
 } from "lucide-react";
+
+const SIDEBAR_KEY = "administrator_sidebar_collapsed";
 
 const API = "/api";
 const PROD = "yemek-siparisi--cddonersaricamm.replit.app";
@@ -247,7 +250,16 @@ export default function DashboardPage() {
   const [editTarget, setEditTarget] = useState<Restaurant | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Restaurant | null>(null);
   const [toggleTarget, setToggleTarget] = useState<Restaurant | null>(null);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
   const { toast } = useToast();
+
+  const toggleSidebar = () => {
+    setCollapsed(prev => {
+      const next = !prev;
+      localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
+      return next;
+    });
+  };
 
   const fetchRestaurants = useCallback(async () => {
     try {
@@ -277,61 +289,75 @@ export default function DashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="w-60 bg-sidebar flex flex-col fixed top-0 left-0 h-full z-20">
-        <div className="flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
+      <aside className={`${collapsed ? "w-14" : "w-60"} bg-sidebar flex flex-col fixed top-0 left-0 h-full z-20 transition-all duration-300`}>
+        <div className={`flex items-center border-b border-sidebar-border ${collapsed ? "justify-center px-0 py-5" : "gap-3 px-4 py-5"}`}>
           <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
             <ShieldCheck className="w-5 h-5 text-white" />
           </div>
-          <div>
-            <p className="text-white font-bold text-sm leading-tight">Administrator</p>
-            <p className="text-slate-400 text-xs">muratsen</p>
-          </div>
+          {!collapsed && (
+            <div className="flex-1 min-w-0">
+              <p className="text-white font-bold text-sm leading-tight">Administrator</p>
+              <p className="text-slate-400 text-xs">muratsen</p>
+            </div>
+          )}
+          <button
+            onClick={toggleSidebar}
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-sidebar-accent transition-colors flex-shrink-0"
+            title={collapsed ? "Menüyü Aç" : "Menüyü Kapat"}
+          >
+            {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-sidebar-accent text-white text-sm font-medium cursor-pointer">
-            <LayoutDashboard className="w-4 h-4" />
-            Restoranlar
-            <span className="ml-auto text-xs bg-primary/30 text-primary px-2 py-0.5 rounded-full font-semibold">{restaurants.length}</span>
+        <nav className="flex-1 px-2 py-4 space-y-1">
+          <div
+            title="Restoranlar"
+            className={`flex items-center rounded-xl bg-sidebar-accent text-white text-sm font-medium cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
+          >
+            <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && <>Restoranlar <span className="ml-auto text-xs bg-primary/30 text-primary px-2 py-0.5 rounded-full font-semibold">{restaurants.length}</span></>}
           </div>
           <div
             onClick={fetchRestaurants}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-colors"
+            title="Yenile"
+            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
           >
-            <RefreshCw className="w-4 h-4" />
-            Yenile
+            <RefreshCw className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && "Yenile"}
           </div>
           <div
             onClick={() => navigate("/settings")}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-colors"
+            title="Ayarlar"
+            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
           >
-            <Settings className="w-4 h-4" />
-            Ayarlar
+            <Settings className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && "Ayarlar"}
           </div>
           <a
             href={`https://${PROD}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-colors no-underline"
+            title="Canlı Site"
+            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all no-underline ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
           >
-            <Globe className="w-4 h-4" />
-            Canlı Site
-            <ExternalLink className="w-3 h-3 ml-auto" />
+            <Globe className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
           </a>
         </nav>
 
-        <div className="px-3 py-4 border-t border-sidebar-border">
+        <div className="px-2 py-4 border-t border-sidebar-border">
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors"
+            title="Çıkış Yap"
+            className={`w-full flex items-center rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
           >
-            <LogOut className="w-4 h-4" />
-            Çıkış Yap
+            <LogOut className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && "Çıkış Yap"}
           </button>
         </div>
       </aside>
 
-      <main className="ml-60 flex-1 p-8">
+      <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 p-8 transition-all duration-300`}>
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-8">
             <div>
