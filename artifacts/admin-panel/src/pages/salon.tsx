@@ -547,6 +547,90 @@ export default function Salon() {
     };
   };
 
+  // Garson masası adisyonu yazdır (API verisiyle)
+  const printApiAdisyon = (apiT: ApiTable) => {
+    if (apiT.items.length === 0) {
+      toast({ title: "Boş masa", description: "Yazdırmak için ürün gerekiyor.", variant: "destructive" });
+      return;
+    }
+    const ps = loadPrinterSettings();
+    const fs = { small: 13, medium: 15, large: 17 }[ps.fontSize] ?? 15;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const fmt = (n: number) => n.toFixed(2).replace(".", ",") + " TL";
+    const num = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",");
+
+    const rows = apiT.items.map(it => `<tr>
+      <td style="width:40%">${it.name}${it.note ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${it.note}</span>` : ""}</td>
+      <td style="text-align:center;width:10%">${it.quantity}</td>
+      <td style="text-align:right;width:25%">${num(it.price)}</td>
+      <td style="text-align:right;width:25%">${num(it.price * it.quantity)}</td>
+    </tr>`).join("");
+
+    const waiterLine = apiT.waiterName ? `<div class="info">Garson: ${apiT.waiterName}</div>` : "";
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon - Masa ${apiT.tableNumber}</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Courier New',monospace;font-size:${fs}px;font-weight:600;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word}
+  .center{text-align:center}
+  .title{font-size:${fs + 8}px;font-weight:900;letter-spacing:2px}
+  .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
+  .header-addr{font-size:${fs - 1}px;margin-top:2px}
+  .header-phone{font-size:${fs}px;font-weight:700;margin-top:3px}
+  .divider{border-top:1px dashed #000;margin:6px 0}
+  .info{font-size:${fs - 1}px;margin:3px 0}
+  .masa{font-size:${fs + 4}px;font-weight:900;margin:4px 0}
+  table{width:100%;border-collapse:collapse;margin:4px 0;table-layout:fixed}
+  td{padding:3px 0;font-size:${fs}px;vertical-align:top;word-break:break-word}
+  thead td{white-space:nowrap;word-break:normal;overflow:hidden}
+  .total-row td{font-size:${fs + 2}px;font-weight:900;padding-top:6px}
+  @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
+</style></head><body>
+<div class="center">
+  <div class="title">${ps.title}</div>
+  <div class="subtitle">${ps.subtitle}</div>
+  <div class="header-addr">${ps.address1}</div>
+  <div class="header-addr">${ps.address2}</div>
+  <div class="header-phone">${ps.phone}</div>
+</div>
+<div class="divider"></div>
+<div class="center"><div class="masa">MASA ${apiT.tableNumber}</div></div>
+<div class="info">Tarih: ${dateStr} ${timeStr}</div>
+${waiterLine}
+<div class="divider"></div>
+<table>
+  <thead><tr>
+    <td style="width:38%;white-space:nowrap"><b>Ürün</b></td>
+    <td style="text-align:center;width:15%;white-space:nowrap"><b>Adet</b></td>
+    <td style="text-align:right;width:24%;white-space:nowrap"><b>Fiyat</b></td>
+    <td style="text-align:right;width:23%;white-space:nowrap"><b>Toplam</b></td>
+  </tr></thead>
+  <tbody>${rows}</tbody>
+</table>
+<div class="divider"></div>
+<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(apiT.totalPrice)}</td></tr></table>
+<div class="divider"></div>
+<div class="center" style="font-size:${fs - 1}px;margin-top:4px">${ps.footer}</div>
+</body></html>`;
+
+    const old = document.getElementById("__cd-print-frame-api");
+    if (old) old.remove();
+    const iframe = document.createElement("iframe");
+    iframe.id = "__cd-print-frame-api";
+    iframe.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:none;opacity:0;";
+    document.body.appendChild(iframe);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    iframe.src = blobUrl;
+    iframe.onload = () => {
+      try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch {}
+      URL.revokeObjectURL(blobUrl);
+      setTimeout(() => iframe.remove(), 3000);
+    };
+  };
+
   const activeData = activeTable !== null ? (tables[activeTable] ?? { items: [] }) : null;
   const categories = [...new Set(menuItems.map((m: any) => m.category))];
 
@@ -779,15 +863,24 @@ export default function Salon() {
               {occupied && (
                 <span className={`absolute top-2 right-2 w-2.5 h-2.5 rounded-full ${isGarson ? "bg-green-500" : "bg-primary"}`} />
               )}
-              {/* Kalem ikonu — sadece garson masalarında */}
+              {/* Garson masası aksiyon ikonları */}
               {isGarson && apiData && (
-                <button
-                  onClick={e => { e.stopPropagation(); openGarsonEdit(apiData); }}
-                  className="absolute bottom-2 right-2 w-6 h-6 rounded-full bg-white/20 hover:bg-white/40 flex items-center justify-center transition-colors"
-                  title="Siparişi Düzenle"
-                >
-                  <Pencil className="w-3 h-3 text-green-100" />
-                </button>
+                <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                  <button
+                    onClick={e => { e.stopPropagation(); printApiAdisyon(apiData); }}
+                    className="w-6 h-6 rounded-full bg-white/20 hover:bg-white/40 flex items-center justify-center transition-colors"
+                    title="Adisyon Yazdır"
+                  >
+                    <Printer className="w-3 h-3 text-green-100" />
+                  </button>
+                  <button
+                    onClick={e => { e.stopPropagation(); openGarsonEdit(apiData); }}
+                    className="w-6 h-6 rounded-full bg-white/20 hover:bg-white/40 flex items-center justify-center transition-colors"
+                    title="Siparişi Düzenle"
+                  >
+                    <Pencil className="w-3 h-3 text-green-100" />
+                  </button>
+                </div>
               )}
             </motion.button>
           );
@@ -1157,6 +1250,16 @@ export default function Salon() {
                   </div>
                   <div className="flex items-center gap-2">
                     {garsonEditUpdating && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+                    {garsonEditTable.items.length > 0 && (
+                      <button
+                        onClick={() => printApiAdisyon(garsonEditTable)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-500/10 hover:bg-green-500/20 text-green-700 dark:text-green-400 transition-colors text-xs font-semibold"
+                        title="Adisyon Yazdır"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Adisyon
+                      </button>
+                    )}
                     <button
                       onClick={() => setGarsonEditTable(null)}
                       className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors ml-1"
