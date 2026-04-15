@@ -245,6 +245,8 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("cd_sidebar_collapsed") === "1");
+  const [brandName, setBrandName] = useState(() => localStorage.getItem("cd_app_name") || "ÇD-GO");
+  const [brandLogo, setBrandLogo] = useState(() => localStorage.getItem("cd_logo_url") || "");
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
   const [closedUntil, setClosedUntil] = useState<Date | null>(null);
   const [schedulerOverride, setSchedulerOverride] = useState(false);
@@ -304,6 +306,15 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   };
 
   useEffect(() => { fetchStatus(); }, [restaurantId]);
+
+  useEffect(() => {
+    const onBrandChange = () => {
+      setBrandName(localStorage.getItem("cd_app_name") || "ÇD-GO");
+      setBrandLogo(localStorage.getItem("cd_logo_url") || "");
+    };
+    window.addEventListener("cd_brand_changed", onBrandChange);
+    return () => window.removeEventListener("cd_brand_changed", onBrandChange);
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -419,7 +430,12 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           {sidebarCollapsed ? (
             /* Collapsed: just logo + toggle */
             <>
-              <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-9 h-9 object-contain" />
+              <img
+                src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
+                alt={brandName}
+                className="w-9 h-9 object-contain"
+                onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+              />
               <button
                 onClick={toggleSidebar}
                 title="Menüyü Genişlet"
@@ -432,9 +448,14 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             /* Expanded: full header */
             <>
               <div className="flex items-center gap-3 mb-3">
-                <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-9 h-9 object-contain flex-shrink-0" />
+                <img
+                  src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
+                  alt={brandName}
+                  className="w-9 h-9 object-contain flex-shrink-0"
+                  onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+                />
                 <div className="flex-1 min-w-0">
-                  <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">ÇD-GO</h1>
+                  <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">{brandName}</h1>
                   <p className="text-[11px] text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
                 </div>
                 <button

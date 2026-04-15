@@ -4,6 +4,7 @@ import {
   Megaphone, Save, CheckCircle, Smartphone,
   Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
   Moon, Sun, LayoutGrid, FolderOpen, Settings2, Loader2,
+  ImageIcon, Pencil, Upload, CheckCircle2, RotateCcw,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
@@ -819,6 +820,15 @@ function OtomasyonTab() {
   const [collectionPinSaving, setCollectionPinSaving] = useState(false);
   const [collectionPinError, setCollectionPinError] = useState("");
 
+  const [showBrandPwPanel, setShowBrandPwPanel] = useState(false);
+  const [brandPassword, setBrandPassword] = useState("");
+  const [brandPwError, setBrandPwError] = useState("");
+  const [brandPwSaving, setBrandPwSaving] = useState(false);
+  const [brandUnlocked, setBrandUnlocked] = useState(false);
+  const [brandNameInput, setBrandNameInput] = useState(() => localStorage.getItem("cd_app_name") || "");
+  const [brandLogoPreview, setBrandLogoPreview] = useState<string | null>(() => localStorage.getItem("cd_logo_url") || null);
+  const [brandSaving, setBrandSaving] = useState(false);
+
   useEffect(() => {
     fetch(`${API}/restaurant-status?restaurantId=${restaurantId}`)
       .then(r => r.json())
@@ -959,6 +969,62 @@ function OtomasyonTab() {
     } finally {
       setMasaDuzenPwSaving(false);
     }
+  };
+
+  const handleBrandPwConfirm = async () => {
+    if (!brandPassword.trim()) { setBrandPwError("Şifre boş olamaz."); return; }
+    setBrandPwSaving(true);
+    setBrandPwError("");
+    try {
+      const stored = localStorage.getItem("cd_admin_user");
+      const user = stored ? JSON.parse(stored) : null;
+      const res = await fetch(`${API}/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: user?.username ?? "", password: brandPassword }),
+      });
+      if (!res.ok) { setBrandPwError("Şifre hatalı."); return; }
+      setBrandUnlocked(true);
+      setShowBrandPwPanel(false);
+      setBrandPassword("");
+    } catch {
+      setBrandPwError("Bağlantı hatası. Tekrar deneyin.");
+    } finally {
+      setBrandPwSaving(false);
+    }
+  };
+
+  const handleBrandSave = () => {
+    setBrandSaving(true);
+    const name = brandNameInput.trim();
+    if (name) localStorage.setItem("cd_app_name", name);
+    else localStorage.removeItem("cd_app_name");
+    if (brandLogoPreview) localStorage.setItem("cd_logo_url", brandLogoPreview);
+    else localStorage.removeItem("cd_logo_url");
+    window.dispatchEvent(new Event("cd_brand_changed"));
+    setBrandSaving(false);
+    setBrandUnlocked(false);
+    toast({ title: "Görünüm güncellendi", description: "Sayfa yenilendikten sonra her yerde yansıyacak." });
+  };
+
+  const handleBrandReset = () => {
+    if (!confirm("Logo ve ismi varsayılana döndürmek istediğinizden emin misiniz?")) return;
+    localStorage.removeItem("cd_app_name");
+    localStorage.removeItem("cd_logo_url");
+    setBrandNameInput("");
+    setBrandLogoPreview(null);
+    window.dispatchEvent(new Event("cd_brand_changed"));
+    setBrandUnlocked(false);
+    toast({ title: "Varsayılana döndürüldü" });
+  };
+
+  const handleLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) { toast({ title: "Logo çok büyük", description: "Lütfen 500 KB'tan küçük bir dosya seçin.", variant: "destructive" }); return; }
+    const reader = new FileReader();
+    reader.onload = ev => { setBrandLogoPreview(ev.target?.result as string); };
+    reader.readAsDataURL(file);
   };
 
   const toggleMessaging = async () => {
@@ -1297,6 +1363,143 @@ function OtomasyonTab() {
             <Plus className="w-3.5 h-3.5" /> Ekle
           </button>
         </div>
+      </div>
+
+      {/* Uygulama Görünümü */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 bg-primary/10 text-primary">
+              <ImageIcon className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Uygulama Görünümü</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Sidebar'da görünen uygulama adını ve logosunu özelleştirin. Değiştirmek için yönetici şifresi gereklidir.
+              </p>
+              <div className="mt-3 flex items-center gap-3">
+                <img
+                  src={brandLogoPreview || `${import.meta.env.BASE_URL}logo.png`}
+                  alt="logo"
+                  className="w-8 h-8 object-contain rounded-lg border border-border bg-secondary/30"
+                  onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+                />
+                <span className="text-sm font-semibold text-foreground">{brandNameInput || "ÇD-GO"}</span>
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              if (brandUnlocked) { setBrandUnlocked(false); }
+              else { setBrandPassword(""); setBrandPwError(""); setShowBrandPwPanel(v => !v); }
+            }}
+            className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-sm font-bold transition-all active:scale-95"
+          >
+            <Pencil className="w-4 h-4" />
+            {brandUnlocked ? "Vazgeç" : "Düzenle"}
+          </button>
+        </div>
+
+        {showBrandPwPanel && !brandUnlocked && (
+          <div className="mt-5 pt-5 border-t border-border">
+            <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Lock className="w-4 h-4 text-primary" />
+                <p className="text-sm font-semibold text-foreground">Düzenlemeyi açmak için yönetici şifrenizi girin</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="password"
+                  value={brandPassword}
+                  onChange={e => { setBrandPassword(e.target.value); setBrandPwError(""); }}
+                  onKeyDown={e => e.key === "Enter" && handleBrandPwConfirm()}
+                  placeholder="Şifreniz"
+                  className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  autoFocus
+                />
+                <button
+                  onClick={handleBrandPwConfirm}
+                  disabled={brandPwSaving}
+                  className="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-semibold transition-colors disabled:opacity-60 flex items-center gap-1.5"
+                >
+                  {brandPwSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <><Lock className="w-3.5 h-3.5" /> Onayla</>}
+                </button>
+                <button
+                  onClick={() => setShowBrandPwPanel(false)}
+                  className="h-9 w-9 rounded-lg border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors"
+                >
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+              {brandPwError && <p className="mt-2 text-xs text-red-600 dark:text-red-400 font-medium">{brandPwError}</p>}
+            </div>
+          </div>
+        )}
+
+        {brandUnlocked && (
+          <div className="mt-5 pt-5 border-t border-border space-y-5">
+            {/* Logo */}
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-2">Logo</label>
+              <div className="flex items-center gap-4">
+                <img
+                  src={brandLogoPreview || `${import.meta.env.BASE_URL}logo.png`}
+                  alt="logo önizleme"
+                  className="w-14 h-14 object-contain rounded-xl border-2 border-border bg-secondary/30 p-1"
+                  onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+                />
+                <div className="flex-1 space-y-2">
+                  <label className="flex items-center gap-2 px-4 py-2.5 bg-secondary hover:bg-secondary/80 border border-border rounded-xl text-sm font-medium cursor-pointer transition-colors w-fit">
+                    <Upload className="w-4 h-4" />
+                    Dosyadan Yükle (maks 500 KB)
+                    <input type="file" accept="image/*" className="hidden" onChange={handleLogoFile} />
+                  </label>
+                  {brandLogoPreview && (
+                    <button
+                      onClick={() => setBrandLogoPreview(null)}
+                      className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" /> Özel logoyu kaldır (varsayılana dön)
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* İsim */}
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-2">Uygulama Adı</label>
+              <input
+                type="text"
+                value={brandNameInput}
+                onChange={e => setBrandNameInput(e.target.value)}
+                placeholder="Varsayılan: ÇD-GO"
+                maxLength={30}
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+              <p className="text-xs text-muted-foreground mt-1.5">Boş bırakırsanız varsayılan "ÇD-GO" kullanılır.</p>
+            </div>
+
+            {/* Butonlar */}
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                onClick={handleBrandSave}
+                disabled={brandSaving}
+                className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-sm font-bold transition-all disabled:opacity-60"
+              >
+                {brandSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                Kaydet
+              </button>
+              <button
+                onClick={handleBrandReset}
+                className="flex items-center gap-2 px-4 py-2.5 border border-border hover:border-destructive/40 hover:text-destructive text-muted-foreground rounded-xl text-sm font-medium transition-all"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Varsayılana Dön
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Görünüm Modu */}
