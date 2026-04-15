@@ -1007,4 +1007,54 @@ router.delete("/salon/tables/:tableNumber", async (req, res) => {
   }
 });
 
+// GET /api/salon/history — kapatılmış masa siparişleri geçmişi
+router.get("/salon/history", async (req, res) => {
+  try {
+    const restaurantId = parseInt((req.query.restaurantId as string) || "3");
+    const dateStr = (req.query.date as string) || todayIstanbul();
+    const { start, end } = dayRange(dateStr);
+    const orders = await db
+      .select({
+        id: ordersTable.id,
+        tableNumber: ordersTable.tableNumber,
+        waiterName: ordersTable.waiterName,
+        items: ordersTable.items,
+        totalPrice: ordersTable.totalPrice,
+        paymentMethod: ordersTable.paymentMethod,
+        deliveredAt: ordersTable.deliveredAt,
+        createdAt: ordersTable.createdAt,
+      })
+      .from(ordersTable)
+      .where(
+        and(
+          eq(ordersTable.restaurantId, restaurantId),
+          eq(ordersTable.orderType, "salon"),
+          eq(ordersTable.status, "delivered"),
+          gte(ordersTable.deliveredAt, start),
+          lt(ordersTable.deliveredAt, end)
+        )
+      )
+      .orderBy(desc(ordersTable.deliveredAt));
+    res.json(orders);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// DELETE /api/salon/history/:orderId — kapatılmış masa siparişini kalıcı sil
+router.delete("/salon/history/:orderId", async (req, res) => {
+  try {
+    const orderId = parseInt(req.params.orderId);
+    if (isNaN(orderId)) { res.status(400).json({ error: "Geçersiz sipariş ID" }); return; }
+    const [existing] = await db.select().from(ordersTable).where(
+      and(eq(ordersTable.id, orderId), eq(ordersTable.orderType, "salon"), eq(ordersTable.status, "delivered"))
+    );
+    if (!existing) { res.status(404).json({ error: "Kayıt bulunamadı" }); return; }
+    await db.delete(ordersTable).where(eq(ordersTable.id, orderId));
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 export default router;

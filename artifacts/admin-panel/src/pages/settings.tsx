@@ -3,7 +3,7 @@ import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
   Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
-  Moon, Sun,
+  Moon, Sun, LayoutGrid,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
@@ -695,6 +695,7 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
 }
 
 const ORDER_DELETE_KEY = "cd_order_delete_enabled";
+export const MASA_DUZEN_KEY = "cd_masa_duzen_enabled";
 
 function OtomasyonTab() {
   const { restaurantId } = useRestaurant();
@@ -711,6 +712,12 @@ function OtomasyonTab() {
   const [deletePassword, setDeletePassword] = useState("");
   const [deletePwError, setDeletePwError] = useState("");
   const [deletePwSaving, setDeletePwSaving] = useState(false);
+
+  const [masaDuzenEnabled, setMasaDuzenEnabled] = useState(() => localStorage.getItem(MASA_DUZEN_KEY) === "1");
+  const [showMasaDuzenPwModal, setShowMasaDuzenPwModal] = useState(false);
+  const [masaDuzenPassword, setMasaDuzenPassword] = useState("");
+  const [masaDuzenPwError, setMasaDuzenPwError] = useState("");
+  const [masaDuzenPwSaving, setMasaDuzenPwSaving] = useState(false);
 
   const [collectionPinEnabled, setCollectionPinEnabled] = useState(false);
   const [collectionPinLoading, setCollectionPinLoading] = useState(true);
@@ -822,6 +829,42 @@ function OtomasyonTab() {
       setDeletePwError("Bağlantı hatası. Tekrar deneyin.");
     } finally {
       setDeletePwSaving(false);
+    }
+  };
+
+  const handleMasaDuzenToggle = () => {
+    if (masaDuzenEnabled) {
+      localStorage.removeItem(MASA_DUZEN_KEY);
+      setMasaDuzenEnabled(false);
+      toast({ title: "Masa düzeni modu devre dışı" });
+    } else {
+      setMasaDuzenPassword("");
+      setMasaDuzenPwError("");
+      setShowMasaDuzenPwModal(true);
+    }
+  };
+
+  const handleMasaDuzenPwConfirm = async () => {
+    if (!masaDuzenPassword.trim()) { setMasaDuzenPwError("Şifre boş olamaz."); return; }
+    setMasaDuzenPwSaving(true);
+    setMasaDuzenPwError("");
+    try {
+      const stored = localStorage.getItem("cd_admin_user");
+      const user = stored ? JSON.parse(stored) : null;
+      const res = await fetch(`${API}/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: user?.username ?? "", password: masaDuzenPassword }),
+      });
+      if (!res.ok) { setMasaDuzenPwError("Şifre hatalı."); return; }
+      localStorage.setItem(MASA_DUZEN_KEY, "1");
+      setMasaDuzenEnabled(true);
+      setShowMasaDuzenPwModal(false);
+      toast({ title: "Masa düzeni modu aktif", description: "Salon ekranında masalar üzerinde tam kontrol sağlanabilir." });
+    } catch {
+      setMasaDuzenPwError("Bağlantı hatası. Tekrar deneyin.");
+    } finally {
+      setMasaDuzenPwSaving(false);
     }
   };
 
@@ -1044,6 +1087,64 @@ function OtomasyonTab() {
                 </button>
               </div>
               {deletePwError && <p className="mt-2 text-xs text-red-600 dark:text-red-400 font-medium">{deletePwError}</p>}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Masa Düzeni */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${masaDuzenEnabled ? "bg-violet-100 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400" : "bg-secondary text-muted-foreground"}`}>
+              <LayoutGrid className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Masa Düzeni</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Aktif olduğunda salon ekranında masalar üzerinde <strong>silme, iptal ve düzenleme</strong> işlemleri tam yetkiyle yapılabilir. Geçmiş kayıtlar silinebilir. Aktifleştirmek için yönetici şifresi gereklidir.
+              </p>
+              <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${masaDuzenEnabled ? "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300" : "bg-secondary text-muted-foreground"}`}>
+                <span className={`w-2 h-2 rounded-full ${masaDuzenEnabled ? "bg-violet-500" : "bg-muted-foreground/40"}`} />
+                {masaDuzenEnabled ? "Aktif — Tam düzenleme yetkisi" : "Devre dışı"}
+              </div>
+            </div>
+          </div>
+          <ToggleSwitch checked={masaDuzenEnabled} onChange={handleMasaDuzenToggle} />
+        </div>
+
+        {showMasaDuzenPwModal && (
+          <div className="mt-5 pt-5 border-t border-border">
+            <div className="bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 rounded-xl p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Lock className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                <p className="text-sm font-semibold text-violet-800 dark:text-violet-300">Aktifleştirmek için yönetici şifrenizi girin</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="password"
+                  value={masaDuzenPassword}
+                  onChange={e => { setMasaDuzenPassword(e.target.value); setMasaDuzenPwError(""); }}
+                  onKeyDown={e => e.key === "Enter" && handleMasaDuzenPwConfirm()}
+                  placeholder="Şifreniz"
+                  className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  autoFocus
+                />
+                <button
+                  onClick={handleMasaDuzenPwConfirm}
+                  disabled={masaDuzenPwSaving}
+                  className="h-9 px-4 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors disabled:opacity-60 flex items-center gap-1.5"
+                >
+                  {masaDuzenPwSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <><Lock className="w-3.5 h-3.5" /> Onayla</>}
+                </button>
+                <button
+                  onClick={() => setShowMasaDuzenPwModal(false)}
+                  className="h-9 w-9 rounded-lg border border-border bg-secondary/50 hover:bg-secondary flex items-center justify-center transition-colors"
+                >
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+              {masaDuzenPwError && <p className="mt-2 text-xs text-red-600 dark:text-red-400 font-medium">{masaDuzenPwError}</p>}
             </div>
           </div>
         )}

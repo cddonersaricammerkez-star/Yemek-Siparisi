@@ -1,13 +1,27 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   UtensilsCrossed, Plus, Minus, X, Printer, Trash2,
-  ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle, ChefHat, FileText, Pencil
+  ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle, ChefHat, FileText, Pencil,
+  History, CalendarDays, LayoutGrid
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { useRestaurant } from "@/context/RestaurantContext";
+
+const MASA_DUZEN_STORAGE_KEY = "cd_masa_duzen_enabled";
+
+type DbHistoryOrder = {
+  id: number;
+  tableNumber: number | null;
+  waiterName: string | null;
+  items: { menuItemId: number; name: string; price: number; quantity: number }[];
+  totalPrice: string;
+  paymentMethod: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+};
 
 type ApiOrderItem = { menuItemId: number; name: string; price: number; quantity: number; note?: string };
 type ApiTable = { id: number; tableNumber: number; items: ApiOrderItem[]; totalPrice: number; status: string; waiterName?: string | null };
@@ -96,6 +110,63 @@ export default function Salon() {
   const [garsonEditUpdating, setGarsonEditUpdating] = useState(false);
   const { apiTables, refetchApiTables } = useApiTables(restaurantId);
   const { toast } = useToast();
+
+  // ─── Geçmiş & Masa Düzeni ─────────────────────────────────────────────────
+  const [activeView, setActiveView] = useState<"tables" | "history">("tables");
+  const [historyDate, setHistoryDate] = useState<string>(() => {
+    const now = new Date();
+    const ist = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+    return ist.toISOString().slice(0, 10);
+  });
+  const [dbHistory, setDbHistory] = useState<DbHistoryOrder[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [localHistoryVersion, setLocalHistoryVersion] = useState(0);
+  const [masaDuzenEnabled, setMasaDuzenEnabled] = useState(() => localStorage.getItem(MASA_DUZEN_STORAGE_KEY) === "1");
+
+  const localHistory = useMemo(() => {
+    const all = loadClosedSalonOrders();
+    return all.filter(o => {
+      const d = new Date(o.closedAt);
+      const ist = new Date(d.getTime() + 3 * 60 * 60 * 1000);
+      return ist.toISOString().slice(0, 10) === historyDate;
+    });
+  }, [historyDate, localHistoryVersion]);
+
+  const fetchHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/salon/history?restaurantId=${restaurantId}&date=${historyDate}`);
+      const data = await res.json();
+      setDbHistory(Array.isArray(data) ? data : []);
+    } catch {} finally {
+      setHistoryLoading(false);
+    }
+  }, [restaurantId, historyDate]);
+
+  useEffect(() => {
+    if (activeView === "history") {
+      setMasaDuzenEnabled(localStorage.getItem(MASA_DUZEN_STORAGE_KEY) === "1");
+      fetchHistory();
+    }
+  }, [activeView, fetchHistory]);
+
+  const deleteLocalHistoryOrder = (id: string) => {
+    const all = loadClosedSalonOrders();
+    saveClosedSalonOrders(all.filter(o => o.id !== id));
+    setLocalHistoryVersion(v => v + 1);
+    toast({ title: "Kayıt silindi" });
+  };
+
+  const deleteDbHistoryOrder = async (id: number) => {
+    try {
+      const res = await fetch(`/api/salon/history/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      toast({ title: "Kayıt silindi" });
+      fetchHistory();
+    } catch {
+      toast({ title: "Hata", description: "Silinemedi", variant: "destructive" });
+    }
+  };
 
   // garsonEditTable'ı API'den gelen güncel veriye senkronize et
   useEffect(() => {
@@ -382,13 +453,172 @@ export default function Salon() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-display font-bold text-foreground">Salon</h1>
-        <p className="text-muted-foreground mt-1">Masalara tıklayarak sipariş ekleyin ve adisyon çıkarın</p>
+      {/* Header + Tabs */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-display font-bold text-foreground">Salon</h1>
+          <p className="text-muted-foreground mt-1">Masalara tıklayarak sipariş ekleyin ve adisyon çıkarın</p>
+        </div>
+        <div className="flex items-center gap-1 bg-secondary/60 rounded-xl p-1 flex-shrink-0">
+          <button
+            onClick={() => setActiveView("tables")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeView === "tables" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            <UtensilsCrossed className="w-4 h-4" />
+            Masalar
+          </button>
+          <button
+            onClick={() => setActiveView("history")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeView === "history" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            <History className="w-4 h-4" />
+            Geçmiş Kayıtlar
+          </button>
+        </div>
       </div>
 
-      {/* Table grid */}
+      {/* ─── Geçmiş Kayıtlar View ─────────────────────────────────────────── */}
+      {activeView === "history" && (
+        <div className="space-y-4">
+          {/* Masa Düzeni Badge */}
+          {masaDuzenEnabled && (
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-violet-100 dark:bg-violet-900/30 border border-violet-200 dark:border-violet-800/40 rounded-xl">
+              <LayoutGrid className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+              <span className="text-sm font-semibold text-violet-700 dark:text-violet-300">Masa Düzeni Modu Aktif — Kayıtları silebilirsiniz</span>
+            </div>
+          )}
+
+          {/* Date Picker */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-2.5 flex-shrink-0">
+              <CalendarDays className="w-4 h-4 text-muted-foreground" />
+              <input
+                type="date"
+                value={historyDate}
+                onChange={e => setHistoryDate(e.target.value)}
+                className="bg-transparent text-sm font-semibold text-foreground focus:outline-none cursor-pointer"
+              />
+            </div>
+            <button
+              onClick={fetchHistory}
+              className="flex items-center gap-2 px-4 py-2.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-xl text-sm font-semibold transition-colors"
+            >
+              {historyLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <History className="w-4 h-4" />}
+              Yenile
+            </button>
+          </div>
+
+          {historyLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (localHistory.length === 0 && dbHistory.length === 0) ? (
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+              <History className="w-12 h-12 text-muted-foreground opacity-30" />
+              <p className="text-muted-foreground font-medium">Bu tarihte kapatılmış masa kaydı yok</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* DB Orders (Garson kayıtları) */}
+              {dbHistory.map(order => (
+                <div key={`db-${order.id}`} className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+                  <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-green-500/5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-green-500/10 rounded-xl flex items-center justify-center flex-shrink-0">
+                        <ChefHat className="w-4 h-4 text-green-600" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-foreground">Masa {order.tableNumber}</span>
+                          {order.waiterName && <span className="text-xs text-green-600 font-semibold bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-full">{order.waiterName}</span>}
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">Garson</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {order.deliveredAt ? new Date(order.deliveredAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—"}
+                          {" · "}
+                          <span className={`font-semibold ${order.paymentMethod === "cash" ? "text-emerald-600" : order.paymentMethod === "card" ? "text-blue-600" : "text-muted-foreground"}`}>
+                            {order.paymentMethod === "cash" ? "Nakit" : order.paymentMethod === "card" ? "Kart" : order.paymentMethod}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-lg font-bold text-foreground">{formatCurrency(parseFloat(String(order.totalPrice)))}</span>
+                      {masaDuzenEnabled && (
+                        <button
+                          onClick={() => { if (confirm(`Masa ${order.tableNumber} kaydını kalıcı olarak silmek istediğinize emin misiniz?`)) deleteDbHistoryOrder(order.id); }}
+                          className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                          title="Kaydı Sil"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 space-y-1">
+                    {order.items.map((item, idx) => (
+                      <div key={idx} className="flex justify-between text-sm">
+                        <span className="text-foreground">{item.quantity}× {item.name}</span>
+                        <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.quantity)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              {/* Local Orders (Admin kayıtları) */}
+              {localHistory.map(order => (
+                <div key={`local-${order.id}`} className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+                  <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-primary/5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center flex-shrink-0">
+                        <UtensilsCrossed className="w-4 h-4 text-primary" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-foreground">Masa {order.tableNum}</span>
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">Admin</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {new Date(order.closedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+                          {" · "}
+                          <span className={`font-semibold ${order.paymentMethod === "cash" ? "text-emerald-600" : "text-blue-600"}`}>
+                            {order.paymentMethod === "cash" ? "Nakit" : "Kart"}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-lg font-bold text-foreground">{formatCurrency(order.total)}</span>
+                      {masaDuzenEnabled && (
+                        <button
+                          onClick={() => { if (confirm(`Masa ${order.tableNum} kaydını silmek istediğinize emin misiniz?`)) deleteLocalHistoryOrder(order.id); }}
+                          className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                          title="Kaydı Sil"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="px-5 py-3 space-y-1">
+                    {order.items.map((item, idx) => (
+                      <div key={idx} className="flex justify-between text-sm">
+                        <span className="text-foreground">{item.qty}× {item.name}</span>
+                        <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── Masalar View ─────────────────────────────────────────────────── */}
+      {activeView === "tables" && (
+      <>
       <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-5 lg:grid-cols-5 gap-3">
         {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
           const localData = tables[num];
@@ -1045,6 +1275,8 @@ export default function Salon() {
           </motion.div>
         )}
       </AnimatePresence>
+      </>
+      )}
     </div>
   );
 }
