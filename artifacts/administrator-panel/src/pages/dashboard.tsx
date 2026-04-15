@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
   ExternalLink, LogOut, ShieldCheck, CheckCircle2, X, ChevronRight,
-  LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2
+  LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2, Settings
 } from "lucide-react";
 
 const API = "/api";
@@ -300,6 +300,13 @@ export default function DashboardPage() {
           >
             <RefreshCw className="w-4 h-4" />
             Yenile
+          </div>
+          <div
+            onClick={() => navigate("/settings")}
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-colors"
+          >
+            <Settings className="w-4 h-4" />
+            Ayarlar
           </div>
           <a
             href={`https://${PROD}`}

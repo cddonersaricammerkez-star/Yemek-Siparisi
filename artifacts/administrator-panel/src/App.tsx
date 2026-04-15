@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/login";
 import DashboardPage from "@/pages/dashboard";
+import SettingsPage from "@/pages/settings";
 
 const AUTH_KEY = "administrator_panel_auth";
 const USERNAME = "muratsen";
@@ -37,6 +38,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={LoginPage} />
+      <Route path="/settings" component={() => <ProtectedRoute component={SettingsPage} />} />
       <Route path="/" component={() => <ProtectedRoute component={DashboardPage} />} />
       <Route component={NotFound} />
     </Switch>
