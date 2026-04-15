@@ -8,7 +8,7 @@ import {
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
-import { loadItemOptions } from "./salon";
+import { loadItemOptions, saveItemOptions } from "./salon";
 import { useRestaurant } from "@/context/RestaurantContext";
 
 export const PAKET_ORDERS_KEY = "cd_paket_orders";
@@ -79,9 +79,22 @@ export default function Paket() {
   const [optionItemId, setOptionItemId] = useState<number | null>(null);
   const [currentItemOptions, setCurrentItemOptions] = useState<string[]>(() => loadItemOptions());
 
+  const [inlineNewOption, setInlineNewOption] = useState("");
+
   const openCartOptionPanel = (itemId: number) => {
     setCurrentItemOptions(loadItemOptions());
+    setInlineNewOption("");
     setOptionItemId(optionItemId === itemId ? null : itemId);
+  };
+
+  const addInlineOption = () => {
+    const trimmed = inlineNewOption.trim();
+    if (!trimmed) return;
+    const updated = loadItemOptions();
+    const next = updated.includes(trimmed) ? updated : [...updated, trimmed];
+    saveItemOptions(next);
+    setCurrentItemOptions(next);
+    setInlineNewOption("");
   };
 
   const toggleCartItemOption = (itemId: number, option: string) => {
@@ -669,12 +682,32 @@ ${phoneRow}${addrRow}
                             );
                           })}
                         </div>
-                        <button
-                          onClick={() => setOptionItemId(null)}
-                          className="mt-1.5 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
-                        >
-                          Kapat
-                        </button>
+                        <div className="mt-2 flex items-center gap-1.5">
+                          <button
+                            onClick={() => setOptionItemId(null)}
+                            className="text-[9px] font-semibold text-muted-foreground hover:text-foreground shrink-0"
+                          >
+                            Kapat
+                          </button>
+                          <div className="flex-1 flex items-center gap-1 min-w-0">
+                            <input
+                              type="text"
+                              value={inlineNewOption}
+                              onChange={e => setInlineNewOption(e.target.value)}
+                              onKeyDown={e => e.key === "Enter" && addInlineOption()}
+                              placeholder="Opsiyon ekle…"
+                              className="flex-1 min-w-0 h-6 px-2 text-[9px] rounded-md border border-amber-300 dark:border-amber-700 bg-white dark:bg-amber-950/40 text-foreground focus:outline-none focus:ring-1 focus:ring-amber-400"
+                              maxLength={30}
+                            />
+                            <button
+                              onClick={addInlineOption}
+                              disabled={!inlineNewOption.trim()}
+                              className="h-6 px-2 text-[9px] font-bold rounded-md bg-amber-500 hover:bg-amber-600 text-white transition-colors disabled:opacity-40 shrink-0"
+                            >
+                              + Ekle
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </motion.div>
