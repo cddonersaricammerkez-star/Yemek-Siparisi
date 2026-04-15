@@ -800,19 +800,10 @@ export default function Menu() {
                       })}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground italic py-2">
-                      Henüz kategori eklenmedi. Aşağıdaki "Kategori Yönetimi" bölümünden kategori ekleyin.
+                    <p className="text-sm text-muted-foreground italic py-2 px-1">
+                      Henüz kategori eklenmedi. Sayfanın altındaki "Kategori Yönetimi" bölümünden kategori ekleyin.
                     </p>
                   )}
-                  <div className="mt-2">
-                    <input
-                      type="text"
-                      value={form.watch("category")}
-                      onChange={e => form.setValue("category", e.target.value, { shouldValidate: true })}
-                      placeholder="Ya da kategori adı yazın..."
-                      className="w-full px-4 py-2.5 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
-                    />
-                  </div>
                   {form.formState.errors.category && <p className="text-xs text-destructive">{form.formState.errors.category.message}</p>}
                 </div>
                 
