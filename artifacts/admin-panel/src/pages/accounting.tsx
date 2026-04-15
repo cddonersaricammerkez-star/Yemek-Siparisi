@@ -1639,7 +1639,7 @@ export default function Accounting() {
                   <p className="text-sm">Bu dönemde sipariş bulunamadı</p>
                 </div>
               ) : (
-                customerStats.map((s, i) => (
+                customerStats.slice(0, 10).map((s, i) => (
                   <div key={s.phoneNumber} className="flex items-center gap-4 px-6 py-3 hover:bg-secondary/30 transition-colors">
                     <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
                       i === 0 ? "bg-amber-400/20 text-amber-600" :
