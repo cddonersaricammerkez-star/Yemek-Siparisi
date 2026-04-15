@@ -79,6 +79,18 @@ router.get("/ratings/comments", async (_req, res) => {
   }
 });
 
+// Yorum sil (admin)
+router.delete("/ratings/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz id" }); return; }
+    await db.delete(ratingsTable).where(eq(ratingsTable.id, id));
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "DB hatası" });
+  }
+});
+
 function maskPhone(phone: string | null): string {
   if (!phone) return "Misafir";
   const digits = phone.replace(/\D/g, "");

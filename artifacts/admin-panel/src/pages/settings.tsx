@@ -140,20 +140,27 @@ function RatingCard({ title, icon: Icon, stats, color }: {
 }
 
 // ─── Tab: Puanlama ────────────────────────────────────────────────────────────
+type RatingComment = { id: number; rating: number; comment: string | null; displayName: string; createdAt: string };
+
 function PuanlamaTab() {
   const [restaurantStats, setRestaurantStats] = useState<RatingStats | null>(null);
   const [courierStats, setCourierStats] = useState<CourierStat[]>([]);
+  const [comments, setComments] = useState<RatingComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const fetchAll = async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
     try {
-      const [rsRes, couriersRes] = await Promise.all([
+      const [rsRes, couriersRes, commentsRes] = await Promise.all([
         fetch(`${API}/ratings/stats`),
         fetch(`${API}/couriers`),
+        fetch(`${API}/ratings/comments`),
       ]);
       if (rsRes.ok) setRestaurantStats(await rsRes.json());
+      if (commentsRes.ok) setComments(await commentsRes.json());
       if (couriersRes.ok) {
         const couriers: { id: number; firstName: string; lastName: string; phone: string }[] = await couriersRes.json();
         const list = await Promise.all(couriers.map(async (c) => {
@@ -166,6 +173,22 @@ function PuanlamaTab() {
     } catch {}
     setLoading(false);
     setRefreshing(false);
+  };
+
+  const deleteComment = async (id: number) => {
+    setDeletingId(id);
+    try {
+      const res = await fetch(`${API}/ratings/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setComments(prev => prev.filter(c => c.id !== id));
+        toast({ title: "Yorum silindi", description: "Değerlendirme başarıyla kaldırıldı." });
+      } else {
+        toast({ title: "Hata", description: "Yorum silinemedi.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Bağlantı hatası", variant: "destructive" });
+    }
+    setDeletingId(null);
   };
 
   useEffect(() => { fetchAll(); }, []);
@@ -212,6 +235,46 @@ function PuanlamaTab() {
                 stats={{ average: c.average, count: c.count, distribution: c.distribution }}
                 color="bg-blue-500/10 text-blue-600"
               />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Müşteri Yorumları ── */}
+      <div>
+        <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-3">Müşteri Yorumları</h2>
+        {comments.length === 0 ? (
+          <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground text-sm">
+            Henüz yorum bulunmuyor
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {comments.map(c => (
+              <div key={c.id} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-amber-500 text-sm font-bold">{"★".repeat(c.rating)}{"☆".repeat(5 - c.rating)}</span>
+                    <span className="text-[11px] text-muted-foreground font-medium">{c.displayName}</span>
+                    <span className="text-[11px] text-muted-foreground ml-auto">
+                      {new Date(c.createdAt).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" })}
+                    </span>
+                  </div>
+                  {c.comment && (
+                    <p className="text-sm text-foreground leading-relaxed">{c.comment}</p>
+                  )}
+                </div>
+                <button
+                  onClick={() => deleteComment(c.id)}
+                  disabled={deletingId === c.id}
+                  className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-40"
+                  title="Yorumu sil"
+                >
+                  {deletingId === c.id
+                    ? <div className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+                    : <Trash2 className="w-4 h-4" />
+                  }
+                </button>
+              </div>
             ))}
           </div>
         )}

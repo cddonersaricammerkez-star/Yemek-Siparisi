@@ -345,6 +345,7 @@ router.get("/orders/:id/courier-location", async (req, res) => {
       res.json({
         available: false,
         status: order.status,
+        courierId: order.courierId ?? null,
         rejectionReason: order.rejectionReason ?? null,
       });
       return;

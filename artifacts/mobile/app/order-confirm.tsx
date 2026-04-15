@@ -55,6 +55,7 @@ export default function OrderConfirmScreen() {
   const [showMap, setShowMap] = useState(false);
   const [orderStatus, setOrderStatus] = useState<OrderStatus>("pending");
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  const [deliveredCourierId, setDeliveredCourierId] = useState<number | null>(null);
 
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -111,6 +112,7 @@ export default function OrderConfirmScreen() {
 
         if (status === "delivered") {
           if (interval) { clearInterval(interval); interval = null; }
+          if (!cancelled && data.courierId) setDeliveredCourierId(data.courierId);
         }
       } catch {}
     };
@@ -220,6 +222,20 @@ export default function OrderConfirmScreen() {
       </View>
 
       <View style={styles.actions}>
+        {isDelivered && (
+          <Pressable
+            style={({ pressed }) => [styles.rateBtn, { opacity: pressed ? 0.88 : 1 }]}
+            onPress={() => router.push({
+              pathname: "/rate-restaurant",
+              params: {
+                orderId: orderId ?? "",
+                courierId: deliveredCourierId ? String(deliveredCourierId) : "",
+              },
+            })}
+          >
+            <Text style={styles.rateBtnText}>⭐ Değerlendirme Yap</Text>
+          </Pressable>
+        )}
         <Pressable
           style={({ pressed }) => [
             styles.homeBtn,
@@ -435,6 +451,20 @@ const styles = StyleSheet.create({
   actions: {
     paddingHorizontal: 24,
     paddingBottom: 12,
+  },
+  rateBtn: {
+    backgroundColor: "#FFF8E1",
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "#FFA000",
+  },
+  rateBtnText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: "#E65100",
   },
   homeBtn: {
     backgroundColor: C.tint,
