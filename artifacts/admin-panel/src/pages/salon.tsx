@@ -153,6 +153,14 @@ export default function Salon() {
     setInlineNewOption("");
   };
 
+  const deleteInlineOption = (opt: string) => {
+    const updated = loadItemOptions();
+    const next = updated.filter(o => o !== opt);
+    const final = next.length > 0 ? next : updated;
+    saveItemOptions(final);
+    setCurrentItemOptions(final);
+  };
+
   const toggleItemOption = (tableNum: number, itemId: number, option: string) => {
     setTables(prev => {
       const data = prev[tableNum];
@@ -914,13 +922,23 @@ export default function Salon() {
                                     {currentItemOptions.map(opt => {
                                       const selected = item.options?.includes(opt) ?? false;
                                       return (
-                                        <button
+                                        <div
                                           key={opt}
-                                          onClick={() => toggleItemOption(activeTable!, item.id, opt)}
-                                          className={`text-[10px] font-semibold px-2 py-1 rounded-lg border transition-all ${selected ? "bg-amber-500 border-amber-500 text-white" : "bg-background border-border text-foreground hover:border-amber-300"}`}
+                                          className={`flex items-center gap-0.5 text-[10px] font-semibold rounded-lg border transition-all ${selected ? "bg-amber-500 border-amber-500 text-white" : "bg-background border-border text-foreground hover:border-amber-300"}`}
                                         >
-                                          {opt}
-                                        </button>
+                                          <button
+                                            onClick={() => toggleItemOption(activeTable!, item.id, opt)}
+                                            className="px-2 py-1"
+                                          >
+                                            {opt}
+                                          </button>
+                                          <button
+                                            onClick={e => { e.stopPropagation(); deleteInlineOption(opt); }}
+                                            className={`pr-1.5 pl-0 py-1 opacity-50 hover:opacity-100 transition-opacity ${selected ? "text-white" : "text-muted-foreground hover:text-red-500"}`}
+                                          >
+                                            ×
+                                          </button>
+                                        </div>
                                       );
                                     })}
                                   </div>
