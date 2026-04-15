@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useListAdminOrders } from "@workspace/api-client-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,6 +11,7 @@ import { tr } from "date-fns/locale";
 import { TrendingUp, ShoppingBag, Package, BarChart2, Printer, X, FileText, CalendarRange, CreditCard, Banknote, UtensilsCrossed, Users, Phone, Loader2, ChevronDown } from "lucide-react";
 import { loadClosedSalonOrders, type ClosedSalonOrder } from "@/pages/salon";
 import { loadPaketOrders, type PaketOrder } from "@/pages/paket";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 type Period = "today" | "week" | "month" | "year";
 
@@ -86,19 +87,30 @@ export default function Accounting() {
     };
   }, []);
 
+  const { restaurantId } = useRestaurant();
   const { data: _todayData = [], isLoading: todayLoading } = useListAdminOrders();
   type OrderItem = (typeof _todayData)[number];
   const [allOrdersRaw, setAllOrdersRaw] = useState<OrderItem[]>([]);
   const [allOrdersLoading, setAllOrdersLoading] = useState(true);
   const isLoading = todayLoading || allOrdersLoading;
 
-  // Tüm tarihsel siparişleri çek (haftalık/aylık/yıllık istatistikler + Z raporu için)
+  // Tüm tarihsel siparişleri çek — 60 saniyede bir otomatik yenile
+  const fetchAllOrders = useCallback(async (initial = false) => {
+    try {
+      const r = await fetch(`/api/orders/admin?date=all&restaurantId=${restaurantId}`);
+      const data = await r.json();
+      setAllOrdersRaw(Array.isArray(data) ? data : []);
+      if (initial) setAllOrdersLoading(false);
+    } catch {
+      if (initial) setAllOrdersLoading(false);
+    }
+  }, [restaurantId]);
+
   useEffect(() => {
-    fetch("/api/orders/admin?date=all")
-      .then(r => r.json())
-      .then((data: OrderItem[]) => { setAllOrdersRaw(Array.isArray(data) ? data : []); setAllOrdersLoading(false); })
-      .catch(() => setAllOrdersLoading(false));
-  }, []);
+    fetchAllOrders(true);
+    const id = setInterval(() => fetchAllOrders(false), 60_000);
+    return () => clearInterval(id);
+  }, [fetchAllOrders]);
 
   const validOrders = useMemo(() => allOrdersRaw.filter(o => o.status !== "rejected"), [allOrdersRaw]);
 

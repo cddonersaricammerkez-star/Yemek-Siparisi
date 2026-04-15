@@ -197,15 +197,24 @@ router.get("/orders/counter", async (req, res) => {
 router.get("/orders/admin", async (req, res) => {
   try {
     const dateParam = req.query.date as string | undefined;
+    const restaurantIdParam = req.query.restaurantId ? parseInt(req.query.restaurantId as string) : null;
 
-    let whereClause;
+    let dateClause;
     if (dateParam === "all") {
-      whereClause = undefined;
+      dateClause = undefined;
     } else {
       const dateStr = dateParam || todayIstanbul();
       const { start, end } = dayRange(dateStr);
-      whereClause = and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end));
+      dateClause = and(gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end));
     }
+
+    const restaurantClause = restaurantIdParam
+      ? eq(ordersTable.restaurantId, restaurantIdParam)
+      : undefined;
+
+    const whereClause = dateClause && restaurantClause
+      ? and(dateClause, restaurantClause)
+      : dateClause ?? restaurantClause;
 
     const orders = await db
       .select({
