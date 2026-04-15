@@ -5,7 +5,6 @@ import { useRestaurant } from "@/context/RestaurantContext";
 
 const API = "/api";
 
-const CATEGORY_ORDER = ["Et", "Tavuk", "Hamburger", "Çıtır Tavuklar", "Yan Ürünler", "İçecekler"];
 
 interface MenuItem {
   id: number;
@@ -583,6 +582,7 @@ function CostTableContent() {
   const [saving, setSaving] = useState<Record<number, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
+  const [dbCategoryNames, setDbCategoryNames] = useState<string[]>([]);
 
   const showToast = (msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -591,9 +591,17 @@ function CostTableContent() {
 
   const fetchItems = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/menu-items?restaurantId=${restaurantId}`);
-      const data: MenuItem[] = await res.json();
+      const [itemsRes, catsRes] = await Promise.all([
+        fetch(`${API}/menu-items?restaurantId=${restaurantId}`),
+        fetch(`${API}/menu-categories?restaurantId=${restaurantId}`),
+      ]);
+      const data: MenuItem[] = await itemsRes.json();
+      const cats: { name: string; displayOrder: number }[] = catsRes.ok ? await catsRes.json() : [];
       setItems(data);
+      if (Array.isArray(cats) && cats.length > 0) {
+        const sorted = [...cats].sort((a, b) => a.displayOrder - b.displayOrder);
+        setDbCategoryNames(sorted.map((c) => c.name));
+      }
       const initial: Record<number, string> = {};
       data.forEach((it) => {
         if (it.cost != null) initial[it.id] = String(it.cost);
@@ -604,7 +612,7 @@ function CostTableContent() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [restaurantId]);
 
   useEffect(() => { fetchItems(); }, [fetchItems]);
 
@@ -634,15 +642,17 @@ function CostTableContent() {
     }
   };
 
-  const grouped = CATEGORY_ORDER.map((cat) => ({
+  const itemCategories = Array.from(new Set(items.map((it) => it.category).filter(Boolean)));
+  const orderedCategories = dbCategoryNames.length > 0
+    ? [
+        ...dbCategoryNames.filter((c) => itemCategories.includes(c)),
+        ...itemCategories.filter((c) => !dbCategoryNames.includes(c)),
+      ]
+    : itemCategories;
+  const grouped = orderedCategories.map((cat) => ({
     category: cat,
     items: items.filter((it) => it.category === cat),
   })).filter((g) => g.items.length > 0);
-
-  const otherItems = items.filter((it) => !CATEGORY_ORDER.includes(it.category));
-  if (otherItems.length > 0) {
-    grouped.push({ category: "Diğer", items: otherItems });
-  }
 
   const allWithCost = items.filter((it) => {
     const costStr = costs[it.id] ?? (it.cost != null ? String(it.cost) : "");
