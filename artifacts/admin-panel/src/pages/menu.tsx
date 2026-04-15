@@ -9,7 +9,7 @@ import {
 } from "@/hooks/use-menu-items";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/format";
-import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent, Settings2 } from "lucide-react";
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, ChevronDown, ChevronRight, Tag, ImagePlus, Loader2, Percent, Settings2, FolderOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,14 +30,7 @@ const menuItemSchema = z.object({
 
 type FormValues = z.infer<typeof menuItemSchema>;
 
-const PREDEFINED_CATEGORIES = [
-  "Et",
-  "Tavuk",
-  "Hamburger",
-  "Çıtır Tavuklar",
-  "Yan Ürünler",
-  "İçecekler",
-];
+type MenuCategory = { id: number; name: string; displayOrder: number };
 
 const CATEGORY_COLORS: Record<string, string> = {};
 const PALETTE = [
@@ -243,6 +236,10 @@ export default function Menu() {
   const [newOptionName, setNewOptionName] = useState("");
   const [optionSaving, setOptionSaving] = useState(false);
 
+  const [dbCategories, setDbCategories] = useState<MenuCategory[]>([]);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categorySaving, setCategorySaving] = useState(false);
+
   const API = import.meta.env.VITE_API_URL ?? "";
 
   const fetchOptions = () => {
@@ -252,7 +249,41 @@ export default function Menu() {
       .catch(() => {});
   };
 
-  useEffect(() => { fetchOptions(); }, [restaurantId]);
+  const fetchCategories = () => {
+    fetch(`${API}/api/menu-categories?restaurantId=${restaurantId}`)
+      .then(r => r.json())
+      .then(d => setDbCategories(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  };
+
+  const addCategory = async () => {
+    const name = newCategoryName.trim();
+    if (!name) return;
+    setCategorySaving(true);
+    try {
+      const r = await fetch(`${API}/api/menu-categories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, name, displayOrder: dbCategories.length }),
+      });
+      if (!r.ok) throw new Error();
+      setNewCategoryName("");
+      fetchCategories();
+      toast({ title: "Kategori eklendi" });
+    } catch { toast({ title: "Kategori eklenemedi", variant: "destructive" }); }
+    finally { setCategorySaving(false); }
+  };
+
+  const deleteCategory = async (id: number, name: string) => {
+    if (!confirm(`"${name}" kategorisini silmek istediğinizden emin misiniz?`)) return;
+    try {
+      await fetch(`${API}/api/menu-categories/${id}`, { method: "DELETE" });
+      fetchCategories();
+      toast({ title: "Kategori silindi" });
+    } catch { toast({ title: "Kategori silinemedi", variant: "destructive" }); }
+  };
+
+  useEffect(() => { fetchOptions(); fetchCategories(); }, [restaurantId]);
 
   const addOption = async () => {
     const name = newOptionName.trim();
@@ -288,9 +319,10 @@ export default function Menu() {
     toast({ title: "Opsiyon silindi" });
   };
 
+  const dbCategoryNames = dbCategories.map(c => c.name);
   const categories = Array.from(new Set(menuItems.map(item => item.category))).sort((a, b) => {
-    const ai = PREDEFINED_CATEGORIES.indexOf(a);
-    const bi = PREDEFINED_CATEGORIES.indexOf(b);
+    const ai = dbCategoryNames.indexOf(a);
+    const bi = dbCategoryNames.indexOf(b);
     if (ai === -1 && bi === -1) return a.localeCompare(b, "tr");
     if (ai === -1) return 1;
     if (bi === -1) return -1;
@@ -576,6 +608,56 @@ export default function Menu() {
         </div>
       )}
 
+      {/* Kategori Yönetimi */}
+      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+        <div className="flex items-center gap-3 px-6 py-4 border-b border-border bg-secondary/30">
+          <FolderOpen className="w-5 h-5 text-primary" />
+          <div>
+            <h2 className="font-bold text-foreground">Kategori Yönetimi</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Yeni ürün eklerken kullanılacak kategorileri buradan tanımlayın</p>
+          </div>
+        </div>
+        <div className="p-6 space-y-4">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newCategoryName}
+              onChange={e => setNewCategoryName(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addCategory(); } }}
+              placeholder="Örn: Et, Tavuk, İçecekler..."
+              className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <button
+              onClick={addCategory}
+              disabled={categorySaving || !newCategoryName.trim()}
+              className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-sm transition-all disabled:opacity-50 flex items-center gap-2"
+            >
+              {categorySaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              Ekle
+            </button>
+          </div>
+          {dbCategories.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4 italic">Henüz kategori eklenmedi.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {dbCategories.map(cat => (
+                <div key={cat.id} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-secondary border-border text-sm font-medium">
+                  <span className="text-foreground">{cat.name}</span>
+                  <button
+                    onClick={() => deleteCategory(cat.id, cat.name)}
+                    className="ml-1 text-muted-foreground hover:text-destructive transition-colors"
+                    title="Kategoriyi sil"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">💡 Kategori silinirse mevcut ürünler etkilenmez. Ürünlerin kategorisi değişmez.</p>
+        </div>
+      </div>
+
       {/* Opsiyonlar Bölümü */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
         <div className="flex items-center gap-3 px-6 py-4 border-b border-border bg-secondary/30">
@@ -697,25 +779,39 @@ export default function Menu() {
 
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-foreground">Kategori <span className="text-destructive">*</span></label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {PREDEFINED_CATEGORIES.map(cat => {
-                      const selected = form.watch("category") === cat;
-                      return (
-                        <button
-                          key={cat}
-                          type="button"
-                          data-category={cat}
-                          onClick={() => form.setValue("category", cat, { shouldValidate: true })}
-                          className={`px-3 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all text-center ${
-                            selected
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border bg-secondary/50 text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                          }`}
-                        >
-                          {cat}
-                        </button>
-                      );
-                    })}
+                  {dbCategories.length > 0 ? (
+                    <div className="grid grid-cols-3 gap-2">
+                      {dbCategories.map(cat => {
+                        const selected = form.watch("category") === cat.name;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => form.setValue("category", cat.name, { shouldValidate: true })}
+                            className={`px-3 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all text-center ${
+                              selected
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border bg-secondary/50 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                            }`}
+                          >
+                            {cat.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground italic py-2">
+                      Henüz kategori eklenmedi. Aşağıdaki "Kategori Yönetimi" bölümünden kategori ekleyin.
+                    </p>
+                  )}
+                  <div className="mt-2">
+                    <input
+                      type="text"
+                      value={form.watch("category")}
+                      onChange={e => form.setValue("category", e.target.value, { shouldValidate: true })}
+                      placeholder="Ya da kategori adı yazın..."
+                      className="w-full px-4 py-2.5 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
+                    />
                   </div>
                   {form.formState.errors.category && <p className="text-xs text-destructive">{form.formState.errors.category.message}</p>}
                 </div>

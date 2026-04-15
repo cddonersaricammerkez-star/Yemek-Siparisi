@@ -18,6 +18,7 @@ import aiCostRouter from "./ai-cost";
 import phoneAuthRouter from "./phone-auth";
 import courierTransfersRouter from "./courier-transfers";
 import menuOptionsRouter from "./menu-options";
+import menuCategoriesRouter from "./menu-categories";
 
 const router: IRouter = Router();
 
@@ -40,5 +41,6 @@ router.use(aiCostRouter);
 router.use(phoneAuthRouter);
 router.use(courierTransfersRouter);
 router.use(menuOptionsRouter);
+router.use(menuCategoriesRouter);
 
 export default router;

@@ -259,6 +259,14 @@ export const courierLocationsTable = pgTable("courier_locations", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const menuCategoriesTable = pgTable("menu_categories", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  name: varchar("name", { length: 100 }).notNull(),
+  displayOrder: integer("display_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export type Restaurant = typeof restaurantsTable.$inferSelect;
 export type OrderMessage = typeof orderMessagesTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;
