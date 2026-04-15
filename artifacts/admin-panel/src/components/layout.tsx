@@ -253,7 +253,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [showOpenMenu, setShowOpenMenu] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
-  const [showCustomerQR, setShowCustomerQR] = useState(false);
+  const [qrModal, setQrModal] = useState<{ url: string; title: string; desc: string; emoji: string; showInstall?: boolean } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [busyUntil, setBusyUntilDate] = useState<Date | null>(null);
   const [togglingBusy, setTogglingBusy] = useState(false);
@@ -494,11 +494,25 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           {sidebarCollapsed ? (
             <>
               <button
-                onClick={() => setShowCustomerQR(true)}
+                onClick={() => setQrModal({ url: `${window.location.origin}/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
                 title="Müşteri Uygulaması Linki"
                 className="w-10 h-10 flex items-center justify-center rounded-xl text-primary hover:bg-primary/10 transition-colors"
               >
                 <Smartphone className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => setQrModal({ url: `${window.location.origin}/garson-panel/`, title: "Garson Paneli", desc: "Garsonlar bu link üzerinden masa siparişlerini yönetebilir", emoji: "🧑‍🍳" })}
+                title="Garson Paneli Linki"
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-amber-600 hover:bg-amber-500/10 transition-colors"
+              >
+                <UtensilsCrossed className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => setQrModal({ url: `${window.location.origin}/courier-panel/`, title: "Kurye Paneli", desc: "Kuryeler bu link üzerinden siparişleri takip edebilir", emoji: "🛵" })}
+                title="Kurye Paneli Linki"
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-blue-600 hover:bg-blue-500/10 transition-colors"
+              >
+                <Bike className="w-5 h-5" />
               </button>
               <button
                 onClick={onLogout}
@@ -511,11 +525,25 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           ) : (
             <>
               <button
-                onClick={() => setShowCustomerQR(true)}
+                onClick={() => setQrModal({ url: `${window.location.origin}/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
                 className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
               >
                 <Smartphone className="w-4 h-4 flex-shrink-0" />
                 Müşteri Uygulaması Linki
+              </button>
+              <button
+                onClick={() => setQrModal({ url: `${window.location.origin}/garson-panel/`, title: "Garson Paneli", desc: "Garsonlar bu link üzerinden masa siparişlerini yönetebilir", emoji: "🧑‍🍳" })}
+                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors text-xs font-semibold"
+              >
+                <UtensilsCrossed className="w-4 h-4 flex-shrink-0" />
+                Garson Paneli Linki
+              </button>
+              <button
+                onClick={() => setQrModal({ url: `${window.location.origin}/courier-panel/`, title: "Kurye Paneli", desc: "Kuryeler bu link üzerinden siparişleri takip edebilir", emoji: "🛵" })}
+                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 transition-colors text-xs font-semibold"
+              >
+                <Bike className="w-4 h-4 flex-shrink-0" />
+                Kurye Paneli Linki
               </button>
               <button
                 onClick={onLogout}
@@ -578,11 +606,25 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                   <p className="font-bold text-sm text-sidebar-foreground">{user.username}</p>
                 </div>
                 <button
-                  onClick={() => { setMobileMenuOpen(false); setShowCustomerQR(true); }}
+                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true }); }}
                   className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
                 >
                   <Smartphone className="w-4 h-4 flex-shrink-0" />
                   Müşteri Uygulaması Linki
+                </button>
+                <button
+                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/garson-panel/`, title: "Garson Paneli", desc: "Garsonlar bu link üzerinden masa siparişlerini yönetebilir", emoji: "🧑‍🍳" }); }}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors text-xs font-semibold"
+                >
+                  <UtensilsCrossed className="w-4 h-4 flex-shrink-0" />
+                  Garson Paneli Linki
+                </button>
+                <button
+                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/courier-panel/`, title: "Kurye Paneli", desc: "Kuryeler bu link üzerinden siparişleri takip edebilir", emoji: "🛵" }); }}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 transition-colors text-xs font-semibold"
+                >
+                  <Bike className="w-4 h-4 flex-shrink-0" />
+                  Kurye Paneli Linki
                 </button>
                 <button
                   onClick={() => { setMobileMenuOpen(false); onLogout(); }}
@@ -895,52 +937,51 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         <CampaignModal onClose={() => setCampaignModalOpen(false)} />
       )}
 
-      {/* Müşteri Uygulaması QR Kod Modal */}
-      {showCustomerQR && (() => {
-        const customerUrl = `${window.location.origin}/`;
-        return (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
-            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setShowCustomerQR(false)} />
-            <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6 flex flex-col items-center gap-5">
+      {/* Uygulama Linki QR Modal */}
+      {qrModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setQrModal(null)} />
+          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6 flex flex-col items-center gap-5">
+            <button
+              onClick={() => setQrModal(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-secondary text-muted-foreground"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="text-center">
+              <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <span className="text-2xl">{qrModal.emoji}</span>
+              </div>
+              <h2 className="text-lg font-bold text-foreground">{qrModal.title}</h2>
+              <p className="text-sm text-muted-foreground mt-1">{qrModal.desc}</p>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
+              <QRCodeSVG value={qrModal.url} size={180} bgColor="#ffffff" fgColor="#1a1a1a" level="M" />
+            </div>
+
+            <div className="w-full bg-secondary/50 rounded-xl px-4 py-3 flex items-center gap-3 border border-border">
+              <span className="flex-1 text-xs text-muted-foreground font-mono truncate">{qrModal.url}</span>
               <button
-                onClick={() => setShowCustomerQR(false)}
-                className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-secondary text-muted-foreground"
+                onClick={() => navigator.clipboard.writeText(qrModal.url)}
+                className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
+                title="Kopyala"
               >
-                <X className="w-4 h-4" />
+                <Copy className="w-4 h-4" />
               </button>
+              <a
+                href={qrModal.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
+                title="Aç"
+              >
+                <Share2 className="w-4 h-4" />
+              </a>
+            </div>
 
-              <div className="text-center">
-                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                  <span className="text-2xl">🍔</span>
-                </div>
-                <h2 className="text-lg font-bold text-foreground">Müşteri Sipariş Uygulaması</h2>
-                <p className="text-sm text-muted-foreground mt-1">Müşteriler QR kodu okutarak sipariş verebilir</p>
-              </div>
-
-              <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
-                <QRCodeSVG value={customerUrl} size={180} bgColor="#ffffff" fgColor="#1a1a1a" level="M" />
-              </div>
-
-              <div className="w-full bg-secondary/50 rounded-xl px-4 py-3 flex items-center gap-3 border border-border">
-                <span className="flex-1 text-xs text-muted-foreground font-mono truncate">{customerUrl}</span>
-                <button
-                  onClick={() => navigator.clipboard.writeText(customerUrl)}
-                  className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
-                  title="Kopyala"
-                >
-                  <Copy className="w-4 h-4" />
-                </button>
-                <a
-                  href={customerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors"
-                  title="Aç"
-                >
-                  <Share2 className="w-4 h-4" />
-                </a>
-              </div>
-
+            {qrModal.showInstall && (
               <div className="w-full space-y-2">
                 <div className="flex items-start gap-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3">
                   <span className="text-lg leading-none mt-0.5">🤖</span>
@@ -957,10 +998,10 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                   </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
-        );
-      })()}
+        </div>
+      )}
     </div>
   );
 }
