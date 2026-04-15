@@ -47,13 +47,25 @@ const TABLE_COUNT = 20;
 const STORAGE_KEY = "cd_salon_tables";
 export const CLOSED_ORDERS_KEY = "cd_salon_closed_orders";
 
-export const ITEM_OPTIONS = [
+export const ITEM_OPTIONS_KEY = "cd_item_options";
+export const DEFAULT_ITEM_OPTIONS = [
   "Az Acılı", "Acısız", "Çok Acılı",
   "Az Tuzlu", "Tuzsuz",
   "Soğansız", "Sarımsaklı",
   "Ekstra Sos", "Sossuz",
   "Yarım Porsiyon", "Ekmeksiz",
 ];
+export function loadItemOptions(): string[] {
+  try {
+    const raw = localStorage.getItem(ITEM_OPTIONS_KEY);
+    if (!raw) return DEFAULT_ITEM_OPTIONS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_ITEM_OPTIONS;
+  } catch { return DEFAULT_ITEM_OPTIONS; }
+}
+export function saveItemOptions(opts: string[]): void {
+  localStorage.setItem(ITEM_OPTIONS_KEY, JSON.stringify(opts));
+}
 
 export type TableItem = { id: number; name: string; qty: number; price: number; options?: string[] };
 type TableData = { items: TableItem[] };
@@ -121,6 +133,12 @@ export default function Salon() {
 
   // ─── Ürün Opsiyonları ────────────────────────────────────────────────────
   const [optionItemId, setOptionItemId] = useState<number | null>(null);
+  const [currentItemOptions, setCurrentItemOptions] = useState<string[]>(() => loadItemOptions());
+
+  const openOptionPanel = (itemId: number) => {
+    setCurrentItemOptions(loadItemOptions()); // her açılışta güncel listeyi oku
+    setOptionItemId(optionItemId === itemId ? null : itemId);
+  };
 
   const toggleItemOption = (tableNum: number, itemId: number, option: string) => {
     setTables(prev => {
@@ -846,7 +864,7 @@ export default function Salon() {
                               <div className="flex items-center gap-2 px-2 py-2 rounded-xl bg-secondary/40 border border-border/50">
                                 <div
                                   className="flex-1 min-w-0 cursor-pointer select-none"
-                                  onClick={() => setOptionItemId(optionItemId === item.id ? null : item.id)}
+                                  onClick={() => openOptionPanel(item.id)}
                                 >
                                   <p className="text-xs font-semibold text-foreground truncate leading-tight">{item.name}</p>
                                   {item.options && item.options.length > 0 ? (
@@ -880,7 +898,7 @@ export default function Salon() {
                                 <div className="mx-1 mb-1 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg p-2">
                                   <p className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5">Opsiyonlar</p>
                                   <div className="flex flex-wrap gap-1">
-                                    {ITEM_OPTIONS.map(opt => {
+                                    {currentItemOptions.map(opt => {
                                       const selected = item.options?.includes(opt) ?? false;
                                       return (
                                         <button

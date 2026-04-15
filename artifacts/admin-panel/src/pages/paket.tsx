@@ -8,7 +8,7 @@ import {
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
-import { ITEM_OPTIONS } from "./salon";
+import { loadItemOptions } from "./salon";
 import { useRestaurant } from "@/context/RestaurantContext";
 
 export const PAKET_ORDERS_KEY = "cd_paket_orders";
@@ -77,6 +77,12 @@ export default function Paket() {
 
   // ─── Ürün Opsiyonları ────────────────────────────────────────────────────
   const [optionItemId, setOptionItemId] = useState<number | null>(null);
+  const [currentItemOptions, setCurrentItemOptions] = useState<string[]>(() => loadItemOptions());
+
+  const openCartOptionPanel = (itemId: number) => {
+    setCurrentItemOptions(loadItemOptions());
+    setOptionItemId(optionItemId === itemId ? null : itemId);
+  };
 
   const toggleCartItemOption = (itemId: number, option: string) => {
     setCart(prev => prev.map(i => {
@@ -608,7 +614,7 @@ ${phoneRow}${addrRow}
                     <div className="flex items-center gap-2 py-2">
                       <div
                         className="flex-1 min-w-0 cursor-pointer select-none"
-                        onClick={() => setOptionItemId(optionItemId === item.id ? null : item.id)}
+                        onClick={() => openCartOptionPanel(item.id)}
                       >
                         <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
                         {item.options && item.options.length > 0 ? (
@@ -650,7 +656,7 @@ ${phoneRow}${addrRow}
                       <div className="mb-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg p-2">
                         <p className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5">Opsiyonlar</p>
                         <div className="flex flex-wrap gap-1">
-                          {ITEM_OPTIONS.map(opt => {
+                          {currentItemOptions.map(opt => {
                             const selected = item.options?.includes(opt) ?? false;
                             return (
                               <button
