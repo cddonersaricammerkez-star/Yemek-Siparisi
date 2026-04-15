@@ -47,7 +47,7 @@ const TABLE_COUNT = 20;
 const STORAGE_KEY = "cd_salon_tables";
 export const CLOSED_ORDERS_KEY = "cd_salon_closed_orders";
 
-export type TableItem = { id: number; name: string; qty: number; price: number };
+export type TableItem = { id: number; name: string; qty: number; price: number; note?: string };
 type TableData = { items: TableItem[] };
 type TablesState = Record<number, TableData>;
 
@@ -110,6 +110,24 @@ export default function Salon() {
   const [garsonEditUpdating, setGarsonEditUpdating] = useState(false);
   const { apiTables, refetchApiTables } = useApiTables(restaurantId);
   const { toast } = useToast();
+
+  // ─── Ürün Özelliği / Not ──────────────────────────────────────────────────
+  const [noteItemId, setNoteItemId] = useState<number | null>(null);
+  const [noteText, setNoteText] = useState("");
+
+  const saveItemNote = (tableNum: number, itemId: number, note: string) => {
+    setTables(prev => {
+      const data = prev[tableNum];
+      if (!data) return prev;
+      return {
+        ...prev,
+        [tableNum]: {
+          items: data.items.map(i => i.id === itemId ? { ...i, note: note.trim() || undefined } : i),
+        },
+      };
+    });
+    setNoteItemId(null);
+  };
 
   // ─── Geçmiş & Masa Düzeni ─────────────────────────────────────────────────
   const [activeView, setActiveView] = useState<"tables" | "history">("tables");
@@ -409,7 +427,7 @@ export default function Salon() {
     const total = tableTotal(data);
 
     const rows = data.items.map(it => `<tr>
-      <td style="width:40%">${it.name}</td>
+      <td style="width:40%">${it.name}${it.note ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${it.note}</span>` : ""}</td>
       <td style="text-align:center;width:10%">${it.qty}</td>
       <td style="text-align:right;width:25%">${num(it.price)}</td>
       <td style="text-align:right;width:25%">${num(it.price * it.qty)}</td>
@@ -809,28 +827,75 @@ export default function Salon() {
                           <p className="text-xs text-muted-foreground">Sağdan ürün ekleyin</p>
                         </div>
                       ) : (
-                        <div className="space-y-1">
+                        <div className="space-y-0.5">
                           {activeData.items.map(item => (
-                            <div key={item.id} className="flex items-center gap-2 px-2 py-2 rounded-xl bg-secondary/40 border border-border/50">
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs font-semibold text-foreground truncate leading-tight">{item.name}</p>
-                                <p className="text-[10px] text-muted-foreground">{formatCurrency(item.price * item.qty)}</p>
-                              </div>
-                              <div className="flex items-center gap-1 flex-shrink-0">
-                                <button
-                                  onClick={() => changeQty(activeTable, item.id, -1)}
-                                  className="w-5 h-5 rounded-full bg-secondary border border-border flex items-center justify-center hover:bg-destructive/10 transition-colors"
+                            <div key={item.id}>
+                              <div className="flex items-center gap-2 px-2 py-2 rounded-xl bg-secondary/40 border border-border/50">
+                                <div
+                                  className="flex-1 min-w-0 cursor-pointer select-none"
+                                  onClick={() => {
+                                    if (noteItemId === item.id) { setNoteItemId(null); }
+                                    else { setNoteItemId(item.id); setNoteText(item.note ?? ""); }
+                                  }}
                                 >
-                                  <Minus className="w-2.5 h-2.5" />
-                                </button>
-                                <span className="w-4 text-center text-xs font-bold text-primary">{item.qty}</span>
-                                <button
-                                  onClick={() => changeQty(activeTable, item.id, 1)}
-                                  className="w-5 h-5 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center hover:bg-primary/20 transition-colors"
-                                >
-                                  <Plus className="w-2.5 h-2.5 text-primary" />
-                                </button>
+                                  <p className="text-xs font-semibold text-foreground truncate leading-tight">{item.name}</p>
+                                  {item.note ? (
+                                    <p className="text-[10px] text-amber-600 dark:text-amber-400 truncate flex items-center gap-0.5 mt-0.5">
+                                      <FileText className="w-2.5 h-2.5 flex-shrink-0" />{item.note}
+                                    </p>
+                                  ) : (
+                                    <p className="text-[10px] text-muted-foreground/60 italic">özellik ekle...</p>
+                                  )}
+                                  <p className="text-[10px] text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</p>
+                                </div>
+                                <div className="flex items-center gap-1 flex-shrink-0">
+                                  <button
+                                    onClick={() => changeQty(activeTable, item.id, -1)}
+                                    className="w-5 h-5 rounded-full bg-secondary border border-border flex items-center justify-center hover:bg-destructive/10 transition-colors"
+                                  >
+                                    <Minus className="w-2.5 h-2.5" />
+                                  </button>
+                                  <span className="w-4 text-center text-xs font-bold text-primary">{item.qty}</span>
+                                  <button
+                                    onClick={() => changeQty(activeTable, item.id, 1)}
+                                    className="w-5 h-5 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center hover:bg-primary/20 transition-colors"
+                                  >
+                                    <Plus className="w-2.5 h-2.5 text-primary" />
+                                  </button>
+                                </div>
                               </div>
+                              {noteItemId === item.id && (
+                                <div className="mx-1 mb-1 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2 py-1.5 flex items-center gap-1.5">
+                                  <FileText className="w-3 h-3 text-amber-500 flex-shrink-0" />
+                                  <input
+                                    autoFocus
+                                    type="text"
+                                    value={noteText}
+                                    onChange={e => setNoteText(e.target.value)}
+                                    onKeyDown={e => {
+                                      if (e.key === "Enter") saveItemNote(activeTable!, item.id, noteText);
+                                      if (e.key === "Escape") setNoteItemId(null);
+                                    }}
+                                    placeholder="Özellik / not (az tuz, acısız...)"
+                                    className="flex-1 bg-transparent text-xs text-foreground focus:outline-none placeholder:text-amber-400/70"
+                                  />
+                                  <button
+                                    onClick={() => saveItemNote(activeTable!, item.id, noteText)}
+                                    className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-800 flex-shrink-0 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40"
+                                  >
+                                    Tamam
+                                  </button>
+                                  {item.note && (
+                                    <button
+                                      onClick={() => saveItemNote(activeTable!, item.id, "")}
+                                      className="text-[10px] text-muted-foreground hover:text-destructive flex-shrink-0"
+                                      title="Notu sil"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
   Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck,
-  History, ChevronLeft, Globe
+  History, ChevronLeft, Globe, FileText
 } from "lucide-react";
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
@@ -14,7 +14,7 @@ export const PAKET_ORDERS_KEY = "cd_paket_orders";
 const CUSTOMER_BOOK_KEY = "cd_customer_book";
 const PREFILL_KEY = "cd_paket_prefill";
 
-export type PaketOrderItem = { id: number; name: string; qty: number; price: number };
+export type PaketOrderItem = { id: number; name: string; qty: number; price: number; note?: string };
 
 export type PaketOrder = {
   id: string;
@@ -73,6 +73,15 @@ export default function Paket() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [paidModal, setPaidModal] = useState<"cash" | "card" | null>(null);
   const { toast } = useToast();
+
+  // ─── Ürün Özelliği / Not ──────────────────────────────────────────────────
+  const [noteItemId, setNoteItemId] = useState<number | null>(null);
+  const [noteText, setNoteText] = useState("");
+
+  const saveCartItemNote = (itemId: number, note: string) => {
+    setCart(prev => prev.map(i => i.id === itemId ? { ...i, note: note.trim() || undefined } : i));
+    setNoteItemId(null);
+  };
 
   const [historyOrders, setHistoryOrders] = useState<CounterOrder[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -208,7 +217,7 @@ export default function Paket() {
     const dateStr = now.toLocaleDateString("tr-TR");
     const itemRows = cart.map(i =>
       `<tr>
-        <td style="width:60%">${i.qty}x ${i.name}</td>
+        <td style="width:60%">${i.qty}x ${i.name}${i.note ? `<br/><span style="font-size:${fs - 2}px;color:#b45309;font-style:italic">${i.note}</span>` : ""}</td>
         <td style="text-align:right;width:40%">${(i.price * i.qty).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td>
       </tr>`
     ).join("");
@@ -590,36 +599,82 @@ ${phoneRow}${addrRow}
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="flex items-center gap-2 py-2 border-b border-border/30 last:border-0"
+                    className="flex flex-col border-b border-border/30 last:border-0"
                   >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">{formatCurrency(item.price)} / adet</p>
-                    </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button
-                        onClick={() => changeQty(item.id, -1)}
-                        className="w-6 h-6 rounded-lg bg-secondary flex items-center justify-center hover:bg-primary/10 transition-colors"
+                    <div className="flex items-center gap-2 py-2">
+                      <div
+                        className="flex-1 min-w-0 cursor-pointer select-none"
+                        onClick={() => {
+                          if (noteItemId === item.id) setNoteItemId(null);
+                          else { setNoteItemId(item.id); setNoteText(item.note ?? ""); }
+                        }}
                       >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="w-6 text-center text-sm font-bold text-foreground">{item.qty}</span>
-                      <button
-                        onClick={() => changeQty(item.id, 1)}
-                        className="w-6 h-6 rounded-lg bg-secondary flex items-center justify-center hover:bg-primary/10 transition-colors"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                      <button
-                        onClick={() => removeItem(item.id)}
-                        className="w-6 h-6 rounded-lg hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors ml-1"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
+                        <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
+                        {item.note ? (
+                          <p className="text-xs text-amber-600 dark:text-amber-400 truncate flex items-center gap-0.5 mt-0.5">
+                            <FileText className="w-3 h-3 flex-shrink-0" />{item.note}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground/60 italic">özellik ekle...</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          onClick={() => changeQty(item.id, -1)}
+                          className="w-6 h-6 rounded-lg bg-secondary flex items-center justify-center hover:bg-primary/10 transition-colors"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-6 text-center text-sm font-bold text-foreground">{item.qty}</span>
+                        <button
+                          onClick={() => changeQty(item.id, 1)}
+                          className="w-6 h-6 rounded-lg bg-secondary flex items-center justify-center hover:bg-primary/10 transition-colors"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => removeItem(item.id)}
+                          className="w-6 h-6 rounded-lg hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors ml-1"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <div className="w-16 text-right flex-shrink-0">
+                        <p className="text-sm font-bold text-foreground">{formatCurrency(item.price * item.qty)}</p>
+                      </div>
                     </div>
-                    <div className="w-16 text-right">
-                      <p className="text-sm font-bold text-foreground">{formatCurrency(item.price * item.qty)}</p>
-                    </div>
+                    {noteItemId === item.id && (
+                      <div className="mb-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                        <input
+                          autoFocus
+                          type="text"
+                          value={noteText}
+                          onChange={e => setNoteText(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === "Enter") saveCartItemNote(item.id, noteText);
+                            if (e.key === "Escape") setNoteItemId(null);
+                          }}
+                          placeholder="Özellik / not (az tuz, acısız...)"
+                          className="flex-1 bg-transparent text-xs text-foreground focus:outline-none placeholder:text-amber-400/70"
+                        />
+                        <button
+                          onClick={() => saveCartItemNote(item.id, noteText)}
+                          className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-800 flex-shrink-0 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40"
+                        >
+                          Tamam
+                        </button>
+                        {item.note && (
+                          <button
+                            onClick={() => saveCartItemNote(item.id, "")}
+                            className="text-[10px] text-muted-foreground hover:text-destructive flex-shrink-0"
+                            title="Notu sil"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </motion.div>
                 ))}
               </AnimatePresence>
