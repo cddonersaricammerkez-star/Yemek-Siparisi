@@ -280,10 +280,13 @@ export default function RestaurantScreen() {
         {/* Logo + İsim + Meta — yatay kompakt */}
         <View style={styles.heroContent}>
           <View style={styles.heroLogo}>
-            <Image source={cdLogoImg} style={styles.heroLogoImg} resizeMode="cover" />
+            {itemImageUrl((restaurant as any).imageUrl)
+              ? <Image source={{ uri: itemImageUrl((restaurant as any).imageUrl)! }} style={styles.heroLogoImg} resizeMode="cover" />
+              : <Image source={cdLogoImg} style={styles.heroLogoImg} resizeMode="cover" />
+            }
           </View>
           <View style={styles.heroTextCol}>
-            <Text style={styles.heroTitle}>ÇD - GO</Text>
+            <Text style={styles.heroTitle}>{restaurant.name || "ÇD - GO"}</Text>
             <View style={styles.heroMeta}>
               <View style={styles.heroPill}>
                 <Feather name="star" size={10} color="#fff" />
@@ -298,10 +301,14 @@ export default function RestaurantScreen() {
                 <Text style={styles.heroPillText}>Min. {restaurant.minOrder}₺</Text>
               </View>
             </View>
-            <View style={styles.heroPhoneRow}>
-              <Feather name="phone" size={10} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.heroPhoneText}>0322 351 90 00 · 0537 458 90 00</Text>
-            </View>
+            {((restaurant as any).phone1 || (restaurant as any).phone2) ? (
+              <View style={styles.heroPhoneRow}>
+                <Feather name="phone" size={10} color="rgba(255,255,255,0.9)" />
+                <Text style={styles.heroPhoneText}>
+                  {[(restaurant as any).phone1, (restaurant as any).phone2].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
       </View>

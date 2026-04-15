@@ -89,7 +89,7 @@ router.put("/restaurants/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
-    const { name, description, category, phone1, phone2, authorizedName, address } = req.body;
+    const { name, description, category, phone1, phone2, authorizedName, address, imageUrl } = req.body;
     const [restaurant] = await db.update(restaurantsTable).set({
       ...(name !== undefined && { name: name.trim() }),
       ...(description !== undefined && { description: description.trim() }),
@@ -98,6 +98,7 @@ router.put("/restaurants/:id", async (req, res) => {
       phone2: phone2?.trim() || null,
       authorizedName: authorizedName?.trim() || null,
       address: address?.trim() || null,
+      ...(imageUrl !== undefined && { imageUrl: imageUrl || null }),
     }).where(eq(restaurantsTable.id, id)).returning();
     if (!restaurant) { res.status(404).json({ error: "Restoran bulunamadı" }); return; }
     res.json(restaurant);

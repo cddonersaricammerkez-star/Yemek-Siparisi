@@ -13,7 +13,7 @@ import { loadItemOptions, saveItemOptions, DEFAULT_ITEM_OPTIONS } from "./salon"
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "menu";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "menu" | "marka";
 
 export const PRINTER_SETTINGS_KEY = "cdDoner_printerSettings";
 export type PrinterSettings = {
@@ -1998,8 +1998,171 @@ function MenuTab() {
   );
 }
 
+// ─── Marka Tab ────────────────────────────────────────────────────────────────
+async function uploadRestaurantLogo(file: File): Promise<string> {
+  const metaRes = await fetch(`${API}/storage/uploads/request-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || "image/jpeg" }),
+  });
+  if (!metaRes.ok) throw new Error("URL alınamadı");
+  const { uploadURL, objectPath } = await metaRes.json();
+  const putRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
+  if (!putRes.ok) throw new Error("Yükleme başarısız");
+  return objectPath;
+}
+
+function logoServingUrl(objectPath: string | null | undefined): string | null {
+  if (!objectPath) return null;
+  if (objectPath.startsWith("http")) return objectPath;
+  return `${API}/storage${objectPath}`;
+}
+
+function MarkaTab() {
+  const { restaurantId } = useRestaurant();
+  const { toast } = useToast();
+  const [restaurant, setRestaurant] = useState<{ name: string; imageUrl: string | null } | null>(null);
+  const [name, setName] = useState("");
+  const [logoPath, setLogoPath] = useState<string | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API}/restaurants/${restaurantId}`)
+      .then(r => r.json())
+      .then(data => {
+        setRestaurant(data);
+        setName(data.name ?? "");
+        setLogoPath(data.imageUrl ?? null);
+        setLogoPreview(logoServingUrl(data.imageUrl));
+      })
+      .catch(() => toast({ title: "Restoran verisi alınamadı", variant: "destructive" }));
+  }, [restaurantId]);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLogoPreview(URL.createObjectURL(file));
+    setUploading(true);
+    try {
+      const path = await uploadRestaurantLogo(file);
+      setLogoPath(path);
+      toast({ title: "Logo yüklendi" });
+    } catch {
+      setLogoPreview(logoServingUrl(logoPath));
+      toast({ title: "Logo yüklenemedi", variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+    e.target.value = "";
+  };
+
+  const handleSave = async () => {
+    if (!name.trim()) { toast({ title: "İşyeri adı boş olamaz", variant: "destructive" }); return; }
+    setSaving(true);
+    try {
+      const res = await fetch(`${API}/restaurants/${restaurantId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), imageUrl: logoPath }),
+      });
+      if (!res.ok) throw new Error();
+      toast({ title: "Marka bilgileri güncellendi ✓" });
+    } catch {
+      toast({ title: "Kaydedilemedi", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeLogo = () => { setLogoPath(null); setLogoPreview(null); };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <h3 className="text-sm font-bold text-foreground mb-1">Müşteri Uygulaması Marka Bilgileri</h3>
+        <p className="text-xs text-muted-foreground mb-5">Müşteri uygulamasının sol üstünde gösterilen logo ve işyeri adını burada değiştirin.</p>
+
+        {/* Logo */}
+        <div className="flex items-start gap-5 mb-6">
+          <div className="relative flex-shrink-0">
+            <div className="w-24 h-24 rounded-2xl bg-muted flex items-center justify-center overflow-hidden border border-border">
+              {logoPreview ? (
+                <img src={logoPreview} alt="logo" className="w-full h-full object-cover" onError={() => setLogoPreview(null)} />
+              ) : (
+                <Store className="w-10 h-10 text-muted-foreground/30" />
+              )}
+            </div>
+            {uploading && (
+              <div className="absolute inset-0 bg-black/40 rounded-2xl flex items-center justify-center">
+                <Loader2 className="w-5 h-5 text-white animate-spin" />
+              </div>
+            )}
+          </div>
+          <div className="flex-1">
+            <p className="text-sm font-semibold mb-1">İşyeri Logosu</p>
+            <p className="text-xs text-muted-foreground mb-3">PNG veya JPG, en az 200×200 px önerilir.</p>
+            <div className="flex gap-2 flex-wrap">
+              <label className="cursor-pointer flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors">
+                <Upload className="w-3.5 h-3.5" />
+                {uploading ? "Yükleniyor..." : "Logo Yükle"}
+                <input type="file" accept="image/*" className="hidden" onChange={handleFile} disabled={uploading} />
+              </label>
+              {logoPath && (
+                <button onClick={removeLogo} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-red-500 hover:border-red-200 transition-colors">
+                  <X className="w-3.5 h-3.5" /> Kaldır
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* İsim */}
+        <div className="mb-5">
+          <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">İşyeri Adı</label>
+          <input
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="ÇD Döner"
+            className="w-full max-w-sm px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
+          />
+          <p className="text-xs text-muted-foreground mt-1">Müşteri uygulamasında restoran adı olarak görünür.</p>
+        </div>
+
+        {/* Önizleme */}
+        <div className="rounded-xl bg-muted/40 border border-border p-4 mb-5">
+          <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Önizleme</p>
+          <div className="flex items-center gap-3 bg-[#FF5722] rounded-xl px-4 py-3 w-fit">
+            <div className="w-10 h-10 rounded-xl bg-white/20 overflow-hidden flex items-center justify-center flex-shrink-0">
+              {logoPreview
+                ? <img src={logoPreview} alt="logo" className="w-full h-full object-cover" onError={() => setLogoPreview(null)} />
+                : <Store className="w-5 h-5 text-white/60" />
+              }
+            </div>
+            <div>
+              <p className="text-white font-bold text-sm">{name || "İşyeri Adı"}</p>
+              <p className="text-white/70 text-xs">Müşteri uygulaması</p>
+            </div>
+          </div>
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={saving || uploading}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 disabled:opacity-60 transition-colors"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {saving ? "Kaydediliyor..." : "Kaydet"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
+  { id: "marka", label: "Marka", icon: Store },
   { id: "puanlama", label: "Puanlama", icon: Star },
   { id: "kayan-yazi", label: "Kayan Yazı", icon: Megaphone },
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
@@ -2009,7 +2172,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
 ];
 
 export default function Settings({ currentUserId, currentUser }: { currentUserId: number; currentUser: { id: number; username: string; restaurantId: number | null } }) {
-  const [activeTab, setActiveTab] = useState<Tab>("puanlama");
+  const [activeTab, setActiveTab] = useState<Tab>("marka");
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
@@ -2037,6 +2200,7 @@ export default function Settings({ currentUserId, currentUser }: { currentUserId
       </div>
 
       {/* Tab content */}
+      {activeTab === "marka" && <MarkaTab />}
       {activeTab === "puanlama" && <PuanlamaTab />}
       {activeTab === "kayan-yazi" && <KayanYaziTab />}
       {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} currentUser={currentUser} />}
