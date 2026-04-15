@@ -1041,6 +1041,38 @@ router.get("/salon/history", async (req, res) => {
   }
 });
 
+// PATCH /api/salon/history/:orderId/items — ürun sil, toplamı güncelle
+router.patch("/salon/history/:orderId/items", async (req, res) => {
+  try {
+    const orderId = parseInt(req.params.orderId);
+    if (isNaN(orderId)) { res.status(400).json({ error: "Geçersiz sipariş ID" }); return; }
+    const { removeItemIndex } = req.body as { removeItemIndex: number };
+    if (typeof removeItemIndex !== "number") { res.status(400).json({ error: "removeItemIndex gerekli" }); return; }
+
+    const [existing] = await db.select().from(ordersTable).where(
+      and(eq(ordersTable.id, orderId), eq(ordersTable.orderType, "salon"), eq(ordersTable.status, "delivered"))
+    );
+    if (!existing) { res.status(404).json({ error: "Kayıt bulunamadı" }); return; }
+
+    const items: { menuItemId: number; name: string; price: number; quantity: number; note?: string }[] =
+      Array.isArray(existing.items) ? (existing.items as any[]) : [];
+    if (removeItemIndex < 0 || removeItemIndex >= items.length) {
+      res.status(400).json({ error: "Geçersiz ürün indeksi" }); return;
+    }
+
+    const updatedItems = items.filter((_, idx) => idx !== removeItemIndex);
+    const newTotal = updatedItems.reduce((sum, item) => sum + parseFloat(String(item.price)) * item.quantity, 0);
+
+    await db.update(ordersTable)
+      .set({ items: updatedItems, totalPrice: String(newTotal) })
+      .where(eq(ordersTable.id, orderId));
+
+    res.json({ success: true, totalPrice: newTotal, items: updatedItems });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 // DELETE /api/salon/history/:orderId — kapatılmış masa siparişini kalıcı sil
 router.delete("/salon/history/:orderId", async (req, res) => {
   try {

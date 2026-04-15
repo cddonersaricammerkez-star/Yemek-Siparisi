@@ -168,6 +168,33 @@ export default function Salon() {
     }
   };
 
+  const removeDbHistoryItem = async (orderId: number, itemIndex: number) => {
+    try {
+      const res = await fetch(`/api/salon/history/${orderId}/items`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ removeItemIndex: itemIndex }),
+      });
+      if (!res.ok) throw new Error();
+      toast({ title: "Ürün silindi", description: "Toplam güncellendi" });
+      fetchHistory();
+    } catch {
+      toast({ title: "Hata", description: "Ürün silinemedi", variant: "destructive" });
+    }
+  };
+
+  const removeLocalHistoryItem = (orderId: string, itemIndex: number) => {
+    const all = loadClosedSalonOrders();
+    const order = all.find(o => o.id === orderId);
+    if (!order) return;
+    const updatedItems = order.items.filter((_, idx) => idx !== itemIndex);
+    const updatedTotal = updatedItems.reduce((s, i) => s + i.price * i.qty, 0);
+    const updatedOrder = { ...order, items: updatedItems, total: updatedTotal };
+    saveClosedSalonOrders(all.map(o => o.id === orderId ? updatedOrder : o));
+    setLocalHistoryVersion(v => v + 1);
+    toast({ title: "Ürün silindi", description: "Toplam güncellendi" });
+  };
+
   // garsonEditTable'ı API'den gelen güncel veriye senkronize et
   useEffect(() => {
     if (!garsonEditTable) return;
@@ -555,11 +582,20 @@ export default function Salon() {
                       )}
                     </div>
                   </div>
-                  <div className="px-5 py-3 space-y-1">
+                  <div className="px-5 py-2 space-y-0.5">
                     {order.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between text-sm">
-                        <span className="text-foreground">{item.quantity}× {item.name}</span>
-                        <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.quantity)}</span>
+                      <div key={idx} className={`flex items-center justify-between gap-2 py-1.5 rounded-lg px-2 group transition-colors ${masaDuzenEnabled ? "hover:bg-destructive/5" : ""}`}>
+                        <span className="text-sm text-foreground flex-1">{item.quantity}× {item.name}</span>
+                        <span className="text-sm text-muted-foreground font-medium">{formatCurrency(item.price * item.quantity)}</span>
+                        {masaDuzenEnabled && (
+                          <button
+                            onClick={() => { if (confirm(`"${item.name}" silinsin mi?`)) removeDbHistoryItem(order.id, idx); }}
+                            className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all flex-shrink-0"
+                            title="Ürünü Sil"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -601,11 +637,20 @@ export default function Salon() {
                       )}
                     </div>
                   </div>
-                  <div className="px-5 py-3 space-y-1">
+                  <div className="px-5 py-2 space-y-0.5">
                     {order.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between text-sm">
-                        <span className="text-foreground">{item.qty}× {item.name}</span>
-                        <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</span>
+                      <div key={idx} className={`flex items-center justify-between gap-2 py-1.5 rounded-lg px-2 group transition-colors ${masaDuzenEnabled ? "hover:bg-destructive/5" : ""}`}>
+                        <span className="text-sm text-foreground flex-1">{item.qty}× {item.name}</span>
+                        <span className="text-sm text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</span>
+                        {masaDuzenEnabled && (
+                          <button
+                            onClick={() => { if (confirm(`"${item.name}" silinsin mi?`)) removeLocalHistoryItem(order.id, idx); }}
+                            className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all flex-shrink-0"
+                            title="Ürünü Sil"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
