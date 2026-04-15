@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   UtensilsCrossed, Plus, Minus, X, Printer, Trash2,
   ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle, ChefHat, FileText, Pencil,
-  History, CalendarDays, LayoutGrid
+  History, CalendarDays, LayoutGrid, Search
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
@@ -118,6 +118,8 @@ export default function Salon() {
   const [activeTable, setActiveTable] = useState<number | null>(null);
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
+  const [salonMenuSearch, setSalonMenuSearch] = useState("");
+  const [salonActiveCategory, setSalonActiveCategory] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState<number | null>(null);
   const [checkoutTable, setCheckoutTable] = useState<number | null>(null);
   const [checkoutPayment, setCheckoutPayment] = useState<"cash" | "card">("cash");
@@ -989,10 +991,45 @@ export default function Salon() {
 
                   {/* Right: menu */}
                   <div className="flex-1 flex flex-col min-h-0">
-                    <div className="px-4 pt-3 pb-1 flex-shrink-0">
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Menü — Tıklayarak ekle</p>
+                    {/* Search + kategori */}
+                    <div className="px-3 pt-3 pb-2 flex-shrink-0 space-y-2 border-b border-border/60">
+                      {/* Arama */}
+                      <div className="flex items-center gap-1.5 px-2.5 h-8 rounded-xl border border-border bg-secondary/40 focus-within:border-primary/50 focus-within:bg-background transition-all">
+                        <Search className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                        <input
+                          type="text"
+                          value={salonMenuSearch}
+                          onChange={e => setSalonMenuSearch(e.target.value)}
+                          placeholder="Ürün ara…"
+                          className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground/60 outline-none min-w-0"
+                        />
+                        {salonMenuSearch && (
+                          <button onClick={() => setSalonMenuSearch("")} className="text-muted-foreground hover:text-foreground">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      {/* Kategoriler */}
+                      <div className="flex gap-1 overflow-x-auto pb-0.5 no-scrollbar">
+                        <button
+                          onClick={() => setSalonActiveCategory(null)}
+                          className={`flex-shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${!salonActiveCategory ? "bg-primary text-white border-primary" : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
+                        >
+                          Tümü
+                        </button>
+                        {categories.map(cat => (
+                          <button
+                            key={cat}
+                            onClick={() => setSalonActiveCategory(salonActiveCategory === cat ? null : cat)}
+                            className={`flex-shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${salonActiveCategory === cat ? "bg-primary text-white border-primary" : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex-1 overflow-y-auto px-3 pb-3">
+
+                    <div className="flex-1 overflow-y-auto px-3 pb-3 pt-2">
                       {menuLoading ? (
                         <div className="flex flex-col items-center justify-center py-16 gap-3">
                           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -1003,8 +1040,44 @@ export default function Salon() {
                           <AlertCircle className="w-8 h-8 text-muted-foreground opacity-40" />
                           <p className="text-sm text-muted-foreground">Menü bulunamadı</p>
                         </div>
+                      ) : salonMenuSearch.trim() ? (
+                        /* Arama sonuçları — düz liste */
+                        (() => {
+                          const q = salonMenuSearch.toLowerCase();
+                          const results = menuItems.filter((m: any) => m.isAvailable !== false && m.name.toLowerCase().includes(q));
+                          return results.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground">
+                              <Search className="w-7 h-7 opacity-30" />
+                              <p className="text-xs">Sonuç bulunamadı</p>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {results.map((item: any) => {
+                                const inOrder = activeData?.items.find(i => i.id === item.id);
+                                const price = item.discountedPrice ?? item.price;
+                                return (
+                                  <button
+                                    key={item.id}
+                                    onClick={() => addItem(activeTable, item)}
+                                    className={`relative flex items-center gap-2 px-3 py-2.5 rounded-xl border text-left transition-all active:scale-95 ${inOrder ? "bg-primary/8 border-primary/30 shadow-sm" : "border-border hover:border-primary/30 hover:bg-secondary/50"}`}
+                                  >
+                                    {inOrder && (
+                                      <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">{inOrder.qty}</span>
+                                    )}
+                                    <div className="flex-1 min-w-0 pr-5">
+                                      <p className="text-[10px] text-muted-foreground truncate">{item.category}</p>
+                                      <p className="text-sm font-semibold text-foreground leading-tight truncate">{item.name}</p>
+                                      <p className="text-xs text-muted-foreground mt-0.5">{formatCurrency(price)}</p>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()
                       ) : (
-                        categories.map(cat => (
+                        /* Kategorili liste */
+                        (salonActiveCategory ? [salonActiveCategory] : categories).map(cat => (
                           <div key={cat} className="mb-4">
                             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-1 mb-1.5 sticky top-0 bg-card py-1">{cat}</p>
                             <div className="grid grid-cols-2 gap-1.5">
