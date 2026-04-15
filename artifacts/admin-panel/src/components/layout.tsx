@@ -468,43 +468,54 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
               </div>
               {restaurants.length > 0 && (
                 <div ref={restaurantPickerRef} className="relative">
-                  <button
-                    onClick={() => setShowRestaurantPicker(v => !v)}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-foreground transition-colors text-xs font-medium"
-                  >
-                    <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-                    <span className="flex-1 text-left truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
-                    <ChevronDown className={`w-3 h-3 text-sidebar-foreground/50 transition-transform ${showRestaurantPicker ? "rotate-180" : ""}`} />
-                  </button>
-                  <AnimatePresence>
-                    {showRestaurantPicker && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.12 }}
-                        className="absolute left-0 right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden"
+                  {/* Süper admin (restaurantId=null): tüm restoranlar arasında geçiş yapabilir */}
+                  {user.restaurantId == null ? (
+                    <>
+                      <button
+                        onClick={() => setShowRestaurantPicker(v => !v)}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-foreground transition-colors text-xs font-medium"
                       >
-                        {restaurants.map(r => (
-                          <button
-                            key={r.id}
-                            onClick={() => { setRestaurantId(r.id); setShowRestaurantPicker(false); }}
-                            className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-left hover:bg-muted transition-colors ${r.id === restaurantId ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
+                        <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                        <span className="flex-1 text-left truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
+                        <ChevronDown className={`w-3 h-3 text-sidebar-foreground/50 transition-transform ${showRestaurantPicker ? "rotate-180" : ""}`} />
+                      </button>
+                      <AnimatePresence>
+                        {showRestaurantPicker && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.12 }}
+                            className="absolute left-0 right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden"
                           >
-                            <Store className={`w-3.5 h-3.5 flex-shrink-0 ${r.id === restaurantId ? "text-primary" : "text-muted-foreground"}`} />
-                            <span className="truncate">{r.name}</span>
-                            {r.id === restaurantId && <CheckCircle className="w-3.5 h-3.5 ml-auto flex-shrink-0 text-primary" />}
-                          </button>
-                        ))}
-                        <Link href="/restaurants" onClick={() => setShowRestaurantPicker(false)}>
-                          <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground hover:bg-muted border-t border-border/50 transition-colors">
-                            <Plus className="w-3.5 h-3.5" />
-                            Tüm Restoranları Yönet
-                          </div>
-                        </Link>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                            {restaurants.map(r => (
+                              <button
+                                key={r.id}
+                                onClick={() => { setRestaurantId(r.id); setShowRestaurantPicker(false); }}
+                                className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-left hover:bg-muted transition-colors ${r.id === restaurantId ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
+                              >
+                                <Store className={`w-3.5 h-3.5 flex-shrink-0 ${r.id === restaurantId ? "text-primary" : "text-muted-foreground"}`} />
+                                <span className="truncate">{r.name}</span>
+                                {r.id === restaurantId && <CheckCircle className="w-3.5 h-3.5 ml-auto flex-shrink-0 text-primary" />}
+                              </button>
+                            ))}
+                            <Link href="/restaurants" onClick={() => setShowRestaurantPicker(false)}>
+                              <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground hover:bg-muted border-t border-border/50 transition-colors">
+                                <Plus className="w-3.5 h-3.5" />
+                                Tüm Restoranları Yönet
+                              </div>
+                            </Link>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </>
+                  ) : (
+                    /* Restoran bazlı kullanıcı: sadece kendi restoranını görür, değiştiremez */
+                    <div className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 text-sidebar-foreground text-xs font-medium">
+                      <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                      <span className="flex-1 truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </>

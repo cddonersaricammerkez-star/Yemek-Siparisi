@@ -454,13 +454,15 @@ function KayanYaziTab() {
 }
 
 // ─── Tab: Kullanıcılar ────────────────────────────────────────────────────────
-function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
-  const { restaurantId } = useRestaurant();
+function KullanicilarTab({ currentUserId, currentUser }: { currentUserId: number; currentUser: { id: number; username: string; restaurantId: number | null } }) {
+  const { restaurantId, restaurants } = useRestaurant();
+  const isSuperAdmin = currentUser.restaurantId == null;
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [newUserRestaurantId, setNewUserRestaurantId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -476,11 +478,15 @@ function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
   const fetchUsers = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/users");
-      if (res.ok) setUsers(await res.json());
+      if (res.ok) {
+        const all: AdminUser[] = await res.json();
+        // Restoran bazlı admin yalnızca aynı restorana ait kullanıcıları görür
+        setUsers(isSuperAdmin ? all : all.filter(u => u.restaurantId === currentUser.restaurantId));
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin, currentUser.restaurantId]);
 
   const fetchPinStatus = useCallback(async () => {
     try {
@@ -498,18 +504,21 @@ function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
     setFormError("");
     if (username.trim().length < 3) { setFormError("Kullanıcı adı en az 3 karakter olmalıdır."); return; }
     if (password.length < 4) { setFormError("Şifre en az 4 karakter olmalıdır."); return; }
+    if (isSuperAdmin && newUserRestaurantId == null) { setFormError("Lütfen bir restoran seçin."); return; }
     setSaving(true);
+    // Süper admin: seçilen restorana ekle; restoran bazlı admin: kendi restoranına ekle
+    const assignedRestaurantId = isSuperAdmin ? newUserRestaurantId : currentUser.restaurantId;
     try {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password, restaurantId }),
+        body: JSON.stringify({ username: username.trim(), password, restaurantId: assignedRestaurantId }),
       });
       const data = await res.json();
       if (!res.ok) { setFormError(data.error || "Bir hata oluştu."); return; }
       toast({ title: "Kullanıcı eklendi" });
       setIsModalOpen(false);
-      setUsername(""); setPassword("");
+      setUsername(""); setPassword(""); setNewUserRestaurantId(null);
       fetchUsers();
     } catch {
       setFormError("Bir hata oluştu.");
@@ -603,9 +612,19 @@ function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
                         <User className="w-4 h-4 text-primary" />
                       </div>
                       <div>
-                        <span className="font-semibold text-sm text-foreground">{user.username}</span>
-                        {user.id === currentUserId && (
-                          <span className="ml-2 text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold">Siz</span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-sm text-foreground">{user.username}</span>
+                          {user.id === currentUserId && (
+                            <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold">Siz</span>
+                          )}
+                          {user.restaurantId == null && (
+                            <span className="text-xs bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400 px-2 py-0.5 rounded-full font-semibold">Süper Admin</span>
+                          )}
+                        </div>
+                        {user.restaurantId != null && (
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {restaurants.find(r => r.id === user.restaurantId)?.name ?? `Restoran #${user.restaurantId}`}
+                          </p>
                         )}
                       </div>
                     </div>
@@ -701,6 +720,27 @@ function KullanicilarTab({ currentUserId }: { currentUserId: number }) {
                 <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="En az 4 karakter"
                   className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all" />
               </div>
+              {isSuperAdmin && (
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-foreground">Restoran <span className="text-destructive">*</span></label>
+                  <select
+                    value={newUserRestaurantId ?? ""}
+                    onChange={e => setNewUserRestaurantId(e.target.value ? Number(e.target.value) : null)}
+                    className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm transition-all"
+                  >
+                    <option value="">— Restoran seçin —</option>
+                    {restaurants.map(r => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {!isSuperAdmin && currentUser.restaurantId != null && (
+                <div className="bg-secondary/40 rounded-xl px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
+                  <Store className="w-4 h-4 flex-shrink-0 text-primary" />
+                  <span>Bu kullanıcı kendi restoranınıza eklenecektir.</span>
+                </div>
+              )}
               {formError && <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">{formError}</div>}
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors">İptal</button>
@@ -1968,7 +2008,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "menu", label: "Menü", icon: FolderOpen },
 ];
 
-export default function Settings({ currentUserId }: { currentUserId: number }) {
+export default function Settings({ currentUserId, currentUser }: { currentUserId: number; currentUser: { id: number; username: string; restaurantId: number | null } }) {
   const [activeTab, setActiveTab] = useState<Tab>("puanlama");
 
   return (
@@ -1999,7 +2039,7 @@ export default function Settings({ currentUserId }: { currentUserId: number }) {
       {/* Tab content */}
       {activeTab === "puanlama" && <PuanlamaTab />}
       {activeTab === "kayan-yazi" && <KayanYaziTab />}
-      {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} />}
+      {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} currentUser={currentUser} />}
       {activeTab === "otomasyon" && <OtomasyonTab />}
       {activeTab === "yazici" && <YaziciTab />}
       {activeTab === "menu" && <MenuTab />}

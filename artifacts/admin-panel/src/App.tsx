@@ -57,7 +57,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/restaurants" component={RestaurantsPage} />
         <Route path="/qr-menu" component={QrMenuPage} />
         <Route path="/settings">
-          {() => <Settings currentUserId={user.id} />}
+          {() => <Settings currentUserId={user.id} currentUser={user} />}
         </Route>
         <Route component={NotFound} />
       </Switch>
