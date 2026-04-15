@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
+import { loadItemOptions, saveItemOptions } from "./salon";
 import { addAdminCreatedOrder } from "@/hooks/use-order-notification";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRestaurant } from "@/context/RestaurantContext";
@@ -364,7 +365,8 @@ export default function Orders() {
   const [manualPicked, setManualPicked] = useState<Record<number, number>>({});
   const [manualCart, setManualCart] = useState<{menuItemId: number; name: string; price: number; quantity: number; options?: string[]}[]>([]);
   const [manualOptionsModal, setManualOptionsModal] = useState<{item: any; selectedOptions: string[]} | null>(null);
-  const [manualMenuOptions, setManualMenuOptions] = useState<{id: number; name: string}[]>([]);
+  const [manualMenuOptions, setManualMenuOptions] = useState<string[]>(() => loadItemOptions());
+  const [modalNewOption, setModalNewOption] = useState("");
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
@@ -784,15 +786,12 @@ export default function Orders() {
     setManualPicked({});
     setManualCart([]);
     setManualOrderOpen(true);
-    const fetchMenu = manualMenuItems.length === 0
-      ? fetch(`/api/menu-items?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => [])
-      : Promise.resolve(null);
-    const fetchOpts = fetch(`/api/menu-options?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => []);
-    if (manualMenuItems.length === 0) setManualMenuLoading(true);
-    const [menuData, optsData] = await Promise.all([fetchMenu, fetchOpts]);
-    if (menuData !== null) setManualMenuItems(Array.isArray(menuData) ? menuData : []);
-    setManualMenuOptions(Array.isArray(optsData) ? optsData.filter((o: any) => o.isActive) : []);
-    setManualMenuLoading(false);
+    if (manualMenuItems.length === 0) {
+      setManualMenuLoading(true);
+      const menuData = await fetch(`/api/menu-items?restaurantId=${restaurantId}`).then(r => r.json()).catch(() => []);
+      setManualMenuItems(Array.isArray(menuData) ? menuData : []);
+      setManualMenuLoading(false);
+    }
   };
 
   const adjustManualPick = (menuItemId: number, delta: number) => {
@@ -805,6 +804,8 @@ export default function Orders() {
   };
 
   const openManualItemModal = (item: any) => {
+    setManualMenuOptions(loadItemOptions());
+    setModalNewOption("");
     setManualOptionsModal({ item, selectedOptions: [] });
   };
 
@@ -814,6 +815,25 @@ export default function Orders() {
       const has = prev.selectedOptions.includes(optName);
       return { ...prev, selectedOptions: has ? prev.selectedOptions.filter(o => o !== optName) : [...prev.selectedOptions, optName] };
     });
+  };
+
+  const addModalOption = () => {
+    const trimmed = modalNewOption.trim();
+    if (!trimmed) return;
+    const updated = loadItemOptions();
+    const next = updated.includes(trimmed) ? updated : [...updated, trimmed];
+    saveItemOptions(next);
+    setManualMenuOptions(next);
+    setModalNewOption("");
+  };
+
+  const deleteModalOption = (opt: string) => {
+    const updated = loadItemOptions();
+    const next = updated.filter(o => o !== opt);
+    const final = next.length > 0 ? next : updated;
+    saveItemOptions(final);
+    setManualMenuOptions(final);
+    setManualOptionsModal(prev => prev ? { ...prev, selectedOptions: prev.selectedOptions.filter(o => o !== opt) } : prev);
   };
 
   const confirmManualItemAdd = () => {
@@ -2449,6 +2469,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
         <div className="fixed inset-0 z-[80] flex items-center justify-center px-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setManualOptionsModal(null)} />
           <div className="relative z-10 bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+
+            {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div>
                 <p className="font-bold text-foreground">{manualOptionsModal.item.name}</p>
@@ -2458,30 +2480,66 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 <X className="w-4 h-4 text-muted-foreground" />
               </button>
             </div>
-            <div className="px-5 py-4 space-y-4">
-              {manualMenuOptions.length > 0 && (
-                <div>
-                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2.5">Opsiyonlar</p>
-                  <div className="flex flex-wrap gap-2">
-                    {manualMenuOptions.map(opt => {
-                      const sel = manualOptionsModal.selectedOptions.includes(opt.name);
-                      return (
-                        <button
-                          key={opt.id}
-                          onClick={() => toggleManualOption(opt.name)}
-                          className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${sel ? "bg-primary text-white border-primary shadow-sm" : "bg-secondary border-border text-foreground hover:border-primary/40"}`}
-                        >
-                          {opt.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              {manualMenuOptions.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-2">Tanımlı opsiyon yok</p>
-              )}
+
+            {/* Seçili opsiyonlar özeti */}
+            {manualOptionsModal.selectedOptions.length > 0 && (
+              <div className="px-5 pt-3 pb-0 flex flex-wrap gap-1.5">
+                {manualOptionsModal.selectedOptions.map(o => (
+                  <span key={o} className="inline-flex items-center gap-1 bg-primary/10 text-primary border border-primary/30 text-xs font-semibold px-2.5 py-1 rounded-full">
+                    {o}
+                    <button onClick={() => toggleManualOption(o)} className="ml-0.5 text-primary/60 hover:text-primary">×</button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Opsiyon listesi */}
+            <div className="px-5 py-4">
+              <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-2.5">Opsiyonlar</p>
+              <div className="flex flex-wrap gap-1.5 mb-4">
+                {manualMenuOptions.map(opt => {
+                  const sel = manualOptionsModal.selectedOptions.includes(opt);
+                  return (
+                    <div
+                      key={opt}
+                      className={`flex items-center gap-0.5 text-sm font-medium rounded-full border transition-all ${sel ? "bg-primary border-primary text-white" : "bg-secondary border-border text-foreground hover:border-primary/40"}`}
+                    >
+                      <button onClick={() => toggleManualOption(opt)} className="pl-3 pr-2 py-1.5">
+                        {opt}
+                      </button>
+                      <button
+                        onClick={() => deleteModalOption(opt)}
+                        className={`pr-2.5 pl-0 py-1.5 opacity-40 hover:opacity-100 transition-opacity ${sel ? "text-white" : "text-muted-foreground hover:text-red-500"}`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Opsiyon ekle */}
+              <div className="flex items-center gap-2 pt-3 border-t border-border/60">
+                <input
+                  type="text"
+                  value={modalNewOption}
+                  onChange={e => setModalNewOption(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && addModalOption()}
+                  placeholder="Yeni opsiyon ekle…"
+                  className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  maxLength={30}
+                />
+                <button
+                  onClick={addModalOption}
+                  disabled={!modalNewOption.trim()}
+                  className="h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold transition-colors disabled:opacity-40 flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Ekle
+                </button>
+              </div>
             </div>
+
+            {/* Footer butonlar */}
             <div className="px-5 pb-5 flex gap-2">
               <button onClick={() => setManualOptionsModal(null)} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-secondary transition-colors">
                 Vazgeç
