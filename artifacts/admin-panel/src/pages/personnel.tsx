@@ -81,7 +81,7 @@ function PersonnelContent() {
   const fetchPeople = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/admin/personnel`);
+      const res = await fetch(`${API}/admin/personnel?restaurantId=${restaurantId}`);
       const data = await res.json();
       setPeople(
         Array.isArray(data)
@@ -451,6 +451,7 @@ function AddPersonnelModal({
   onClose: () => void;
   onAdded: (p: Person) => void;
 }) {
+  const { restaurantId } = useRestaurant();
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const [dailyWage, setDailyWage] = useState("");

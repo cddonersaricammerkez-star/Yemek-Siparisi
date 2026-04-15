@@ -4,14 +4,15 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
-const RESTAURANT_ID = 3;
+const DEFAULT_RESTAURANT_ID = 3;
 
-router.get("/admin/personnel", async (_req, res) => {
+router.get("/admin/personnel", async (req, res) => {
   try {
+    const restaurantId = parseInt(String(req.query.restaurantId)) || DEFAULT_RESTAURANT_ID;
     const rows = await db
       .select()
       .from(personnelTable)
-      .where(eq(personnelTable.restaurantId, RESTAURANT_ID))
+      .where(eq(personnelTable.restaurantId, restaurantId))
       .orderBy(personnelTable.createdAt);
     res.json(rows);
   } catch {
@@ -25,16 +26,18 @@ router.post("/admin/personnel", async (req, res) => {
       name: z.string().min(1),
       surname: z.string().min(1),
       dailyWage: z.number().min(0),
+      restaurantId: z.number().int().positive().optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz veri" });
       return;
     }
+    const restaurantId = parsed.data.restaurantId ?? DEFAULT_RESTAURANT_ID;
     const [row] = await db
       .insert(personnelTable)
       .values({
-        restaurantId: RESTAURANT_ID,
+        restaurantId,
         name: parsed.data.name,
         surname: parsed.data.surname,
         dailyWage: parsed.data.dailyWage,
