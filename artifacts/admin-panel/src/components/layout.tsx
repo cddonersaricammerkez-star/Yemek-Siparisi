@@ -518,7 +518,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           {sidebarCollapsed ? (
             <>
               <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
+                onClick={() => setQrModal({ url: `${window.location.origin}/siparis/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
                 title="Müşteri Uygulaması Linki"
                 className="w-10 h-10 flex items-center justify-center rounded-xl text-primary hover:bg-primary/10 transition-colors"
               >
@@ -549,7 +549,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           ) : (
             <>
               <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
+                onClick={() => setQrModal({ url: `${window.location.origin}/siparis/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
                 className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
               >
                 <Smartphone className="w-4 h-4 flex-shrink-0" />
@@ -630,7 +630,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                   <p className="font-bold text-sm text-sidebar-foreground">{user.username}</p>
                 </div>
                 <button
-                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true }); }}
+                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/siparis/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true }); }}
                   className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
                 >
                   <Smartphone className="w-4 h-4 flex-shrink-0" />
