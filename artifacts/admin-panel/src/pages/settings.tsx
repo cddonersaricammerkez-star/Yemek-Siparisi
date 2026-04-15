@@ -1390,13 +1390,15 @@ function OtomasyonTab() {
           </div>
           <button
             onClick={() => {
-              if (brandUnlocked) { setBrandUnlocked(false); }
-              else { setBrandPassword(""); setBrandPwError(""); setShowBrandPwPanel(v => !v); }
+              setBrandUnlocked(false);
+              setBrandPassword("");
+              setBrandPwError("");
+              setShowBrandPwPanel(true);
             }}
             className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-sm font-bold transition-all active:scale-95"
           >
             <Pencil className="w-4 h-4" />
-            {brandUnlocked ? "Vazgeç" : "Düzenle"}
+            Düzenle
           </button>
         </div>
 
@@ -1413,8 +1415,9 @@ function OtomasyonTab() {
                   value={brandPassword}
                   onChange={e => { setBrandPassword(e.target.value); setBrandPwError(""); }}
                   onKeyDown={e => e.key === "Enter" && handleBrandPwConfirm()}
-                  placeholder="Şifreniz"
+                  placeholder="Yönetici şifrenizi yazın"
                   className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  autoComplete="new-password"
                   autoFocus
                 />
                 <button
