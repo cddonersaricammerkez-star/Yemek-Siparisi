@@ -568,224 +568,171 @@ ${rows}
         </div>
       )}
 
-      {/* Overlay — Sipariş alma (tam ekran) */}
+      {/* Overlay — Sipariş alma (tam ekran, mobil-öncelikli dikey düzen) */}
       {overlay.mode === "ordering" && (
         <div className="fixed inset-0 z-30 bg-background flex flex-col overflow-hidden">
+
           {/* Header */}
-          <div className="flex items-center gap-3 px-5 py-4 border-b border-border bg-card flex-shrink-0">
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-card flex-shrink-0">
             <button
               onClick={exitOverlay}
-              className="p-2 rounded-xl hover:bg-secondary transition-colors"
+              className="p-2 rounded-xl hover:bg-secondary transition-colors flex-shrink-0"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <span className="text-primary font-bold font-display">{overlay.tableNum}</span>
+            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <span className="text-primary font-bold font-display text-sm">{overlay.tableNum}</span>
             </div>
             <div className="flex-1 min-w-0">
-              <h2 className="font-bold text-base">Masa {overlay.tableNum}</h2>
-              <p className="text-xs text-muted-foreground">
-                {currentTableOrder ? `Aktif · ${formatCurrencyInt(tableTotal_)}` : "Yeni Sipariş"}
+              <h2 className="font-bold text-base leading-tight">Masa {overlay.tableNum}</h2>
+              <p className="text-[11px] text-muted-foreground leading-tight">
+                {currentTableOrder ? `Masada: ${formatCurrencyInt(tableTotal_)}` : "Yeni Sipariş"}
               </p>
             </div>
             {pendingItems.length > 0 && (
-              <div className="text-sm text-muted-foreground">
-                <span className="font-bold text-primary">{pendingItems.length}</span> ürün seçildi
+              <span className="flex-shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary text-white text-xs font-bold">
+                <ShoppingBag className="w-3 h-3" />
+                {pendingItems.length}
+              </span>
+            )}
+          </div>
+
+          {/* Arama + Kategoriler */}
+          <div className="flex-shrink-0 bg-card border-b border-border px-3 pt-2.5 pb-2 space-y-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+              <input
+                type="text"
+                value={menuSearch}
+                onChange={e => setMenuSearch(e.target.value)}
+                placeholder="Ürün ara..."
+                className="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-border bg-secondary/40 focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/60"
+              />
+              {menuSearch && (
+                <button onClick={() => setMenuSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              {menuLoading ? (
+                <div className="text-xs text-muted-foreground animate-pulse py-1">Yükleniyor...</div>
+              ) : (
+                categories.map(cat => (
+                  <button
+                    key={cat}
+                    onClick={() => { setSelectedCategory(cat); setMenuSearch(""); }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0 ${
+                      selectedCategory === cat
+                        ? "bg-primary text-white shadow-sm"
+                        : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Ürün listesi — tam genişlik, kaydırılabilir */}
+          <div className="flex-1 overflow-y-auto">
+            {filteredMenu.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
+                <AlertCircle className="w-6 h-6 opacity-40" />
+                <p className="text-sm">{menuSearch ? `"${menuSearch}" bulunamadı` : "Bu kategoride ürün yok"}</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {filteredMenu.map(item => {
+                  const price = item.discountPrice ?? item.price;
+                  const pendingQty = pendingItems
+                    .filter(p => p.menuItemId === item.id)
+                    .reduce((s, p) => s + p.quantity, 0);
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleItemClick(item)}
+                      className={`w-full flex items-center justify-between px-4 py-3.5 transition-colors text-left group ${
+                        pendingQty > 0 ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-secondary/50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        {pendingQty > 0 ? (
+                          <span className="w-7 h-7 bg-primary text-white rounded-full text-sm font-bold flex items-center justify-center flex-shrink-0">
+                            {pendingQty}
+                          </span>
+                        ) : (
+                          <span className="w-7 h-7 rounded-full border-2 border-border group-hover:border-primary/40 transition-colors flex-shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <p className={`font-semibold text-sm leading-tight group-hover:text-primary transition-colors ${pendingQty > 0 ? "text-primary" : ""}`}>
+                            {item.name}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">{item.category}</p>
+                        </div>
+                      </div>
+                      <span className={`text-sm font-bold flex-shrink-0 ml-3 ${pendingQty > 0 ? "text-primary" : "text-foreground"}`}>
+                        {formatCurrencyInt(price)}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          <div className="flex flex-1 overflow-hidden">
-            {/* Sol: Menü */}
-            <div className="flex-1 flex flex-col overflow-hidden border-r border-border">
-              {/* Arama çubuğu */}
-              <div className="px-3 pt-3 pb-2 flex-shrink-0">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
-                  <input
-                    type="text"
-                    value={menuSearch}
-                    onChange={e => setMenuSearch(e.target.value)}
-                    placeholder="Ürün ara..."
-                    className="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-border bg-secondary/40 focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/60"
-                  />
-                  {menuSearch && (
-                    <button onClick={() => setMenuSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Kategoriler */}
-              <div className="px-3 pb-2 border-b border-border bg-card flex gap-1.5 overflow-x-auto flex-shrink-0">
-                {menuLoading ? (
-                  <div className="text-xs text-muted-foreground animate-pulse py-1">Yükleniyor...</div>
-                ) : (
-                  categories.map(cat => (
-                    <button
-                      key={cat}
-                      onClick={() => { setSelectedCategory(cat); setMenuSearch(""); }}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0 ${
-                        selectedCategory === cat
-                          ? "bg-primary text-white shadow-sm"
-                          : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))
-                )}
-              </div>
-
-              {/* Ürünler — düzenli liste */}
-              <div className="flex-1 overflow-y-auto">
-                {filteredMenu.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
-                    <AlertCircle className="w-6 h-6 opacity-40" />
-                    <p className="text-sm">{menuSearch ? `"${menuSearch}" bulunamadı` : "Bu kategoride ürün yok"}</p>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-border">
-                    {filteredMenu.map(item => {
-                      const price = item.discountPrice ?? item.price;
-                      const pendingQty = pendingItems
-                        .filter(p => p.menuItemId === item.id)
-                        .reduce((s, p) => s + p.quantity, 0);
-                      return (
-                        <button
-                          key={item.id}
-                          onClick={() => handleItemClick(item)}
-                          className={`w-full flex items-center justify-between px-4 py-3.5 transition-colors text-left group ${
-                            pendingQty > 0 ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-secondary/50"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 flex-1 min-w-0">
-                            {pendingQty > 0 ? (
-                              <span className="w-6 h-6 bg-primary text-white rounded-full text-xs font-bold flex items-center justify-center flex-shrink-0">
-                                {pendingQty}
-                              </span>
-                            ) : (
-                              <span className="w-6 h-6 rounded-full border-2 border-border group-hover:border-primary/40 transition-colors flex-shrink-0" />
-                            )}
-                            <div className="min-w-0">
-                              <p className={`font-semibold text-sm leading-tight group-hover:text-primary transition-colors ${pendingQty > 0 ? "text-primary" : ""}`}>
-                                {item.name}
-                              </p>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">{item.category}</p>
-                            </div>
-                          </div>
-                          <span className={`text-sm font-bold flex-shrink-0 ml-3 ${pendingQty > 0 ? "text-primary" : "text-foreground"}`}>
-                            {formatCurrencyInt(price)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Sağ: Sipariş özeti (sadece bekleyen + gönder butonu) */}
-            <div className="w-64 xl:w-72 flex flex-col bg-card overflow-hidden">
-              <div className="px-4 py-3 border-b border-border flex items-center gap-2">
-                <ShoppingBag className="w-4 h-4 text-primary" />
-                <h3 className="font-bold text-sm">Sepet</h3>
-                {pendingItems.length > 0 && (
-                  <span className="ml-auto text-[10px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
-                    {pendingItems.length} ürün
-                  </span>
-                )}
-              </div>
-
-              <div className="flex-1 overflow-y-auto">
-                {/* Masadaki mevcut sipariş (bilgi amaçlı) */}
-                {currentItems.length > 0 && (
-                  <div className="p-3 border-b border-border">
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5 font-medium">Masada Var</p>
-                    <div className="space-y-1">
-                      {currentItems.map((it, i) => (
-                        <div key={i} className="text-xs text-muted-foreground">
-                          <span className="font-medium">{it.quantity}x</span> {it.name}
-                          {it.note && <span className="text-amber-500 text-[10px] block pl-3">→ {it.note}</span>}
-                        </div>
-                      ))}
+          {/* Altta seçilen ürünler + Mutfak butonu */}
+          {pendingItems.length > 0 && (
+            <div className="flex-shrink-0 border-t-2 border-primary/30 bg-card">
+              {/* Seçilen ürünler listesi */}
+              <div className="px-4 pt-3 pb-1 max-h-44 overflow-y-auto space-y-1.5">
+                <p className="text-[10px] text-orange-500 uppercase tracking-wider font-semibold mb-1">
+                  Eklenecek ({pendingItems.length} ürün · {formatCurrencyInt(pendingTotal)})
+                </p>
+                {pendingItems.map((it, idx) => (
+                  <div key={idx} className="flex items-center gap-2 rounded-xl bg-orange-500/10 border border-orange-500/20 px-3 py-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold leading-tight truncate">{it.name}</p>
+                      {it.options && it.options.length > 0 && (
+                        <p className="text-[11px] text-primary mt-0.5 truncate">{it.options.join(", ")}</p>
+                      )}
+                      {it.note && (
+                        <p className="text-[11px] text-amber-600 mt-0.5 truncate">Not: {it.note}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button
+                        onClick={() => changePendingQty(idx, -1)}
+                        className="w-7 h-7 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-6 text-center text-sm font-bold">{it.quantity}</span>
+                      <button
+                        onClick={() => changePendingQty(idx, 1)}
+                        className="w-7 h-7 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
                     </div>
                   </div>
-                )}
-
-                {/* Eklenecekler */}
-                {pendingItems.length > 0 ? (
-                  <div className="p-3">
-                    <p className="text-[10px] text-orange-500 uppercase tracking-wider mb-2 font-medium">Eklenecek</p>
-                    <div className="space-y-1.5">
-                      {pendingItems.map((it, idx) => (
-                        <div key={idx} className="rounded-xl bg-orange-500/10 border border-orange-500/20 px-2.5 py-2">
-                          <div className="flex items-center gap-1.5">
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-semibold truncate">{it.name}</p>
-                              <p className="text-[10px] text-muted-foreground">{formatCurrencyInt(it.price)}</p>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => changePendingQty(idx, -1)}
-                                className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
-                              >
-                                <Minus className="w-2.5 h-2.5" />
-                              </button>
-                              <span className="w-5 text-center text-xs font-bold">{it.quantity}</span>
-                              <button
-                                onClick={() => changePendingQty(idx, 1)}
-                                className="w-5 h-5 rounded-full bg-orange-500/20 hover:bg-orange-500/40 text-orange-600 flex items-center justify-center transition-colors"
-                              >
-                                <Plus className="w-2.5 h-2.5" />
-                              </button>
-                            </div>
-                          </div>
-                          {it.options && it.options.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {it.options.map(o => (
-                                <span key={o} className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-medium">{o}</span>
-                              ))}
-                            </div>
-                          )}
-                          {it.note && (
-                            <p className="text-[10px] text-amber-600 mt-1 flex items-center gap-1">
-                              <FileText className="w-2.5 h-2.5 flex-shrink-0" />
-                              {it.note}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-32 text-muted-foreground gap-2">
-                    <ShoppingBag className="w-6 h-6 opacity-20" />
-                    <p className="text-xs">Soldan ürün seçin</p>
-                  </div>
-                )}
+                ))}
               </div>
 
-              {/* Gönder butonu */}
-              <div className="border-t border-border p-3 space-y-2">
-                {pendingTotal > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Toplam</span>
-                    <span className="font-bold text-primary">{formatCurrency(pendingTotal)}</span>
-                  </div>
-                )}
+              {/* Mutfak butonu */}
+              <div className="px-4 py-3">
                 <button
                   onClick={submitOrder}
-                  disabled={submitting || pendingItems.length === 0}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-40 transition-colors active:scale-95"
+                  disabled={submitting}
+                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-primary text-white text-base font-bold hover:bg-primary/90 disabled:opacity-50 transition-colors active:scale-95 shadow-lg shadow-primary/25"
                 >
-                  <ChefHat className="w-4 h-4" />
-                  {submitting ? "Gönderiliyor..." : "Mutfağa Gönder"}
+                  <ChefHat className="w-5 h-5" />
+                  {submitting ? "Gönderiliyor..." : "Mutfak"}
                 </button>
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
