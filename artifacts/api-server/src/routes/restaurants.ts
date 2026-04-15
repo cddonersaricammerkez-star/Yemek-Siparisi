@@ -160,6 +160,19 @@ router.patch("/restaurants/:id/qr", async (req, res) => {
   }
 });
 
+router.patch("/restaurants/:id/toggle-active", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: "Geçersiz ID" }); return; }
+    const [current] = await db.select({ isActive: restaurantsTable.isActive }).from(restaurantsTable).where(eq(restaurantsTable.id, id));
+    if (!current) { res.status(404).json({ error: "Restoran bulunamadı" }); return; }
+    const [updated] = await db.update(restaurantsTable).set({ isActive: !current.isActive }).where(eq(restaurantsTable.id, id)).returning({ id: restaurantsTable.id, isActive: restaurantsTable.isActive });
+    res.json(updated);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message ?? "Sunucu hatası" });
+  }
+});
+
 router.delete("/restaurants/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);

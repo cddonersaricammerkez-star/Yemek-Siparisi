@@ -26,6 +26,7 @@ export const restaurantsTable = pgTable("restaurants", {
   phone2: text("phone2"),
   authorizedName: text("authorized_name"),
   address: text("address"),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

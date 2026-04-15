@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
   ExternalLink, LogOut, ShieldCheck, CheckCircle2, X, ChevronRight,
-  LayoutDashboard, RefreshCw, Globe
+  LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2
 } from "lucide-react";
 
 const API = "/api";
@@ -17,6 +17,7 @@ type Restaurant = {
   description: string | null;
   category: string;
   isOpen: boolean;
+  isActive: boolean;
   phone1: string | null;
   phone2: string | null;
   address: string | null;
@@ -181,6 +182,63 @@ function DeleteDialog({ restaurant, onClose, onDeleted }: { restaurant: Restaura
   );
 }
 
+function ToggleActiveDialog({ restaurant, onClose, onToggled }: { restaurant: Restaurant; onClose: () => void; onToggled: () => void }) {
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+  const willDeactivate = restaurant.isActive;
+
+  const handleToggle = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/restaurants/${restaurant.id}/toggle-active`, { method: "PATCH" });
+      if (!res.ok) { const e = await res.json(); toast({ title: e.error ?? "İşlem başarısız", variant: "destructive" }); return; }
+      toast({ title: willDeactivate ? `"${restaurant.name}" pasife alındı` : `"${restaurant.name}" aktif edildi` });
+      onToggled();
+      onClose();
+    } catch { toast({ title: "Bağlantı hatası", variant: "destructive" }); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => !loading && onClose()}>
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-sm p-6" onClick={e => e.stopPropagation()}>
+        <div className="flex flex-col items-center text-center gap-3 mb-6">
+          <div className={`w-14 h-14 rounded-full flex items-center justify-center ${willDeactivate ? "bg-orange-100" : "bg-green-100"}`}>
+            {willDeactivate
+              ? <PowerOff className="w-7 h-7 text-orange-500" />
+              : <Power className="w-7 h-7 text-green-500" />
+            }
+          </div>
+          <h2 className="text-lg font-bold">
+            {willDeactivate ? "Restoranı Pasife Al" : "Restoranı Aktifleştir"}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">"{restaurant.name}"</span>
+            {willDeactivate
+              ? " restoranı pasife alınacak. Müşteriler bu restoranı göremeyecek ve sipariş veremeyecek."
+              : " restoranı tekrar aktif edilecek. Müşteriler sipariş verebilecek."
+            }
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={onClose} disabled={loading} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors disabled:opacity-50">Vazgeç</button>
+          <button
+            onClick={handleToggle}
+            disabled={loading}
+            className={`flex-1 py-2.5 rounded-xl text-white text-sm font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${willDeactivate ? "bg-orange-500 hover:bg-orange-600" : "bg-green-500 hover:bg-green-600"}`}
+          >
+            {loading
+              ? <Loader2 className="w-4 h-4 animate-spin" />
+              : willDeactivate ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />
+            }
+            {loading ? "İşleniyor..." : willDeactivate ? "Pasife Al" : "Aktifleştir"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [, navigate] = useLocation();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -188,6 +246,7 @@ export default function DashboardPage() {
   const [showModal, setShowModal] = useState(false);
   const [editTarget, setEditTarget] = useState<Restaurant | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Restaurant | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<Restaurant | null>(null);
   const { toast } = useToast();
 
   const fetchRestaurants = useCallback(async () => {
@@ -212,6 +271,9 @@ export default function DashboardPage() {
     { label: "Kurye", icon: "🛵", url: `https://${PROD}/courier-panel/` },
     { label: "Müşteri", icon: "📱", url: `https://${PROD}/mobile/restaurant/${r.id}` },
   ];
+
+  const activeCount = restaurants.filter(r => r.isActive).length;
+  const inactiveCount = restaurants.filter(r => !r.isActive).length;
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -280,11 +342,12 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 mb-8">
+          <div className="grid grid-cols-4 gap-4 mb-8">
             {[
               { label: "Toplam Restoran", value: restaurants.length, color: "bg-blue-50 border-blue-100 text-blue-700" },
-              { label: "Açık", value: restaurants.filter(r => r.isOpen).length, color: "bg-green-50 border-green-100 text-green-700" },
-              { label: "Kapalı", value: restaurants.filter(r => !r.isOpen).length, color: "bg-red-50 border-red-100 text-red-700" },
+              { label: "Aktif", value: activeCount, color: "bg-green-50 border-green-100 text-green-700" },
+              { label: "Pasif", value: inactiveCount, color: "bg-orange-50 border-orange-100 text-orange-700" },
+              { label: "Açık", value: restaurants.filter(r => r.isOpen && r.isActive).length, color: "bg-emerald-50 border-emerald-100 text-emerald-700" },
             ].map(s => (
               <div key={s.label} className={`rounded-2xl border p-5 ${s.color}`}>
                 <p className="text-xs font-semibold uppercase tracking-wide opacity-70">{s.label}</p>
@@ -307,10 +370,13 @@ export default function DashboardPage() {
           ) : (
             <div className="space-y-4">
               {restaurants.map(r => (
-                <div key={r.id} className="bg-card border border-border rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                <div
+                  key={r.id}
+                  className={`bg-card border rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow ${!r.isActive ? "border-orange-200 bg-orange-50/30 dark:bg-orange-950/10 dark:border-orange-900/40 opacity-80" : "border-border"}`}
+                >
                   <div className="flex items-start gap-4">
-                    <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                      <Store className="w-5 h-5 text-primary" />
+                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${r.isActive ? "bg-primary/10" : "bg-orange-100 dark:bg-orange-900/20"}`}>
+                      <Store className={`w-5 h-5 ${r.isActive ? "text-primary" : "text-orange-500"}`} />
                     </div>
 
                     <div className="flex-1 min-w-0">
@@ -318,9 +384,20 @@ export default function DashboardPage() {
                         <h3 className="font-bold text-base">{r.name}</h3>
                         <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">#{r.id}</span>
                         <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">{r.category}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${r.isOpen ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`}>
-                          {r.isOpen ? "Açık" : "Kapalı"}
-                        </span>
+                        {r.isActive ? (
+                          <span className="text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                            <Power className="w-2.5 h-2.5" /> Aktif
+                          </span>
+                        ) : (
+                          <span className="text-xs bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                            <PowerOff className="w-2.5 h-2.5" /> Pasif
+                          </span>
+                        )}
+                        {r.isActive && (
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${r.isOpen ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                            {r.isOpen ? "Açık" : "Kapalı"}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
@@ -360,6 +437,16 @@ export default function DashboardPage() {
 
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button
+                        onClick={() => setToggleTarget(r)}
+                        title={r.isActive ? "Pasife Al" : "Aktifleştir"}
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${r.isActive ? "hover:bg-orange-50 dark:hover:bg-orange-900/20" : "hover:bg-green-50 dark:hover:bg-green-900/20"}`}
+                      >
+                        {r.isActive
+                          ? <PowerOff className="w-4 h-4 text-orange-400" />
+                          : <Power className="w-4 h-4 text-green-500" />
+                        }
+                      </button>
+                      <button
                         onClick={() => { setEditTarget(r); setShowModal(true); }}
                         title="Düzenle"
                         className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors"
@@ -396,6 +483,14 @@ export default function DashboardPage() {
           restaurant={deleteTarget}
           onClose={() => setDeleteTarget(null)}
           onDeleted={fetchRestaurants}
+        />
+      )}
+
+      {toggleTarget && (
+        <ToggleActiveDialog
+          restaurant={toggleTarget}
+          onClose={() => setToggleTarget(null)}
+          onToggled={fetchRestaurants}
         />
       )}
     </div>
