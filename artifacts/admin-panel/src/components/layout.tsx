@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -61,10 +61,12 @@ const NAV_ENTRIES: NavEntry[] = [
 function NavList({
   location,
   pendingCount,
+  collapsed = false,
   onNavigate,
 }: {
   location: string;
   pendingCount: number;
+  collapsed?: boolean;
   onNavigate?: () => void;
 }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
@@ -79,6 +81,54 @@ function NavList({
 
   const toggleGroup = (label: string) =>
     setOpenGroups(prev => ({ ...prev, [label]: !prev[label] }));
+
+  if (collapsed) {
+    return (
+      <nav className="flex-1 px-2 py-2 flex flex-col gap-0.5 overflow-y-auto items-center">
+        {NAV_ENTRIES.map((entry, idx) => {
+          if (isGroup(entry)) {
+            const anyChildActive = entry.children.some(c => c.href === location);
+            const firstChild = entry.children[0];
+            return (
+              <Link key={`group-${idx}`} href={firstChild.href} onClick={onNavigate}>
+                <div
+                  title={entry.label}
+                  className={`w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-colors ${
+                    anyChildActive
+                      ? "bg-sidebar-accent text-primary"
+                      : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                  }`}
+                >
+                  <entry.icon className="w-5 h-5 flex-shrink-0" />
+                </div>
+              </Link>
+            );
+          }
+          const isActive = location === entry.href;
+          const isPending = entry.href === "/orders" && pendingCount > 0;
+          return (
+            <Link key={entry.href} href={entry.href} onClick={onNavigate}>
+              <div
+                title={entry.label}
+                className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-colors ${
+                  isActive
+                    ? "bg-sidebar-accent text-primary"
+                    : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                }`}
+              >
+                <entry.icon className="w-5 h-5 flex-shrink-0" />
+                {isPending && (
+                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-primary rounded-full flex items-center justify-center text-[9px] text-white font-bold shadow">
+                    {pendingCount > 9 ? "9+" : pendingCount}
+                  </span>
+                )}
+              </div>
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
 
   return (
     <nav className="flex-1 px-3 py-2 flex flex-col gap-0.5 overflow-y-auto">
@@ -194,6 +244,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [soundMuted, setSoundMuted] = useState(() => localStorage.getItem("cd_sound_muted") === "1");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("cd_sidebar_collapsed") === "1");
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
   const [closedUntil, setClosedUntil] = useState<Date | null>(null);
   const [schedulerOverride, setSchedulerOverride] = useState(false);
@@ -228,6 +279,12 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
     const next = !soundMuted;
     setSoundMuted(next);
     localStorage.setItem("cd_sound_muted", next ? "1" : "0");
+  };
+
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    localStorage.setItem("cd_sidebar_collapsed", next ? "1" : "0");
   };
 
   const fetchStatus = () => {
@@ -349,75 +406,126 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row w-full overflow-hidden selection:bg-primary/20">
       {/* ─── DESKTOP SIDEBAR ─── */}
-      <aside className="hidden md:flex w-72 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex-col z-20 shadow-xl">
-        <div className="p-5 border-b border-sidebar-border/50">
-          <div className="flex items-center gap-3 mb-3">
-            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-9 h-9 object-contain flex-shrink-0" />
-            <div>
-              <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">ÇD-GO</h1>
-              <p className="text-[11px] text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
-            </div>
-          </div>
-          {restaurants.length > 0 && (
-            <div ref={restaurantPickerRef} className="relative">
+      <aside
+        className={`hidden md:flex bg-sidebar border-r border-sidebar-border flex-shrink-0 flex-col z-20 shadow-xl transition-all duration-300 ease-in-out ${
+          sidebarCollapsed ? "w-16" : "w-64"
+        }`}
+      >
+        {/* Header */}
+        <div className={`border-b border-sidebar-border/50 flex-shrink-0 ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-2" : "p-5"}`}>
+          {sidebarCollapsed ? (
+            /* Collapsed: just logo + toggle */
+            <>
+              <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-9 h-9 object-contain" />
               <button
-                onClick={() => setShowRestaurantPicker(v => !v)}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-foreground transition-colors text-xs font-medium"
+                onClick={toggleSidebar}
+                title="Menüyü Genişlet"
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors"
               >
-                <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-                <span className="flex-1 text-left truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
-                <ChevronDown className={`w-3 h-3 text-sidebar-foreground/50 transition-transform ${showRestaurantPicker ? "rotate-180" : ""}`} />
+                <PanelLeftOpen className="w-5 h-5" />
               </button>
-              <AnimatePresence>
-                {showRestaurantPicker && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.12 }}
-                    className="absolute left-0 right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden"
+            </>
+          ) : (
+            /* Expanded: full header */
+            <>
+              <div className="flex items-center gap-3 mb-3">
+                <img src={`${import.meta.env.BASE_URL}logo.png`} alt="ÇD Döner GO" className="w-9 h-9 object-contain flex-shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">ÇD-GO</h1>
+                  <p className="text-[11px] text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
+                </div>
+                <button
+                  onClick={toggleSidebar}
+                  title="Menüyü Gizle"
+                  className="w-8 h-8 flex items-center justify-center rounded-xl text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors flex-shrink-0"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+              </div>
+              {restaurants.length > 0 && (
+                <div ref={restaurantPickerRef} className="relative">
+                  <button
+                    onClick={() => setShowRestaurantPicker(v => !v)}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-foreground transition-colors text-xs font-medium"
                   >
-                    {restaurants.map(r => (
-                      <button
-                        key={r.id}
-                        onClick={() => { setRestaurantId(r.id); setShowRestaurantPicker(false); }}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-left hover:bg-muted transition-colors ${r.id === restaurantId ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
+                    <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                    <span className="flex-1 text-left truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
+                    <ChevronDown className={`w-3 h-3 text-sidebar-foreground/50 transition-transform ${showRestaurantPicker ? "rotate-180" : ""}`} />
+                  </button>
+                  <AnimatePresence>
+                    {showRestaurantPicker && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.12 }}
+                        className="absolute left-0 right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden"
                       >
-                        <Store className={`w-3.5 h-3.5 flex-shrink-0 ${r.id === restaurantId ? "text-primary" : "text-muted-foreground"}`} />
-                        <span className="truncate">{r.name}</span>
-                        {r.id === restaurantId && <CheckCircle className="w-3.5 h-3.5 ml-auto flex-shrink-0 text-primary" />}
-                      </button>
-                    ))}
-                    <Link href="/restaurants" onClick={() => setShowRestaurantPicker(false)}>
-                      <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground hover:bg-muted border-t border-border/50 transition-colors">
-                        <Plus className="w-3.5 h-3.5" />
-                        Tüm Restoranları Yönet
-                      </div>
-                    </Link>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+                        {restaurants.map(r => (
+                          <button
+                            key={r.id}
+                            onClick={() => { setRestaurantId(r.id); setShowRestaurantPicker(false); }}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-left hover:bg-muted transition-colors ${r.id === restaurantId ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
+                          >
+                            <Store className={`w-3.5 h-3.5 flex-shrink-0 ${r.id === restaurantId ? "text-primary" : "text-muted-foreground"}`} />
+                            <span className="truncate">{r.name}</span>
+                            {r.id === restaurantId && <CheckCircle className="w-3.5 h-3.5 ml-auto flex-shrink-0 text-primary" />}
+                          </button>
+                        ))}
+                        <Link href="/restaurants" onClick={() => setShowRestaurantPicker(false)}>
+                          <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground hover:bg-muted border-t border-border/50 transition-colors">
+                            <Plus className="w-3.5 h-3.5" />
+                            Tüm Restoranları Yönet
+                          </div>
+                        </Link>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </>
           )}
         </div>
 
-        <NavList location={location} pendingCount={pendingCount} />
+        <NavList location={location} pendingCount={pendingCount} collapsed={sidebarCollapsed} />
 
-        <div className="p-4 mt-auto border-t border-sidebar-border/50 space-y-1.5">
-          <button
-            onClick={() => setShowCustomerQR(true)}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
-          >
-            <Smartphone className="w-4 h-4 flex-shrink-0" />
-            Müşteri Uygulaması Linki
-          </button>
-          <button
-            onClick={onLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors text-sm font-medium"
-          >
-            <LogOut className="w-4 h-4" />
-            Çıkış Yap
-          </button>
+        {/* Footer */}
+        <div className={`mt-auto border-t border-sidebar-border/50 flex-shrink-0 ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-1" : "p-4 space-y-1.5"}`}>
+          {sidebarCollapsed ? (
+            <>
+              <button
+                onClick={() => setShowCustomerQR(true)}
+                title="Müşteri Uygulaması Linki"
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-primary hover:bg-primary/10 transition-colors"
+              >
+                <Smartphone className="w-5 h-5" />
+              </button>
+              <button
+                onClick={onLogout}
+                title="Çıkış Yap"
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors"
+              >
+                <LogOut className="w-5 h-5" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => setShowCustomerQR(true)}
+                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
+              >
+                <Smartphone className="w-4 h-4 flex-shrink-0" />
+                Müşteri Uygulaması Linki
+              </button>
+              <button
+                onClick={onLogout}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors text-sm font-medium"
+              >
+                <LogOut className="w-4 h-4" />
+                Çıkış Yap
+              </button>
+            </>
+          )}
         </div>
       </aside>
 
