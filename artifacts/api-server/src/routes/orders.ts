@@ -289,6 +289,7 @@ router.get("/orders/customer-stats", async (req, res) => {
         AND created_at >= ${sinceStr}::timestamptz
         AND phone_number IS NOT NULL
         AND phone_number != ''
+        AND order_type != 'salon'
       GROUP BY phone_number
       ORDER BY COUNT(*) DESC
     `);
