@@ -27,6 +27,12 @@ import MarqueeText from "@/components/MarqueeText";
 const cdLogoImg = require("../../assets/images/cd-logo.jpeg");
 const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
+function itemImageUrl(objectPath: string | null | undefined): string | null {
+  if (!objectPath) return null;
+  if (objectPath.startsWith("http")) return objectPath;
+  return `${API_BASE}/api/storage${objectPath}`;
+}
+
 function playAlertSound() {
   if (Platform.OS !== "web") return;
   try {
@@ -400,11 +406,19 @@ export default function RestaurantScreen() {
           const qty = getQty(mi.id);
           const price = (mi as any).discountedPrice ?? mi.price;
           const originalPrice = (mi as any).discountedPrice ? mi.price : null;
+          const imgSrc = itemImageUrl((mi as any).imageUrl);
           return (
             <View style={styles.menuCard}>
-              {/* Emoji/ikon placeholder */}
               <View style={styles.menuThumb}>
-                <Text style={styles.menuThumbEmoji}>🍽️</Text>
+                {imgSrc ? (
+                  <Image
+                    source={{ uri: imgSrc }}
+                    style={styles.menuThumbImg}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Text style={styles.menuThumbEmoji}>🍽️</Text>
+                )}
               </View>
 
               <View style={styles.menuInfo}>
@@ -652,13 +666,19 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   menuThumb: {
-    width: 60,
-    height: 60,
+    width: 70,
+    height: 70,
     borderRadius: 14,
     backgroundColor: `${C.tint}12`,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
+    overflow: "hidden",
+  },
+  menuThumbImg: {
+    width: 70,
+    height: 70,
+    borderRadius: 14,
   },
   menuThumbEmoji: { fontSize: 26 },
   menuInfo: { flex: 1 },
