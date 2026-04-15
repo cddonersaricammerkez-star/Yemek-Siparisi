@@ -32,6 +32,7 @@ export default function TableMenu() {
   const [restaurantName, setRestaurantName] = useState("ÇD Döner");
   const [marquee, setMarquee] = useState("");
   const [loading, setLoading] = useState(true);
+  const [tokenValid, setTokenValid] = useState<boolean | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [screen, setScreen] = useState<Screen>("menu");
   const [activeCategory, setActiveCategory] = useState("");
@@ -44,20 +45,27 @@ export default function TableMenu() {
   const categoryRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
-    fetch(`/api/restaurants/${RESTAURANT_ID}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        if (d) {
-          setRestaurantName(d.name ?? "ÇD Döner");
-          if (d.menuItems) setMenuItems(d.menuItems.filter((i: MenuItem) => i.available));
-        }
-        setLoading(false);
-      }).catch(() => setLoading(false));
+    const urlToken = new URLSearchParams(window.location.search).get("t");
 
-    fetch(`/api/marquee-text?restaurantId=${RESTAURANT_ID}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.text) setMarquee(d.text); })
-      .catch(() => {});
+    Promise.all([
+      fetch(`/api/restaurants/${RESTAURANT_ID}`).then(r => r.ok ? r.json() : null),
+      fetch(`/api/restaurants/${RESTAURANT_ID}/qr`).then(r => r.ok ? r.json() : null),
+      fetch(`/api/marquee-text?restaurantId=${RESTAURANT_ID}`).then(r => r.ok ? r.json() : null),
+    ]).then(([restaurant, qrData, marqueeData]) => {
+      if (restaurant) {
+        setRestaurantName(restaurant.name ?? "ÇD Döner");
+        if (restaurant.menuItems) setMenuItems(restaurant.menuItems.filter((i: MenuItem) => i.available));
+      }
+      if (marqueeData?.text) setMarquee(marqueeData.text);
+
+      const serverToken = qrData?.qrToken ?? null;
+      if (!serverToken || urlToken === serverToken) {
+        setTokenValid(true);
+      } else {
+        setTokenValid(false);
+      }
+      setLoading(false);
+    }).catch(() => { setTokenValid(true); setLoading(false); });
   }, []);
 
   const categories = [...new Set(menuItems.map(i => i.category))];
@@ -126,6 +134,19 @@ export default function TableMenu() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="w-10 h-10 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  /* ─── INVALID QR TOKEN ─── */
+  if (tokenValid === false) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6 text-center">
+        <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mb-6">
+          <X className="w-10 h-10 text-red-500" />
+        </div>
+        <h2 className="text-xl font-bold text-foreground mb-2">Geçersiz QR Kod</h2>
+        <p className="text-muted-foreground text-sm">Bu QR kod artık geçerli değil.<br />Lütfen masadaki güncel QR kodu okutun.</p>
       </div>
     );
   }
