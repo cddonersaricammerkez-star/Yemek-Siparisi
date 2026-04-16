@@ -162,19 +162,24 @@ router.get("/orders/super-report", async (req, res) => {
   try {
     const period = (req.query.period as string) || "today";
     const restaurantIdParam = req.query.restaurantId ? parseInt(req.query.restaurantId as string) : null;
+    const dateFromParam = req.query.dateFrom as string | undefined; // "YYYY-MM-DD"
+    const dateToParam   = req.query.dateTo   as string | undefined; // "YYYY-MM-DD" (dahil)
 
     // Dönem aralığı
     let dateStart: Date | null = null;
     let dateEnd: Date | null = null;
     const now = new Date();
     const ist = new Date(now.getTime() + ISTANBUL_OFFSET_MS);
-    if (period === "today") {
+
+    if (dateFromParam && dateToParam) {
+      // Özel tarih aralığı: bitiş günü dahil (o günün sonuna kadar)
+      dateStart = dayRange(dateFromParam).start;
+      dateEnd   = dayRange(dateToParam).end;
+    } else if (period === "today") {
       const today = todayIstanbul();
       const r = dayRange(today);
       dateStart = r.start; dateEnd = r.end;
     } else if (period === "week") {
-      const r = monthRange();
-      // 7 gün geriye
       dateStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
       dateEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     } else if (period === "month") {

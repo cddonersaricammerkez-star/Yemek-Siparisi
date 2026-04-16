@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
 import { logout } from "@/App";
 import { useToast } from "@/hooks/use-toast";
@@ -7,7 +7,8 @@ import {
   PanelLeftClose, PanelLeftOpen, LayoutDashboard,
   BarChart3, RefreshCw, Loader2, TrendingUp, Package,
   Truck, Utensils, Smartphone, AlertTriangle, CheckCircle2,
-  Clock, XCircle, ChevronDown, ChevronUp, ShoppingBag
+  Clock, XCircle, ChevronDown, ChevronUp, ShoppingBag,
+  CalendarDays, Store, Filter
 } from "lucide-react";
 
 const API = "/api";
@@ -15,7 +16,7 @@ const PROD = "yemek-siparisi--cddonersaricamm.replit.app";
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
 const SUPER_HEADER = { "x-super-admin": "true" };
 
-type Period = "today" | "week" | "month" | "year" | "all";
+type Period = "today" | "week" | "month" | "year" | "custom" | "all";
 type Tab = "masa" | "salonPaket" | "musteriApp" | "kurye";
 
 type OrderItem = { name: string; quantity: number; price: number; options?: string[]; note?: string };
@@ -69,80 +70,63 @@ type ReportData = {
 
 const PERIOD_LABELS: Record<Period, string> = {
   today: "Bugün",
-  week: "Bu Hafta (7 Gün)",
+  week: "Son 7 Gün",
   month: "Bu Ay",
   year: "Bu Yıl",
+  custom: "Özel Tarih",
   all: "Tüm Zamanlar",
 };
 
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
-  pending:    { label: "Bekliyor",   cls: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" },
-  preparing:  { label: "Hazırlanıyor", cls: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" },
-  salon_open: { label: "Masa Açık",  cls: "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400" },
-  "on-the-way": { label: "Yolda",   cls: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" },
-  delivered:  { label: "Teslim Edildi", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" },
-  rejected:   { label: "İptal/Red", cls: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" },
+  pending:      { label: "Bekliyor",      cls: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" },
+  preparing:    { label: "Hazırlanıyor",  cls: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" },
+  salon_open:   { label: "Masa Açık",     cls: "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400" },
+  "on-the-way": { label: "Yolda",         cls: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" },
+  delivered:    { label: "Teslim Edildi", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" },
+  rejected:     { label: "İptal/Red",     cls: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" },
 };
 
-const PAY_MAP: Record<string, string> = {
-  cash: "Nakit",
-  card: "Kart",
-  online: "Online",
-};
+const PAY_MAP: Record<string, string> = { cash: "Nakit", card: "Kart", online: "Online" };
 
 function fmtPrice(v: string | number) {
   return Number(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
 }
-
 function fmtDate(d: string | null) {
   if (!d) return "—";
   return new Date(d).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
 
-function StatCard({ icon, label, value, sub, color }: { icon: React.ReactNode; label: string; value: string | number; sub?: string; color: string }) {
+// ─── Stat mini card ─────────────────────────────────────────────────────────
+function MiniStat({ label, value, cls }: { label: string; value: string | number; cls: string }) {
   return (
-    <div className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}>
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground font-medium">{label}</p>
-        <p className="text-xl font-bold text-foreground leading-tight">{value}</p>
-        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
-      </div>
+    <div className={`rounded-xl px-3 py-2 text-center min-w-0 ${cls}`}>
+      <p className="text-lg font-bold leading-tight">{value}</p>
+      <p className="text-xs font-medium opacity-80 leading-tight mt-0.5">{label}</p>
     </div>
   );
 }
 
+// ─── Order row ───────────────────────────────────────────────────────────────
 function OrderRow({ order }: { order: Order }) {
   const [open, setOpen] = useState(false);
   const st = STATUS_MAP[order.status] ?? { label: order.status, cls: "bg-muted text-muted-foreground" };
-  const itemCount = order.items?.reduce((s, i) => s + i.quantity, 0) ?? 0;
 
   return (
     <>
-      <tr
-        className="border-b border-border hover:bg-muted/30 cursor-pointer transition-colors"
-        onClick={() => setOpen(o => !o)}
-      >
-        <td className="px-3 py-3 text-xs text-muted-foreground font-mono">
-          #{order.monthlyNumber ?? order.dailyNumber ?? order.id}
-        </td>
+      <tr className="border-b border-border hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => setOpen(o => !o)}>
+        <td className="px-3 py-3 text-xs text-muted-foreground font-mono">#{order.monthlyNumber ?? order.dailyNumber ?? order.id}</td>
         <td className="px-3 py-3 text-xs text-muted-foreground">{order.restaurantName}</td>
-        <td className="px-3 py-3 text-xs">
-          {order.tableNumber ? `Masa ${order.tableNumber}` : order.phoneNumber || "—"}
-        </td>
+        <td className="px-3 py-3 text-xs">{order.tableNumber ? `Masa ${order.tableNumber}` : order.phoneNumber || "—"}</td>
         <td className="px-3 py-3">
-          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${st.cls}`}>
-            {st.label}
-          </span>
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${st.cls}`}>{st.label}</span>
         </td>
         <td className="px-3 py-3 text-xs text-muted-foreground">{PAY_MAP[order.paymentMethod] ?? order.paymentMethod}</td>
         <td className="px-3 py-3 text-sm font-bold text-foreground">{fmtPrice(order.totalPrice)}</td>
         <td className="px-3 py-3 text-xs text-muted-foreground">{fmtDate(order.createdAt)}</td>
-        <td className="px-3 py-3 text-muted-foreground">
-          {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-        </td>
+        <td className="px-3 py-3 text-muted-foreground">{open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}</td>
       </tr>
       {open && (
         <tr className="bg-muted/20 border-b border-border">
@@ -178,43 +162,36 @@ function OrderRow({ order }: { order: Order }) {
   );
 }
 
-function CategorySection({ data, tab }: { data: CategoryData; tab: Tab }) {
+// ─── Category Section ────────────────────────────────────────────────────────
+function CategorySection({ data }: { data: CategoryData }) {
   const [showAll, setShowAll] = useState(false);
   const { stats, orders } = data;
   const visible = showAll ? orders : orders.slice(0, 50);
-
-  const icons: Record<Tab, React.ReactNode> = {
-    masa: <Utensils className="w-5 h-5" />,
-    salonPaket: <ShoppingBag className="w-5 h-5" />,
-    musteriApp: <Smartphone className="w-5 h-5" />,
-    kurye: <Truck className="w-5 h-5" />,
-  };
-
-  const deliveryRate = stats.total > 0 ? Math.round((stats.delivered / stats.total) * 100) : 0;
+  const delivRate = stats.total > 0 ? Math.round((stats.delivered / stats.total) * 100) : 0;
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <StatCard icon={<TrendingUp className="w-5 h-5" />}  label="Toplam Sipariş" value={stats.total}      color="bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400" />
-        <StatCard icon={<CheckCircle2 className="w-5 h-5" />} label="Teslim Edildi"  value={stats.delivered}  color="bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400" />
-        <StatCard icon={<XCircle className="w-5 h-5" />}     label="İptal / Red"    value={stats.rejected}   color="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400" />
-        <StatCard icon={<Clock className="w-5 h-5" />}       label="Aktif"          value={stats.active}     color="bg-yellow-100 text-yellow-600 dark:bg-yellow-900/30 dark:text-yellow-400" />
-        <StatCard icon={<TrendingUp className="w-5 h-5" />}  label="Teslim Cirosu"  value={fmtPrice(stats.revenue)}     sub={`${deliveryRate}% teslim oranı`} color="bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400" />
-        <StatCard icon={<Package className="w-5 h-5" />}     label="Toplam Ciro"   value={fmtPrice(stats.totalRevenue)} sub="iptaller dahil" color="bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400" />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <MiniStat label="Toplam"         value={stats.total}              cls="bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300" />
+        <MiniStat label="Teslim Edildi"  value={stats.delivered}          cls="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300" />
+        <MiniStat label="İptal / Red"    value={stats.rejected}           cls="bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300" />
+        <MiniStat label="Aktif"          value={stats.active}             cls="bg-yellow-50 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300" />
+        <MiniStat label={`Teslim Cirosu (${delivRate}%)`} value={fmtPrice(stats.revenue)}     cls="bg-purple-50 text-purple-700 dark:bg-purple-900/20 dark:text-purple-300" />
+        <MiniStat label="Tüm Ciro"       value={fmtPrice(stats.totalRevenue)} cls="bg-orange-50 text-orange-700 dark:bg-orange-900/20 dark:text-orange-300" />
       </div>
 
       {orders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
           <AlertTriangle className="w-8 h-8 opacity-40" />
-          <p className="text-sm">Bu dönem için kayıt bulunamadı</p>
+          <p className="text-sm">Bu filtre için kayıt bulunamadı</p>
         </div>
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-            <p className="text-sm font-semibold text-foreground">{stats.total} sipariş listeleniyor</p>
+            <p className="text-sm font-semibold text-foreground">{stats.total} sipariş</p>
             {orders.length > 50 && (
-              <button onClick={() => setShowAll(v => !v)} className="text-xs text-primary hover:underline">
-                {showAll ? "Az göster" : `Tümünü göster (${orders.length})`}
+              <button onClick={() => setShowAll(v => !v)} className="text-xs text-primary hover:underline font-medium">
+                {showAll ? "İlk 50'yi göster" : `Tümünü göster (${orders.length})`}
               </button>
             )}
           </div>
@@ -224,7 +201,7 @@ function CategorySection({ data, tab }: { data: CategoryData; tab: Tab }) {
                 <tr className="bg-muted/40 text-muted-foreground text-xs">
                   <th className="px-3 py-2.5 text-left font-semibold">No</th>
                   <th className="px-3 py-2.5 text-left font-semibold">Restoran</th>
-                  <th className="px-3 py-2.5 text-left font-semibold">Müşteri</th>
+                  <th className="px-3 py-2.5 text-left font-semibold">Müşteri / Masa</th>
                   <th className="px-3 py-2.5 text-left font-semibold">Durum</th>
                   <th className="px-3 py-2.5 text-left font-semibold">Ödeme</th>
                   <th className="px-3 py-2.5 text-left font-semibold">Tutar</th>
@@ -232,9 +209,7 @@ function CategorySection({ data, tab }: { data: CategoryData; tab: Tab }) {
                   <th className="px-3 py-2.5"></th>
                 </tr>
               </thead>
-              <tbody>
-                {visible.map(o => <OrderRow key={o.id} order={o} />)}
-              </tbody>
+              <tbody>{visible.map(o => <OrderRow key={o.id} order={o} />)}</tbody>
             </table>
           </div>
         </div>
@@ -243,12 +218,97 @@ function CategorySection({ data, tab }: { data: CategoryData; tab: Tab }) {
   );
 }
 
+// ─── Genel Özet Tablosu ──────────────────────────────────────────────────────
+function SummaryTable({ data, onTabClick }: { data: ReportData; onTabClick: (t: Tab) => void }) {
+  const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
+    { key: "masa",       label: "Masa Müşterileri",  icon: <Utensils className="w-4 h-4" /> },
+    { key: "salonPaket", label: "Salon Paket",        icon: <ShoppingBag className="w-4 h-4" /> },
+    { key: "musteriApp", label: "Müşteri Uygulaması", icon: <Smartphone className="w-4 h-4" /> },
+    { key: "kurye",      label: "Kurye Teslimatı",    icon: <Truck className="w-4 h-4" /> },
+  ];
+
+  // Genel toplam
+  const allOrders = [
+    ...data.masa.orders,
+    ...data.salonPaket.orders,
+    // musteriApp ve kurye overlap, sadece musteriApp kullan (kurye zaten bu içinde)
+    ...data.musteriApp.orders,
+  ];
+  const grandTotal = data.masa.stats.total + data.salonPaket.stats.total + data.musteriApp.stats.total;
+  const grandDelivered = data.masa.stats.delivered + data.salonPaket.stats.delivered + data.musteriApp.stats.delivered;
+  const grandRejected = data.masa.stats.rejected + data.salonPaket.stats.rejected + data.musteriApp.stats.rejected;
+  const grandActive = data.masa.stats.active + data.salonPaket.stats.active + data.musteriApp.stats.active;
+  const grandRevenue = data.masa.stats.revenue + data.salonPaket.stats.revenue + data.musteriApp.stats.revenue;
+  const grandTotal2 = data.masa.stats.totalRevenue + data.salonPaket.stats.totalRevenue + data.musteriApp.stats.totalRevenue;
+
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden mb-6">
+      <div className="px-4 py-3 border-b border-border bg-muted/30">
+        <p className="text-sm font-bold text-foreground">Genel Özet</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-muted/40 text-muted-foreground text-xs border-b border-border">
+              <th className="px-4 py-2.5 text-left font-semibold">Kategori</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Toplam</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Teslim</th>
+              <th className="px-4 py-2.5 text-right font-semibold">İptal/Red</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Aktif</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Teslim Cirosu</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Tüm Ciro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tabs.map(t => {
+              const s = data[t.key].stats;
+              return (
+                <tr key={t.key} onClick={() => onTabClick(t.key)} className="border-b border-border hover:bg-muted/20 cursor-pointer transition-colors">
+                  <td className="px-4 py-3">
+                    <span className="flex items-center gap-2 font-medium text-foreground">
+                      <span className="text-muted-foreground">{t.icon}</span>
+                      {t.label}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-foreground">{s.total}</td>
+                  <td className="px-4 py-3 text-right text-emerald-600 font-semibold">{s.delivered}</td>
+                  <td className="px-4 py-3 text-right text-red-500 font-semibold">{s.rejected}</td>
+                  <td className="px-4 py-3 text-right text-yellow-600 font-semibold">{s.active}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-foreground">{fmtPrice(s.revenue)}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-muted-foreground">{fmtPrice(s.totalRevenue)}</td>
+                </tr>
+              );
+            })}
+            {/* Genel toplam (masa + salonPaket + musteriApp) */}
+            <tr className="bg-muted/30 font-bold border-t-2 border-border">
+              <td className="px-4 py-3 text-foreground text-sm">TOPLAM (Kurye hariç çift sayım)</td>
+              <td className="px-4 py-3 text-right text-foreground">{grandTotal}</td>
+              <td className="px-4 py-3 text-right text-emerald-600">{grandDelivered}</td>
+              <td className="px-4 py-3 text-right text-red-500">{grandRejected}</td>
+              <td className="px-4 py-3 text-right text-yellow-600">{grandActive}</td>
+              <td className="px-4 py-3 text-right text-foreground">{fmtPrice(grandRevenue)}</td>
+              <td className="px-4 py-3 text-right text-muted-foreground">{fmtPrice(grandTotal2)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ─── Ana Sayfa ───────────────────────────────────────────────────────────────
 export default function ReportsPage() {
   const [, navigate] = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+
+  // Filtre state
   const [period, setPeriod] = useState<Period>("today");
   const [restaurantId, setRestaurantId] = useState<string>("all");
+  const [dateFrom, setDateFrom] = useState(todayStr());
+  const [dateTo, setDateTo] = useState(todayStr());
   const [activeTab, setActiveTab] = useState<Tab>("masa");
+
+  // Data
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
@@ -257,15 +317,21 @@ export default function ReportsPage() {
     setCollapsed(prev => { const next = !prev; localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0"); return next; });
   };
 
-  const fetchReport = useCallback(async (p: Period, rId: string) => {
+  const fetchReport = useCallback(async (p: Period, rId: string, dFrom: string, dTo: string) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ period: p });
+      const params = new URLSearchParams();
+      if (p === "custom") {
+        params.set("dateFrom", dFrom);
+        params.set("dateTo", dTo);
+        params.set("period", "all"); // period ignored but required
+      } else {
+        params.set("period", p);
+      }
       if (rId !== "all") params.set("restaurantId", rId);
       const res = await fetch(`${API}/orders/super-report?${params}`, { headers: SUPER_HEADER });
       if (!res.ok) throw new Error("Sunucu hatası");
-      const json = await res.json();
-      setData(json);
+      setData(await res.json());
     } catch {
       toast({ title: "Rapor yüklenemedi", variant: "destructive" });
     } finally {
@@ -273,16 +339,25 @@ export default function ReportsPage() {
     }
   }, []);
 
-  useEffect(() => { fetchReport(period, restaurantId); }, [period, restaurantId, fetchReport]);
+  useEffect(() => {
+    if (period === "custom" && (!dateFrom || !dateTo)) return;
+    fetchReport(period, restaurantId, dateFrom, dateTo);
+  }, [period, restaurantId, fetchReport]);
+
+  // Özel tarih için manuel uygula
+  const applyCustom = () => {
+    if (!dateFrom || !dateTo) return;
+    fetchReport("custom", restaurantId, dateFrom, dateTo);
+  };
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode; color: string }[] = [
-    { key: "masa",       label: "Masa Müşterileri",           icon: <Utensils className="w-4 h-4" />,    color: "text-teal-600" },
-    { key: "salonPaket", label: "Salon Paket",                icon: <ShoppingBag className="w-4 h-4" />, color: "text-blue-600" },
-    { key: "musteriApp", label: "Müşteri Uygulaması",         icon: <Smartphone className="w-4 h-4" />,  color: "text-purple-600" },
-    { key: "kurye",      label: "Kurye Teslimatları",          icon: <Truck className="w-4 h-4" />,       color: "text-orange-600" },
+    { key: "masa",       label: "Masa",              icon: <Utensils className="w-4 h-4" />,    color: "text-teal-600" },
+    { key: "salonPaket", label: "Salon Paket",        icon: <ShoppingBag className="w-4 h-4" />, color: "text-blue-600" },
+    { key: "musteriApp", label: "Müşteri Uyg.",       icon: <Smartphone className="w-4 h-4" />,  color: "text-purple-600" },
+    { key: "kurye",      label: "Kurye",              icon: <Truck className="w-4 h-4" />,       color: "text-orange-600" },
   ];
 
-  const activeData = data ? data[activeTab] : null;
+  const inputCls = "px-3 py-1.5 rounded-xl border border-border bg-card text-sm text-foreground font-medium focus:outline-none focus:ring-2 focus:ring-primary/40";
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -292,38 +367,28 @@ export default function ReportsPage() {
           <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
             <ShieldCheck className="w-5 h-5 text-white" />
           </div>
-          {!collapsed && (
-            <div className="flex-1 min-w-0">
-              <p className="text-white font-bold text-sm leading-tight">Administrator</p>
-              <p className="text-slate-400 text-xs">muratsen</p>
-            </div>
-          )}
+          {!collapsed && (<div className="flex-1 min-w-0"><p className="text-white font-bold text-sm leading-tight">Administrator</p><p className="text-slate-400 text-xs">muratsen</p></div>)}
           <button onClick={toggleSidebar} className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-sidebar-accent transition-colors flex-shrink-0" title={collapsed ? "Menüyü Aç" : "Menüyü Kapat"}>
             {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
           </button>
         </div>
         <nav className="flex-1 px-2 py-4 space-y-1">
           <div onClick={() => navigate("/")} title="Restoranlar" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && "Restoranlar"}
+            <LayoutDashboard className="w-4 h-4 flex-shrink-0" />{!collapsed && "Restoranlar"}
           </div>
           <div title="Raporlar" className={`flex items-center rounded-xl bg-sidebar-accent text-white text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <BarChart3 className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && "Raporlar"}
+            <BarChart3 className="w-4 h-4 flex-shrink-0" />{!collapsed && "Raporlar"}
           </div>
           <div onClick={() => navigate("/settings")} title="Ayarlar" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <Settings className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && "Ayarlar"}
+            <Settings className="w-4 h-4 flex-shrink-0" />{!collapsed && "Ayarlar"}
           </div>
           <a href={`https://${PROD}`} target="_blank" rel="noopener noreferrer" title="Canlı Site" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all no-underline ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <Globe className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
+            <Globe className="w-4 h-4 flex-shrink-0" />{!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
           </a>
         </nav>
         <div className="px-2 py-4 border-t border-sidebar-border">
           <button onClick={() => { logout(); navigate("/login"); }} title="Çıkış Yap" className={`w-full flex items-center rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <LogOut className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && "Çıkış Yap"}
+            <LogOut className="w-4 h-4 flex-shrink-0" />{!collapsed && "Çıkış Yap"}
           </button>
         </div>
       </aside>
@@ -331,87 +396,105 @@ export default function ReportsPage() {
       {/* Main */}
       <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 p-6 transition-all duration-300 min-w-0`}>
         <div className="max-w-7xl mx-auto">
+
           {/* Header */}
-          <div className="flex items-start justify-between mb-6 flex-wrap gap-4">
+          <div className="flex items-start justify-between mb-5 flex-wrap gap-3">
             <div>
-              <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart3 className="w-6 h-6 text-primary" /> Sipariş Raporları</h1>
-              <p className="text-muted-foreground text-sm mt-1">Tüm restoranların sipariş verileri — yalnızca administrator erişimi</p>
+              <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart3 className="w-6 h-6 text-primary" />Sipariş Raporları</h1>
+              <p className="text-muted-foreground text-sm mt-0.5">Tüm restoranların sipariş verileri — yalnızca administrator erişimi</p>
             </div>
-            <button onClick={() => fetchReport(period, restaurantId)} disabled={loading} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted hover:bg-muted/70 text-sm font-semibold transition-colors disabled:opacity-60">
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-              Yenile
+            <button onClick={() => fetchReport(period, restaurantId, dateFrom, dateTo)} disabled={loading} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted hover:bg-muted/70 text-sm font-semibold transition-colors disabled:opacity-60">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}Yenile
             </button>
           </div>
 
-          {/* Filters */}
-          <div className="flex flex-wrap gap-3 mb-6">
-            {/* Period */}
-            <div className="flex bg-muted rounded-xl p-1 gap-1 flex-wrap">
-              {(Object.keys(PERIOD_LABELS) as Period[]).map(p => (
-                <button
-                  key={p}
-                  onClick={() => setPeriod(p)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${period === p ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  {PERIOD_LABELS[p]}
-                </button>
-              ))}
+          {/* ── FİLTRELER ─────────────────────────────────────────── */}
+          <div className="bg-card border border-border rounded-2xl p-4 mb-6 space-y-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Filter className="w-4 h-4 text-primary" />Filtreler
             </div>
-            {/* Restaurant filter */}
-            {data && data.restaurants.length > 1 && (
-              <select
-                value={restaurantId}
-                onChange={e => setRestaurantId(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-border bg-card text-sm text-foreground font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
-              >
-                <option value="all">Tüm Restoranlar</option>
-                {data.restaurants.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
-              </select>
+
+            {/* Satır 1: Restoran + Dönem */}
+            <div className="flex flex-wrap gap-3 items-center">
+              {/* Restoran */}
+              <div className="flex items-center gap-2">
+                <Store className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <select
+                  value={restaurantId}
+                  onChange={e => setRestaurantId(e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="all">Tüm Restoranlar</option>
+                  {data?.restaurants.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
+                </select>
+              </div>
+
+              {/* Dönem seçici */}
+              <div className="flex bg-muted rounded-xl p-1 gap-1 flex-wrap">
+                {(Object.keys(PERIOD_LABELS) as Period[]).map(p => (
+                  <button
+                    key={p}
+                    onClick={() => setPeriod(p)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${period === p ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {p === "custom" ? <><CalendarDays className="w-3 h-3 inline mr-1" />{PERIOD_LABELS[p]}</> : PERIOD_LABELS[p]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Özel tarih aralığı */}
+            {period === "custom" && (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Başlangıç</label>
+                  <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className={inputCls} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Bitiş</label>
+                  <input type="date" value={dateTo} min={dateFrom} onChange={e => setDateTo(e.target.value)} className={inputCls} />
+                </div>
+                <button
+                  onClick={applyCustom}
+                  disabled={!dateFrom || !dateTo || loading}
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                >
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <BarChart3 className="w-4 h-4" />}
+                  Uygula
+                </button>
+              </div>
             )}
           </div>
 
-          {/* Overall summary */}
-          {data && !loading && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-              {tabs.map(t => {
-                const s = data[t.key].stats;
-                return (
-                  <div key={t.key} onClick={() => setActiveTab(t.key)} className={`bg-card border rounded-2xl p-4 cursor-pointer transition-all hover:shadow-md ${activeTab === t.key ? "border-primary shadow-sm" : "border-border"}`}>
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className={t.color}>{t.icon}</span>
-                      <span className="text-xs font-semibold text-foreground">{t.label}</span>
-                    </div>
-                    <p className="text-2xl font-bold text-foreground">{s.total}</p>
-                    <p className="text-xs text-muted-foreground">{fmtPrice(s.revenue)} gelir</p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Tab selector */}
-          <div className="flex gap-2 mb-5 border-b border-border pb-3 flex-wrap">
-            {tabs.map(t => (
-              <button
-                key={t.key}
-                onClick={() => setActiveTab(t.key)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === t.key ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/70"}`}
-              >
-                {t.icon}
-                {t.label}
-                {data && <span className={`text-xs font-bold ml-1 ${activeTab === t.key ? "opacity-80" : ""}`}>({data[t.key].stats.total})</span>}
-              </button>
-            ))}
-          </div>
-
-          {/* Content */}
+          {/* ── Yükleniyor ────────────────────────────────────────── */}
           {loading && (
             <div className="flex items-center justify-center py-24">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
           )}
-          {!loading && activeData && (
-            <CategorySection data={activeData} tab={activeTab} />
+
+          {/* ── İçerik ────────────────────────────────────────────── */}
+          {!loading && data && (
+            <>
+              {/* Özet tablo */}
+              <SummaryTable data={data} onTabClick={t => setActiveTab(t)} />
+
+              {/* Sekme detayı */}
+              <div className="flex gap-2 mb-5 flex-wrap">
+                {tabs.map(t => (
+                  <button
+                    key={t.key}
+                    onClick={() => setActiveTab(t.key)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === t.key ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/70"}`}
+                  >
+                    {t.icon}{t.label}
+                    <span className={`text-xs font-bold ml-0.5 ${activeTab === t.key ? "opacity-80" : ""}`}>({data[t.key].stats.total})</span>
+                  </button>
+                ))}
+              </div>
+
+              <CategorySection data={data[activeTab]} />
+            </>
           )}
         </div>
       </main>
