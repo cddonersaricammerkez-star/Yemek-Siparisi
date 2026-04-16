@@ -25,6 +25,7 @@ type Restaurant = {
   phone2: string | null;
   address: string | null;
   authorizedName: string | null;
+  tcNumber: string | null;
   ownerPhone: string | null;
   taxNumber: string | null;
   createdAt: string;
@@ -38,11 +39,12 @@ type FormData = {
   phone1: string;
   phone2: string;
   authorizedName: string;
+  tcNumber: string;
   ownerPhone: string;
   taxNumber: string;
 };
 
-const EMPTY: FormData = { name: "", category: "Döner", description: "", address: "", phone1: "", phone2: "", authorizedName: "", ownerPhone: "", taxNumber: "" };
+const EMPTY: FormData = { name: "", category: "Döner", description: "", address: "", phone1: "", phone2: "", authorizedName: "", tcNumber: "", ownerPhone: "", taxNumber: "" };
 
 function RestaurantModal({
   mode,
@@ -57,7 +59,7 @@ function RestaurantModal({
 }) {
   const [form, setForm] = useState<FormData>(
     initial
-      ? { name: initial.name, category: initial.category, description: initial.description ?? "", address: initial.address ?? "", phone1: initial.phone1 ?? "", phone2: initial.phone2 ?? "", authorizedName: initial.authorizedName ?? "", ownerPhone: initial.ownerPhone ?? "", taxNumber: initial.taxNumber ?? "" }
+      ? { name: initial.name, category: initial.category, description: initial.description ?? "", address: initial.address ?? "", phone1: initial.phone1 ?? "", phone2: initial.phone2 ?? "", authorizedName: initial.authorizedName ?? "", tcNumber: initial.tcNumber ?? "", ownerPhone: initial.ownerPhone ?? "", taxNumber: initial.taxNumber ?? "" }
       : { ...EMPTY }
   );
   const [saving, setSaving] = useState(false);
@@ -128,12 +130,18 @@ function RestaurantModal({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">İşletme Sahibi Tlf No</label>
-              <input {...field("ownerPhone")} placeholder="0532 111 22 33" className={inputCls} />
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">TC Kimlik No</label>
+              <input {...field("tcNumber")} placeholder="12345678901" maxLength={11} className={inputCls} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">İşletme Vergi No</label>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Vergi No</label>
               <input {...field("taxNumber")} placeholder="1234567890" className={inputCls} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">İşletme Sahibi Tlf No</label>
+              <input {...field("ownerPhone")} placeholder="0532 111 22 33" className={inputCls} />
             </div>
           </div>
         </div>

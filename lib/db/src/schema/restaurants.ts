@@ -25,6 +25,7 @@ export const restaurantsTable = pgTable("restaurants", {
   phone1: text("phone1"),
   phone2: text("phone2"),
   authorizedName: text("authorized_name"),
+  tcNumber: text("tc_number"),
   ownerPhone: text("owner_phone"),
   taxNumber: text("tax_number"),
   address: text("address"),

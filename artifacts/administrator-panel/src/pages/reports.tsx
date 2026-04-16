@@ -34,7 +34,7 @@ type Stats = { total: number; delivered: number; rejected: number; active: numbe
 type CategoryData = { stats: Stats; orders: Order[] };
 type ReportData = {
   period: string; restaurantId: number | null;
-  restaurants: { id: number; name: string; authorizedName: string | null }[];
+  restaurants: { id: number; name: string; authorizedName: string | null; tcNumber: string | null; taxNumber: string | null }[];
   masa: CategoryData; salonPaket: CategoryData; musteriApp: CategoryData; kurye: CategoryData;
 };
 
@@ -237,10 +237,12 @@ function SummaryTable({ data, onTabClick }: { data: ReportData; onTabClick?: (t:
 }
 
 // ─── Print-only report (all orders, no 50 limit) ─────────────────────────────
-function PrintReport({ data, restaurantLabel, authorizedLabel, periodLabel }: {
+function PrintReport({ data, restaurantLabel, authorizedLabel, tcNumber, taxNumber, periodLabel }: {
   data: ReportData;
   restaurantLabel: string;
   authorizedLabel: string;
+  tcNumber: string;
+  taxNumber: string;
   periodLabel: string;
 }) {
   const categories: { key: Tab; label: string }[] = [
@@ -259,7 +261,14 @@ function PrintReport({ data, restaurantLabel, authorizedLabel, periodLabel }: {
             {authorizedLabel && (
               <div style={{ fontSize: 18, fontWeight: 700, color: "#FF5722", lineHeight: 1.2 }}>{authorizedLabel}</div>
             )}
-            <div style={{ fontSize: authorizedLabel ? 13 : 18, fontWeight: authorizedLabel ? 600 : 700, color: authorizedLabel ? "#333" : "#FF5722", marginTop: authorizedLabel ? 2 : 0 }}>{restaurantLabel}</div>
+            {authorizedLabel && (tcNumber || taxNumber) && (
+              <div style={{ fontSize: 11, color: "#555", marginTop: 2, lineHeight: 1.6 }}>
+                {tcNumber && <span>TC: <strong>{tcNumber}</strong></span>}
+                {tcNumber && taxNumber && <span style={{ margin: "0 6px" }}>·</span>}
+                {taxNumber && <span>Vergi No: <strong>{taxNumber}</strong></span>}
+              </div>
+            )}
+            <div style={{ fontSize: authorizedLabel ? 13 : 18, fontWeight: authorizedLabel ? 600 : 700, color: authorizedLabel ? "#333" : "#FF5722", marginTop: authorizedLabel ? 4 : 0 }}>{restaurantLabel}</div>
             <div style={{ fontSize: 11, color: "#777", marginTop: 5 }}>
               <strong>Dönem:</strong> {periodLabel} &nbsp;|&nbsp;
               <strong>Oluşturulma:</strong> {new Date().toLocaleString("tr-TR")}
@@ -462,6 +471,8 @@ export default function ReportsPage() {
   const selectedRestaurant = restaurantId === "all" ? null : data?.restaurants.find(r => String(r.id) === restaurantId);
   const restaurantLabel = restaurantId === "all" ? "Tüm Restoranlar" : selectedRestaurant?.name ?? restaurantId;
   const authorizedLabel = selectedRestaurant?.authorizedName ?? "";
+  const tcNumberLabel = selectedRestaurant?.tcNumber ?? "";
+  const taxNumberLabel = selectedRestaurant?.taxNumber ?? "";
 
   const periodLabel = period === "custom"
     ? `${dateFrom} – ${dateTo}`
@@ -481,7 +492,7 @@ export default function ReportsPage() {
 
       {/* ── Print-only view ────────────────────────────────────── */}
       <div className="print-only p-0">
-        {data && <PrintReport data={data} restaurantLabel={restaurantLabel} authorizedLabel={authorizedLabel} periodLabel={periodLabel} />}
+        {data && <PrintReport data={data} restaurantLabel={restaurantLabel} authorizedLabel={authorizedLabel} tcNumber={tcNumberLabel} taxNumber={taxNumberLabel} periodLabel={periodLabel} />}
       </div>
 
       {/* ── Sidebar ─────────────────────────────────────────────── */}
