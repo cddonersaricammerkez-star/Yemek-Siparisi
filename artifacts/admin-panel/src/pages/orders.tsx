@@ -1056,7 +1056,7 @@ export default function Orders() {
 </style></head><body>
 <div class="center">
   <div class="title">${ps.title}</div>
-  ${ps.showDetails !== false ? `
+  ${((order as any).orderType === "salon" ? (ps.showDetailsOrdersMgmt !== false) : (ps.showDetailsDelivery !== false)) ? `
   <div class="subtitle">${ps.subtitle}</div>
   <div class="header-addr">${ps.address1}</div>
   <div class="header-addr">${ps.address2}</div>

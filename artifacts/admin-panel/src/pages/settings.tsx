@@ -28,7 +28,9 @@ export type PrinterSettings = {
   paperWidth: "58mm" | "80mm";
   fontSize: "small" | "medium" | "large";
   printerEnabled: boolean;
-  showDetails: boolean;
+  showDetailsDelivery: boolean;
+  showDetailsSalon: boolean;
+  showDetailsOrdersMgmt: boolean;
 };
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   title: "ÇD DÖNER",
@@ -40,7 +42,9 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   paperWidth: "80mm",
   fontSize: "medium",
   printerEnabled: true,
-  showDetails: true,
+  showDetailsDelivery: true,
+  showDetailsSalon: true,
+  showDetailsOrdersMgmt: true,
 };
 export function loadPrinterSettings(): PrinterSettings {
   try {
@@ -2000,6 +2004,24 @@ function UrunOpsiyonlariSection() {
 }
 
 // ─── Adisyon Ayarları Section ─────────────────────────────────────────────────
+function ToggleRow({ label, description, value, onChange }: { label: string; description: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4 bg-secondary/40 rounded-xl px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">{value ? "Aktif — adres & telefon yazdırılır" : "Pasif — yalnızca işyeri adı yazdırılır"}</p>
+      </div>
+      <button
+        onClick={() => onChange(!value)}
+        className={`relative w-12 h-6 rounded-full transition-colors flex-shrink-0 ${value ? "bg-emerald-500" : "bg-muted-foreground/30"}`}
+      >
+        <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${value ? "translate-x-6" : "translate-x-0"}`} />
+      </button>
+      <span className={`text-xs font-bold flex-shrink-0 w-10 text-right ${value ? "text-emerald-600" : "text-muted-foreground"}`}>{value ? "Açık" : "Kapalı"}</span>
+    </div>
+  );
+}
+
 function AdisyonAyarlariSection() {
   const { toast } = useToast();
   const ps = loadPrinterSettings();
@@ -2007,13 +2029,24 @@ function AdisyonAyarlariSection() {
   const [address1, setAddress1] = useState(ps.address1);
   const [address2, setAddress2] = useState(ps.address2);
   const [phone, setPhone] = useState(ps.phone);
-  const [showDetails, setShowDetails] = useState(ps.showDetails ?? true);
+  const [showDetailsDelivery, setShowDetailsDelivery] = useState(ps.showDetailsDelivery ?? true);
+  const [showDetailsSalon, setShowDetailsSalon] = useState(ps.showDetailsSalon ?? true);
+  const [showDetailsOrdersMgmt, setShowDetailsOrdersMgmt] = useState(ps.showDetailsOrdersMgmt ?? true);
   const [saving, setSaving] = useState(false);
 
   const handleSave = () => {
     setSaving(true);
     const current = loadPrinterSettings();
-    const updated: PrinterSettings = { ...current, title: title.trim() || current.title, address1: address1.trim(), address2: address2.trim(), phone: phone.trim(), showDetails };
+    const updated: PrinterSettings = {
+      ...current,
+      title: title.trim() || current.title,
+      address1: address1.trim(),
+      address2: address2.trim(),
+      phone: phone.trim(),
+      showDetailsDelivery,
+      showDetailsSalon,
+      showDetailsOrdersMgmt,
+    };
     localStorage.setItem(PRINTER_SETTINGS_KEY, JSON.stringify(updated));
     setTimeout(() => { setSaving(false); toast({ title: "Adisyon ayarları kaydedildi ✓" }); }, 300);
   };
@@ -2026,28 +2059,12 @@ function AdisyonAyarlariSection() {
         </div>
         <div>
           <h3 className="font-bold text-lg text-foreground">Adisyon Ayarları</h3>
-          <p className="text-sm text-muted-foreground mt-1">Yazdırılan adisyonda görünen işyeri bilgileri.</p>
+          <p className="text-sm text-muted-foreground mt-1">Yazdırılan adisyonda görünen işyeri bilgileri ve adisyon türüne göre adres/telefon gösterimi.</p>
         </div>
       </div>
 
-      {/* Detay Göster / Gizle Toggle */}
-      <div className="flex items-center justify-between gap-4 bg-secondary/40 rounded-xl px-4 py-3 mb-5">
-        <div>
-          <p className="text-sm font-semibold text-foreground">Adres & Telefon Bilgileri</p>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {showDetails ? "Aktif — adisyonda işyeri adı, adres ve telefon yazdırılır." : "Pasif — adisyonda yalnızca işyeri adı yazdırılır."}
-          </p>
-        </div>
-        <button
-          onClick={() => setShowDetails(v => !v)}
-          className={`relative w-12 h-6 rounded-full transition-colors flex-shrink-0 ${showDetails ? "bg-emerald-500" : "bg-muted-foreground/30"}`}
-        >
-          <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${showDetails ? "translate-x-6" : "translate-x-0"}`} />
-        </button>
-      </div>
-
-      {/* Alanlar */}
-      <div className="space-y-4 mb-5">
+      {/* İşyeri Bilgileri */}
+      <div className="space-y-4 mb-6">
         <div>
           <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">İşyeri Adı</label>
           <input
@@ -2057,49 +2074,58 @@ function AdisyonAyarlariSection() {
             className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
           />
         </div>
-        <div className={`space-y-3 transition-opacity ${showDetails ? "opacity-100" : "opacity-40 pointer-events-none"}`}>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Adres Satır 1</label>
-            <input
-              value={address1}
-              onChange={e => setAddress1(e.target.value)}
-              placeholder="Gültepe Mah. Elifsu Uludağ Cad. No:128"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Adres Satır 2</label>
-            <input
-              value={address2}
-              onChange={e => setAddress2(e.target.value)}
-              placeholder="Sarıçam / ADANA"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Telefon</label>
-            <input
-              value={phone}
-              onChange={e => setPhone(e.target.value)}
-              placeholder="0322 351 90 00 · 0537 458 90 00"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
-            />
-          </div>
+        <div>
+          <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Adres Satır 1</label>
+          <input
+            value={address1}
+            onChange={e => setAddress1(e.target.value)}
+            placeholder="Gültepe Mah. Elifsu Uludağ Cad. No:128"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Adres Satır 2</label>
+          <input
+            value={address2}
+            onChange={e => setAddress2(e.target.value)}
+            placeholder="Sarıçam / ADANA"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Telefon</label>
+          <input
+            value={phone}
+            onChange={e => setPhone(e.target.value)}
+            placeholder="0322 351 90 00 · 0537 458 90 00"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
+          />
         </div>
       </div>
 
-      {/* Önizleme */}
-      <div className="bg-white dark:bg-zinc-900 border border-dashed border-border rounded-xl p-4 mb-5 font-mono text-xs text-center space-y-0.5 text-black dark:text-white">
-        <div className="font-black text-base tracking-widest">{title || "İŞYERİ ADI"}</div>
-        {showDetails && (
-          <>
-            <div className="text-xs">{address1 || "Adres Satır 1"}</div>
-            <div className="text-xs">{address2 || "Adres Satır 2"}</div>
-            <div className="font-bold text-xs">{phone || "Telefon"}</div>
-          </>
-        )}
-        <div className="border-t border-dashed border-zinc-400 my-1 pt-1 text-zinc-400">· · · ·</div>
-        <div className="text-zinc-400 text-[10px]">Adisyon önizleme</div>
+      {/* Adisyon Türü Toggleları */}
+      <div className="mb-5">
+        <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Adisyon Türüne Göre Adres & Telefon Gösterimi</p>
+        <div className="space-y-2">
+          <ToggleRow
+            label="Paket Sipariş Adisyonu"
+            description=""
+            value={showDetailsDelivery}
+            onChange={setShowDetailsDelivery}
+          />
+          <ToggleRow
+            label="Salon Siparişi Adisyonu (Garson Paneli)"
+            description=""
+            value={showDetailsSalon}
+            onChange={setShowDetailsSalon}
+          />
+          <ToggleRow
+            label="Sipariş Yönetimi Adisyonu"
+            description=""
+            value={showDetailsOrdersMgmt}
+            onChange={setShowDetailsOrdersMgmt}
+          />
+        </div>
       </div>
 
       <button
