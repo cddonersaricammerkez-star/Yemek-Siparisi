@@ -6,7 +6,7 @@ import {
   Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
   ExternalLink, LogOut, ShieldCheck, X,
   LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2, Settings,
-  PanelLeftClose, PanelLeftOpen, BarChart3
+  PanelLeftClose, PanelLeftOpen, BarChart3, Archive
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -346,6 +346,14 @@ export default function DashboardPage() {
           >
             <BarChart3 className="w-4 h-4 flex-shrink-0" />
             {!collapsed && "Raporlar"}
+          </div>
+          <div
+            onClick={() => navigate("/backup")}
+            title="Yedek / Arşiv"
+            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
+          >
+            <Archive className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && "Yedek / Arşiv"}
           </div>
           <div
             onClick={() => navigate("/settings")}

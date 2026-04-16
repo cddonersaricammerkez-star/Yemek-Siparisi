@@ -6,7 +6,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
   ShieldCheck, LogOut, LayoutDashboard, Globe,
   ExternalLink, Settings, Download, Copy, Check, QrCode,
-  Smartphone, PanelLeftClose, PanelLeftOpen
+  Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -80,6 +80,22 @@ export default function SettingsPage() {
           >
             <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
             {!collapsed && "Restoranlar"}
+          </div>
+          <div
+            onClick={() => navigate("/reports")}
+            title="Raporlar"
+            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
+          >
+            <BarChart3 className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && "Raporlar"}
+          </div>
+          <div
+            onClick={() => navigate("/backup")}
+            title="Yedek / Arşiv"
+            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
+          >
+            <Archive className="w-4 h-4 flex-shrink-0" />
+            {!collapsed && "Yedek / Arşiv"}
           </div>
           <div
             title="Ayarlar"

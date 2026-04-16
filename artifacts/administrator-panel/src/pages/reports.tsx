@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   ShieldCheck, LogOut, Settings, Globe, ExternalLink,
   PanelLeftClose, PanelLeftOpen, LayoutDashboard,
-  BarChart3, RefreshCw, Loader2,
+  BarChart3, RefreshCw, Loader2, Archive,
   Truck, Utensils, Smartphone, AlertTriangle,
   Clock, XCircle, ChevronDown, ChevronUp, ShoppingBag,
   CalendarDays, Store, Filter, Printer, CheckCircle2
@@ -501,6 +501,9 @@ export default function ReportsPage() {
           </div>
           <div title="Raporlar" className={`flex items-center rounded-xl bg-sidebar-accent text-white text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
             <BarChart3 className="w-4 h-4 flex-shrink-0" />{!collapsed && "Raporlar"}
+          </div>
+          <div onClick={() => navigate("/backup")} title="Yedek / Arşiv" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
+            <Archive className="w-4 h-4 flex-shrink-0" />{!collapsed && "Yedek / Arşiv"}
           </div>
           <div onClick={() => navigate("/settings")} title="Ayarlar" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
             <Settings className="w-4 h-4 flex-shrink-0" />{!collapsed && "Ayarlar"}

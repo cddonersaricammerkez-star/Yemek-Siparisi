@@ -19,6 +19,7 @@ import phoneAuthRouter from "./phone-auth";
 import courierTransfersRouter from "./courier-transfers";
 import menuOptionsRouter from "./menu-options";
 import menuCategoriesRouter from "./menu-categories";
+import backupRouter from "./backup";
 
 const router: IRouter = Router();
 
@@ -42,5 +43,6 @@ router.use(phoneAuthRouter);
 router.use(courierTransfersRouter);
 router.use(menuOptionsRouter);
 router.use(menuCategoriesRouter);
+router.use(backupRouter);
 
 export default router;
