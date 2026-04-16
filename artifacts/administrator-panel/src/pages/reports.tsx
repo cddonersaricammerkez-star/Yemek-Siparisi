@@ -266,13 +266,22 @@ function PrintReport({ data, restaurantLabel, periodLabel }: {
       </div>
 
       {/* Genel özet tablosu */}
-      <div style={{ marginBottom: 20 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: "#333" }}>Genel Özet</div>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+      <div style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: "#333" }}>Genel Özet</div>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10, tableLayout: "fixed" }}>
+          <colgroup>
+            <col style={{ width: "28%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "11%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "15%" }} />
+            <col style={{ width: "16%" }} />
+          </colgroup>
           <thead>
             <tr style={{ background: "#f3f4f6" }}>
               {["Kategori","Toplam","Teslim","İptal/Red","Aktif","Teslim Cirosu","Tüm Ciro"].map(h => (
-                <th key={h} style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: h === "Kategori" ? "left" : "right", fontWeight: 700 }}>{h}</th>
+                <th key={h} style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: h === "Kategori" ? "left" : "right", fontWeight: 700 }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -322,21 +331,30 @@ function PrintReport({ data, restaurantLabel, periodLabel }: {
         const { stats, orders } = data[c.key];
         const delivRate = stats.total > 0 ? Math.round((stats.delivered / stats.total) * 100) : 0;
         return (
-          <div key={c.key} style={{ marginBottom: 24, pageBreakInside: "avoid" }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#FF5722", marginBottom: 6, borderBottom: "1px solid #fce7d9", paddingBottom: 4 }}>
+          <div key={c.key} style={{ marginBottom: 18, pageBreakBefore: "auto" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#FF5722", marginBottom: 5, borderBottom: "1px solid #fce7d9", paddingBottom: 3 }}>
               {c.label}
-              <span style={{ fontSize: 11, fontWeight: 400, color: "#555", marginLeft: 12 }}>
-                {stats.total} sipariş &nbsp;·&nbsp; {stats.delivered} teslim &nbsp;·&nbsp; {stats.rejected} iptal &nbsp;·&nbsp; {delivRate}% teslim oranı &nbsp;·&nbsp; Ciro: {fmtPrice(stats.revenue)}
+              <span style={{ fontSize: 10, fontWeight: 400, color: "#555", marginLeft: 10 }}>
+                {stats.total} sipariş · {stats.delivered} teslim · {stats.rejected} iptal · {delivRate}% teslim · Ciro: {fmtPrice(stats.revenue)}
               </span>
             </div>
             {orders.length === 0 ? (
-              <p style={{ color: "#999", fontSize: 11, fontStyle: "italic" }}>Bu kategoride sipariş bulunmuyor.</p>
+              <p style={{ color: "#999", fontSize: 10, fontStyle: "italic" }}>Bu kategoride sipariş bulunmuyor.</p>
             ) : (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 9, tableLayout: "fixed" }}>
+                <colgroup>
+                  <col style={{ width: "8%" }} />
+                  <col style={{ width: "18%" }} />
+                  <col style={{ width: "16%" }} />
+                  <col style={{ width: "14%" }} />
+                  <col style={{ width: "8%" }} />
+                  <col style={{ width: "13%" }} />
+                  <col style={{ width: "23%" }} />
+                </colgroup>
                 <thead>
                   <tr style={{ background: "#f3f4f6" }}>
                     {["No","Restoran","Müşteri/Masa","Durum","Ödeme","Tutar","Tarih"].map(h => (
-                      <th key={h} style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: h === "Tutar" ? "right" : "left", fontWeight: 700 }}>{h}</th>
+                      <th key={h} style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: h === "Tutar" ? "right" : "left", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -345,17 +363,15 @@ function PrintReport({ data, restaurantLabel, periodLabel }: {
                     const st = STATUS_MAP[o.status];
                     return (
                       <tr key={o.id} style={{ background: idx % 2 === 0 ? "#fff" : "#fafafa" }}>
-                        <td style={{ border: "1px solid #ddd", padding: "4px 6px", fontFamily: "monospace" }}>#{o.monthlyNumber ?? o.dailyNumber ?? o.id}</td>
-                        <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>{o.restaurantName}</td>
-                        <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>{o.tableNumber ? `Masa ${o.tableNumber}` : o.phoneNumber || "—"}</td>
-                        <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>
-                          <span style={{ padding: "2px 6px", borderRadius: 4, fontSize: 10, ...(st ? { background: st.pCls.split(";")[1]?.split(":")[1], color: st.pCls.split(";")[0]?.split(":")[1] } : {}) }}>
-                            {st?.label ?? o.status}
-                          </span>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{o.monthlyNumber ?? o.dailyNumber ?? o.id}</td>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.restaurantName}</td>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.tableNumber ? `Masa ${o.tableNumber}` : o.phoneNumber || "—"}</td>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {st?.label ?? o.status}
                         </td>
-                        <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>{PAY_MAP[o.paymentMethod] ?? o.paymentMethod}</td>
-                        <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", fontWeight: 700 }}>{fmtPrice(o.totalPrice)}</td>
-                        <td style={{ border: "1px solid #ddd", padding: "4px 6px", whiteSpace: "nowrap" }}>{fmtDate(o.createdAt)}</td>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{PAY_MAP[o.paymentMethod] ?? o.paymentMethod}</td>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", fontWeight: 700, whiteSpace: "nowrap" }}>{fmtPrice(o.totalPrice)}</td>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{fmtDate(o.createdAt)}</td>
                       </tr>
                     );
                   })}
@@ -395,7 +411,7 @@ export default function ReportsPage() {
         .no-print { display: none !important; }
         .print-only { display: block !important; }
         body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        @page { margin: 1.2cm; size: A4 landscape; }
+        @page { margin: 1cm; size: A4 portrait; }
       }
       .print-only { display: none; }
     `;
