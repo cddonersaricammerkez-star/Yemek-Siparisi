@@ -1099,6 +1099,16 @@ ${(order as any).orderType === "salon" ? "" : `<div class="address">Adres: ${ord
 ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
 <div class="divider"></div>
 <div class="center" style="font-size:${fs - 1}px;margin-top:4px;margin-bottom:0;padding-bottom:0">${ps.footer}</div>
+${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.deliveryAddress)}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(mapsUrl)}&size=140x140&margin=4&color=000000&bgcolor=ffffff`;
+  return `<div class="divider"></div>
+<div class="center" style="margin-top:6px">
+  <img src="${qrUrl}" width="110" height="110" style="display:block;margin:0 auto 4px auto" alt="Harita QR"/>
+  <div style="font-size:${fs - 2}px;font-weight:700">Kurye Harita QR</div>
+  <div style="font-size:${fs - 3}px;color:#555;margin-top:1px">Okutunca adres haritada açılır</div>
+</div>`;
+})() : ""}
 </body></html>`;
 
     // Remove any leftover print iframe
