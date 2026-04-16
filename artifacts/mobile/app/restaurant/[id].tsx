@@ -337,6 +337,21 @@ export default function RestaurantScreen() {
           paddingTop: 4,
         }}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <Pressable
+            style={({ pressed }) => [styles.campaignBanner, { opacity: pressed ? 0.88 : 1 }]}
+            onPress={() => router.push("/campaigns")}
+          >
+            <View style={styles.campaignBannerLeft}>
+              <Text style={styles.campaignBannerIcon}>🎉</Text>
+              <View>
+                <Text style={styles.campaignBannerTitle}>Kampanyalar</Text>
+                <Text style={styles.campaignBannerSub}>Özel fırsatları kaçırma!</Text>
+              </View>
+            </View>
+            <Feather name="chevron-right" size={20} color={C.tint} />
+          </Pressable>
+        }
         ListFooterComponent={
           <View style={styles.reviewsSection}>
             {/* Bölüm başlığı */}
@@ -547,6 +562,31 @@ export default function RestaurantScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F9FAFB" },
+
+  // Campaign Banner
+  campaignBanner: {
+    marginHorizontal: 12,
+    marginTop: 12,
+    marginBottom: 4,
+    backgroundColor: "#FFF3EE",
+    borderWidth: 1.5,
+    borderColor: `${C.tint}40`,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    shadowColor: C.tint,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  campaignBannerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
+  campaignBannerIcon: { fontSize: 26 },
+  campaignBannerTitle: { fontSize: 15, fontFamily: "Inter_700Bold", color: C.text },
+  campaignBannerSub: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginTop: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, backgroundColor: C.background },
   loadingText: { fontSize: 14, fontFamily: "Inter_400Regular", color: C.textSecondary },
   errorText: { fontSize: 15, fontFamily: "Inter_400Regular", color: C.textSecondary },
