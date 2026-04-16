@@ -64,7 +64,11 @@ export default function CampaignsScreen() {
       const res = await fetch(`${API_BASE}/api/campaigns/active`);
       if (!res.ok) throw new Error("fetch error");
       const data = await res.json();
-      setCampaigns(Array.isArray(data) ? data : []);
+      const campaigns: Campaign[] = (Array.isArray(data) ? data : []).map((c: any) => ({
+        ...c,
+        items: (c.items ?? []).filter((it: any) => it.name && it.price != null),
+      }));
+      setCampaigns(campaigns);
     } catch {
       setCampaigns([]);
     } finally {
