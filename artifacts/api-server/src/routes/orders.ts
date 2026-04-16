@@ -244,7 +244,7 @@ router.get("/orders/super-report", async (req, res) => {
     const kurye     = orders.filter(o => o.orderType === "delivery" && !!o.courierId);
 
     // Tüm restoranlar listesi
-    const restaurants = await db.select({ id: restaurantsTable.id, name: restaurantsTable.name }).from(restaurantsTable).orderBy(restaurantsTable.name);
+    const restaurants = await db.select({ id: restaurantsTable.id, name: restaurantsTable.name, authorizedName: restaurantsTable.authorizedName }).from(restaurantsTable).orderBy(restaurantsTable.name);
 
     res.json({
       period,

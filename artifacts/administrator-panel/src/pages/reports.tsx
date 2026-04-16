@@ -34,7 +34,7 @@ type Stats = { total: number; delivered: number; rejected: number; active: numbe
 type CategoryData = { stats: Stats; orders: Order[] };
 type ReportData = {
   period: string; restaurantId: number | null;
-  restaurants: { id: number; name: string }[];
+  restaurants: { id: number; name: string; authorizedName: string | null }[];
   masa: CategoryData; salonPaket: CategoryData; musteriApp: CategoryData; kurye: CategoryData;
 };
 
@@ -237,9 +237,10 @@ function SummaryTable({ data, onTabClick }: { data: ReportData; onTabClick?: (t:
 }
 
 // ─── Print-only report (all orders, no 50 limit) ─────────────────────────────
-function PrintReport({ data, restaurantLabel, periodLabel }: {
+function PrintReport({ data, restaurantLabel, authorizedLabel, periodLabel }: {
   data: ReportData;
   restaurantLabel: string;
+  authorizedLabel: string;
   periodLabel: string;
 }) {
   const categories: { key: Tab; label: string }[] = [
@@ -255,13 +256,16 @@ function PrintReport({ data, restaurantLabel, periodLabel }: {
       <div style={{ borderBottom: "2px solid #FF5722", paddingBottom: 10, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: "#FF5722" }}>ÇD Döner GO — Sipariş Raporu</div>
-            <div style={{ fontSize: 12, color: "#555", marginTop: 4 }}>
-              <strong>Restoran:</strong> {restaurantLabel} &nbsp;|&nbsp;
+            {authorizedLabel && (
+              <div style={{ fontSize: 18, fontWeight: 700, color: "#FF5722", lineHeight: 1.2 }}>{authorizedLabel}</div>
+            )}
+            <div style={{ fontSize: authorizedLabel ? 13 : 18, fontWeight: authorizedLabel ? 600 : 700, color: authorizedLabel ? "#333" : "#FF5722", marginTop: authorizedLabel ? 2 : 0 }}>{restaurantLabel}</div>
+            <div style={{ fontSize: 11, color: "#777", marginTop: 5 }}>
               <strong>Dönem:</strong> {periodLabel} &nbsp;|&nbsp;
               <strong>Oluşturulma:</strong> {new Date().toLocaleString("tr-TR")}
             </div>
           </div>
+          <div style={{ fontSize: 10, color: "#aaa", textAlign: "right", marginTop: 2 }}>Sipariş Raporu</div>
         </div>
       </div>
 
@@ -455,9 +459,9 @@ export default function ReportsPage() {
     fetchReport("custom", restaurantId, dateFrom, dateTo);
   };
 
-  const restaurantLabel = restaurantId === "all"
-    ? "Tüm Restoranlar"
-    : data?.restaurants.find(r => String(r.id) === restaurantId)?.name ?? restaurantId;
+  const selectedRestaurant = restaurantId === "all" ? null : data?.restaurants.find(r => String(r.id) === restaurantId);
+  const restaurantLabel = restaurantId === "all" ? "Tüm Restoranlar" : selectedRestaurant?.name ?? restaurantId;
+  const authorizedLabel = selectedRestaurant?.authorizedName ?? "";
 
   const periodLabel = period === "custom"
     ? `${dateFrom} – ${dateTo}`
@@ -477,7 +481,7 @@ export default function ReportsPage() {
 
       {/* ── Print-only view ────────────────────────────────────── */}
       <div className="print-only p-0">
-        {data && <PrintReport data={data} restaurantLabel={restaurantLabel} periodLabel={periodLabel} />}
+        {data && <PrintReport data={data} restaurantLabel={restaurantLabel} authorizedLabel={authorizedLabel} periodLabel={periodLabel} />}
       </div>
 
       {/* ── Sidebar ─────────────────────────────────────────────── */}
