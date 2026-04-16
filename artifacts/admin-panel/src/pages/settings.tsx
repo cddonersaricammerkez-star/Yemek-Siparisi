@@ -15,7 +15,7 @@ import { loadItemOptions, saveItemOptions, DEFAULT_ITEM_OPTIONS } from "./salon"
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "menu" | "marka" | "linkler";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "marka";
 
 export const PRINTER_SETTINGS_KEY = "cdDoner_printerSettings";
 export type PrinterSettings = {
@@ -831,30 +831,6 @@ function OtomasyonTab() {
   const [masaDuzenPwError, setMasaDuzenPwError] = useState("");
   const [masaDuzenPwSaving, setMasaDuzenPwSaving] = useState(false);
 
-  const [itemOptions, setItemOptions] = useState<string[]>(() => loadItemOptions());
-  const [newOption, setNewOption] = useState("");
-
-  const addOption = () => {
-    const trimmed = newOption.trim();
-    if (!trimmed || itemOptions.includes(trimmed)) { setNewOption(""); return; }
-    const next = [...itemOptions, trimmed];
-    saveItemOptions(next);
-    setItemOptions(next);
-    setNewOption("");
-  };
-
-  const removeOption = (opt: string) => {
-    const next = itemOptions.filter(o => o !== opt);
-    const final = next.length > 0 ? next : DEFAULT_ITEM_OPTIONS;
-    saveItemOptions(final);
-    setItemOptions(final);
-  };
-
-  const resetOptions = () => {
-    saveItemOptions(DEFAULT_ITEM_OPTIONS);
-    setItemOptions(DEFAULT_ITEM_OPTIONS);
-  };
-
   const [collectionPinEnabled, setCollectionPinEnabled] = useState(false);
   const [collectionPinLoading, setCollectionPinLoading] = useState(true);
   const [collectionPinModalOpen, setCollectionPinModalOpen] = useState(false);
@@ -1349,62 +1325,6 @@ function OtomasyonTab() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Opsiyonlar */}
-      <div className="bg-card border border-border rounded-2xl p-6">
-        <div className="flex items-start gap-4 mb-5">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
-            <Zap className="w-6 h-6" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-bold text-lg text-foreground">Ürün Opsiyonları</h3>
-            <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-              Sipariş ekranında ürüne tıklandığında çıkan opsiyon listesi. Ekleyebilir veya kaldırabilirsiniz.
-            </p>
-          </div>
-          <button
-            onClick={resetOptions}
-            className="text-xs text-muted-foreground hover:text-foreground border border-border px-3 py-1.5 rounded-lg transition-colors flex-shrink-0"
-          >
-            Sıfırla
-          </button>
-        </div>
-
-        {/* Opsiyon listesi */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          {itemOptions.map(opt => (
-            <div key={opt} className="flex items-center gap-1 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 rounded-lg px-3 py-1.5 text-sm font-semibold">
-              <span>{opt}</span>
-              <button
-                onClick={() => removeOption(opt)}
-                className="ml-1 text-amber-500 hover:text-red-600 transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {/* Yeni opsiyon ekle */}
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={newOption}
-            onChange={e => setNewOption(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && addOption()}
-            placeholder="Yeni opsiyon (örn: Ekstra Peynir)"
-            className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-            maxLength={40}
-          />
-          <button
-            onClick={addOption}
-            disabled={!newOption.trim()}
-            className="h-9 px-4 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-colors disabled:opacity-40 flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" /> Ekle
-          </button>
-        </div>
       </div>
 
       {/* Uygulama Görünümü */}
@@ -2000,6 +1920,83 @@ function MenuTab() {
   );
 }
 
+// ─── Ürün Opsiyonları Section ─────────────────────────────────────────────────
+function UrunOpsiyonlariSection() {
+  const [itemOptions, setItemOptions] = useState<string[]>(() => loadItemOptions());
+  const [newOption, setNewOption] = useState("");
+
+  const addOption = () => {
+    const trimmed = newOption.trim();
+    if (!trimmed || itemOptions.includes(trimmed)) { setNewOption(""); return; }
+    const next = [...itemOptions, trimmed];
+    saveItemOptions(next);
+    setItemOptions(next);
+    setNewOption("");
+  };
+
+  const removeOption = (opt: string) => {
+    const next = itemOptions.filter(o => o !== opt);
+    const final = next.length > 0 ? next : DEFAULT_ITEM_OPTIONS;
+    saveItemOptions(final);
+    setItemOptions(final);
+  };
+
+  const resetOptions = () => {
+    saveItemOptions(DEFAULT_ITEM_OPTIONS);
+    setItemOptions(DEFAULT_ITEM_OPTIONS);
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-6">
+      <div className="flex items-start gap-4 mb-5">
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+          <Zap className="w-6 h-6" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="font-bold text-lg text-foreground">Ürün Opsiyonları</h3>
+          <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+            Sipariş ekranında ürüne tıklandığında çıkan opsiyon listesi. Ekleyebilir veya kaldırabilirsiniz.
+          </p>
+        </div>
+        <button
+          onClick={resetOptions}
+          className="text-xs text-muted-foreground hover:text-foreground border border-border px-3 py-1.5 rounded-lg transition-colors flex-shrink-0"
+        >
+          Sıfırla
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {itemOptions.map(opt => (
+          <div key={opt} className="flex items-center gap-1 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 rounded-lg px-3 py-1.5 text-sm font-semibold">
+            <span>{opt}</span>
+            <button onClick={() => removeOption(opt)} className="ml-1 text-amber-500 hover:text-red-600 transition-colors">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={newOption}
+          onChange={e => setNewOption(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && addOption()}
+          placeholder="Yeni opsiyon (örn: Ekstra Peynir)"
+          className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          maxLength={40}
+        />
+        <button
+          onClick={addOption}
+          disabled={!newOption.trim()}
+          className="h-9 px-4 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-colors disabled:opacity-40 flex items-center gap-1.5"
+        >
+          <Plus className="w-3.5 h-3.5" /> Ekle
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Marka Tab ────────────────────────────────────────────────────────────────
 async function uploadRestaurantLogo(file: File): Promise<string> {
   const metaRes = await fetch(`${API}/storage/uploads/request-url`, {
@@ -2158,6 +2155,10 @@ function MarkaTab() {
           {saving ? "Kaydediliyor..." : "Kaydet"}
         </button>
       </div>
+
+      <UrunOpsiyonlariSection />
+      <MenuTab />
+      <LinKlerTab />
     </div>
   );
 }
@@ -2259,13 +2260,11 @@ function LinKlerTab() {
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "marka", label: "Marka", icon: Store },
-  { id: "linkler", label: "Linkler", icon: Link2 },
   { id: "puanlama", label: "Puanlama", icon: Star },
   { id: "kayan-yazi", label: "Kayan Yazı", icon: Megaphone },
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
   { id: "otomasyon", label: "Otomasyon", icon: Zap },
   { id: "yazici", label: "Yazıcı", icon: Printer },
-  { id: "menu", label: "Menü", icon: FolderOpen },
 ];
 
 export default function Settings({ currentUserId, currentUser }: { currentUserId: number; currentUser: { id: number; username: string; restaurantId: number | null } }) {
@@ -2298,13 +2297,11 @@ export default function Settings({ currentUserId, currentUser }: { currentUserId
 
       {/* Tab content */}
       {activeTab === "marka" && <MarkaTab />}
-      {activeTab === "linkler" && <LinKlerTab />}
       {activeTab === "puanlama" && <PuanlamaTab />}
       {activeTab === "kayan-yazi" && <KayanYaziTab />}
       {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} currentUser={currentUser} />}
       {activeTab === "otomasyon" && <OtomasyonTab />}
       {activeTab === "yazici" && <YaziciTab />}
-      {activeTab === "menu" && <MenuTab />}
     </div>
   );
 }
