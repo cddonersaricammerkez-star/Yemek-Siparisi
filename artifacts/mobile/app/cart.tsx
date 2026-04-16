@@ -56,7 +56,7 @@ export default function CartScreen() {
           phoneNumber,
           restaurantId,
           items: items.map((i) => ({
-            menuItemId: i.menuItemId,
+            menuItemId: i.menuItemId > 0 ? i.menuItemId : null,
             quantity: i.quantity,
             name: i.name,
             price: i.price,

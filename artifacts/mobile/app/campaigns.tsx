@@ -81,13 +81,12 @@ export default function CampaignsScreen() {
 
   const onRefresh = () => { setRefreshing(true); loadCampaigns(); };
 
-  const getQty = (menuItemId: number | null) => {
-    if (menuItemId === null) return 0;
-    return cartItems.find(i => i.menuItemId === menuItemId)?.quantity ?? 0;
-  };
+  const virtualId = (campaignId: number, itemIndex: number) => -(campaignId * 1000 + itemIndex + 1);
 
-  const handleAdd = (item: CampaignItem, restaurantName: string) => {
-    if (item.id === null) return;
+  const getQty = (vid: number) => cartItems.find(i => i.menuItemId === vid)?.quantity ?? 0;
+
+  const handleAdd = (item: CampaignItem, campaignId: number, itemIndex: number, campaignTitle: string) => {
+    const vid = item.id !== null ? item.id : virtualId(campaignId, itemIndex);
     const effectivePrice = item.discountPrice ?? item.price;
 
     if (restaurantId !== null && restaurantId !== RESTAURANT_ID) {
@@ -100,7 +99,7 @@ export default function CampaignsScreen() {
             text: "Temizle ve Ekle",
             style: "destructive",
             onPress: () => {
-              addItem(RESTAURANT_ID, restaurantName, { menuItemId: item.id!, name: item.name, price: effectivePrice });
+              addItem(RESTAURANT_ID, campaignTitle, { menuItemId: vid, name: item.name, price: effectivePrice });
               if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             },
           },
@@ -108,15 +107,14 @@ export default function CampaignsScreen() {
       );
       return;
     }
-    addItem(RESTAURANT_ID, restaurantName, { menuItemId: item.id!, name: item.name, price: effectivePrice });
+    addItem(RESTAURANT_ID, campaignTitle, { menuItemId: vid, name: item.name, price: effectivePrice });
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const handleDec = (menuItemId: number | null) => {
-    if (menuItemId === null) return;
-    const current = getQty(menuItemId);
+  const handleDec = (vid: number) => {
+    const current = getQty(vid);
     if (current <= 0) return;
-    updateQuantity(menuItemId, current - 1);
+    updateQuantity(vid, current - 1);
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
@@ -173,13 +171,14 @@ export default function CampaignsScreen() {
               </View>
 
               {/* Items */}
-              {campaign.items.map(item => {
-                const qty = getQty(item.id);
+              {campaign.items.map((item, itemIdx) => {
+                const vid = item.id !== null ? item.id : virtualId(campaign.id, itemIdx);
+                const qty = getQty(vid);
                 const img = imageUrl(item.imageUrl);
                 const effectivePrice = item.discountPrice ?? item.price;
                 const hasDiscount = item.discountPrice != null && item.discountPrice < item.price;
                 return (
-                  <View key={`${campaign.id}-${item.id ?? item.name}`} style={styles.itemCard}>
+                  <View key={`${campaign.id}-${vid}`} style={styles.itemCard}>
                     <View style={styles.itemThumb}>
                       {img ? (
                         <Image source={{ uri: img }} style={styles.itemImg} />
@@ -205,26 +204,22 @@ export default function CampaignsScreen() {
                     </View>
 
                     <View style={styles.itemActions}>
-                      {item.id === null ? (
-                        <View style={styles.noCartNote}>
-                          <Text style={styles.noCartText}>Menüde{'\n'}değil</Text>
-                        </View>
-                      ) : qty === 0 ? (
+                      {qty === 0 ? (
                         <Pressable
                           style={({ pressed }) => [styles.addBtn, { opacity: pressed ? 0.8 : 1 }]}
-                          onPress={() => handleAdd(item, campaign.title)}
+                          onPress={() => handleAdd(item, campaign.id, itemIdx, campaign.title)}
                         >
                           <Feather name="plus" size={20} color="#fff" />
                         </Pressable>
                       ) : (
                         <View style={styles.qtyRow}>
-                          <Pressable style={styles.qtyBtn} onPress={() => handleDec(item.id)}>
+                          <Pressable style={styles.qtyBtn} onPress={() => handleDec(vid)}>
                             <Feather name="minus" size={14} color={C.text} />
                           </Pressable>
                           <Text style={styles.qtyText}>{qty}</Text>
                           <Pressable
                             style={styles.qtyBtnPlus}
-                            onPress={() => handleAdd(item, campaign.title)}
+                            onPress={() => handleAdd(item, campaign.id, itemIdx, campaign.title)}
                           >
                             <Feather name="plus" size={14} color="#fff" />
                           </Pressable>

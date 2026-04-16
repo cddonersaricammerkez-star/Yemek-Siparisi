@@ -6,7 +6,7 @@ import { z } from "zod";
 const router: IRouter = Router();
 
 const orderItemSchema = z.object({
-  menuItemId: z.number().int(),
+  menuItemId: z.number().int().nullable().optional(),
   quantity: z.number().int().min(1),
   name: z.string(),
   price: z.number().positive(),
