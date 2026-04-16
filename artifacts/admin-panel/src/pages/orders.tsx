@@ -404,6 +404,7 @@ export default function Orders() {
   const [manualOptionsModal, setManualOptionsModal] = useState<{item: any; selectedOptions: string[]} | null>(null);
   const [manualMenuOptions, setManualMenuOptions] = useState<string[]>(() => loadItemOptions());
   const [modalNewOption, setModalNewOption] = useState("");
+  const [manualOptionsSearch, setManualOptionsSearch] = useState("");
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
@@ -847,6 +848,7 @@ export default function Orders() {
   const openManualItemModal = (item: any) => {
     setManualMenuOptions(loadItemOptions());
     setModalNewOption("");
+    setManualOptionsSearch("");
     setManualOptionsModal({ item, selectedOptions: [] });
   };
 
@@ -2512,8 +2514,8 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
       {/* Manual Order — Item Options Mini Modal */}
       {manualOptionsModal && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setManualOptionsModal(null)} />
-          <div className="relative z-10 bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { setManualOptionsModal(null); setManualOptionsSearch(""); }} />
+          <div className="relative z-10 bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
 
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
@@ -2521,7 +2523,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                 <p className="font-bold text-foreground">{manualOptionsModal.item.name}</p>
                 <p className="text-sm text-primary font-semibold mt-0.5">{formatCurrency(manualOptionsModal.item.discountedPrice ?? manualOptionsModal.item.price)}</p>
               </div>
-              <button onClick={() => setManualOptionsModal(null)} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors">
+              <button onClick={() => { setManualOptionsModal(null); setManualOptionsSearch(""); }} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors">
                 <X className="w-4 h-4 text-muted-foreground" />
               </button>
             </div>
@@ -2541,8 +2543,26 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
             {/* Opsiyon listesi */}
             <div className="px-5 py-4">
               <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-2.5">Opsiyonlar</p>
-              <div className="flex flex-wrap gap-1.5 mb-4">
-                {manualMenuOptions.map(opt => {
+
+              {/* Arama */}
+              <div className="relative mb-3">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+                <input
+                  type="text"
+                  value={manualOptionsSearch}
+                  onChange={e => setManualOptionsSearch(e.target.value)}
+                  placeholder="Opsiyon ara..."
+                  className="w-full pl-8 pr-7 py-2 text-sm rounded-xl border border-border bg-secondary/40 focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/60"
+                />
+                {manualOptionsSearch && (
+                  <button onClick={() => setManualOptionsSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 mb-4 max-h-52 overflow-y-auto">
+                {manualMenuOptions.filter(opt => !manualOptionsSearch || opt.toLowerCase().includes(manualOptionsSearch.toLowerCase())).map(opt => {
                   const sel = manualOptionsModal.selectedOptions.includes(opt);
                   return (
                     <div
