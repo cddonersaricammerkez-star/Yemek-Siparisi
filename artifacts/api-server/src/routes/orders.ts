@@ -152,6 +152,110 @@ router.post("/orders", async (req, res) => {
   }
 });
 
+// ─── SUPER-REPORT (sadece administrator panel erişebilir) ────────────────────
+// GET /api/orders/super-report?period=today|week|month|year|all&restaurantId=X
+router.get("/orders/super-report", async (req, res) => {
+  if (req.headers["x-super-admin"] !== "true") {
+    res.status(403).json({ error: "Erişim reddedildi" });
+    return;
+  }
+  try {
+    const period = (req.query.period as string) || "today";
+    const restaurantIdParam = req.query.restaurantId ? parseInt(req.query.restaurantId as string) : null;
+
+    // Dönem aralığı
+    let dateStart: Date | null = null;
+    let dateEnd: Date | null = null;
+    const now = new Date();
+    const ist = new Date(now.getTime() + ISTANBUL_OFFSET_MS);
+    if (period === "today") {
+      const today = todayIstanbul();
+      const r = dayRange(today);
+      dateStart = r.start; dateEnd = r.end;
+    } else if (period === "week") {
+      const r = monthRange();
+      // 7 gün geriye
+      dateStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      dateEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    } else if (period === "month") {
+      const r = monthRange(); dateStart = r.start; dateEnd = r.end;
+    } else if (period === "year") {
+      const y = ist.getUTCFullYear();
+      dateStart = new Date(Date.UTC(y, 0, 1, 0, 0, 0) - ISTANBUL_OFFSET_MS);
+      dateEnd = new Date(Date.UTC(y + 1, 0, 1, 0, 0, 0) - ISTANBUL_OFFSET_MS);
+    }
+    // "all" → dateStart/dateEnd null, tümü
+
+    const conditions: ReturnType<typeof and>[] = [];
+    if (restaurantIdParam) conditions.push(eq(ordersTable.restaurantId, restaurantIdParam));
+    if (dateStart && dateEnd) conditions.push(gte(ordersTable.createdAt, dateStart), lt(ordersTable.createdAt, dateEnd));
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const orders = await db
+      .select({
+        id: ordersTable.id,
+        dailyNumber: ordersTable.dailyNumber,
+        monthlyNumber: ordersTable.monthlyNumber,
+        phoneNumber: ordersTable.phoneNumber,
+        restaurantId: ordersTable.restaurantId,
+        restaurantName: restaurantsTable.name,
+        courierId: ordersTable.courierId,
+        courierName: ordersTable.courierName,
+        items: ordersTable.items,
+        deliveryAddress: ordersTable.deliveryAddress,
+        note: ordersTable.note,
+        paymentMethod: ordersTable.paymentMethod,
+        totalPrice: ordersTable.totalPrice,
+        status: ordersTable.status,
+        rejectionReason: ordersTable.rejectionReason,
+        orderType: ordersTable.orderType,
+        tableNumber: ordersTable.tableNumber,
+        waiterName: ordersTable.waiterName,
+        acceptedAt: ordersTable.acceptedAt,
+        departedAt: ordersTable.departedAt,
+        deliveredAt: ordersTable.deliveredAt,
+        rejectedAt: ordersTable.rejectedAt,
+        createdAt: ordersTable.createdAt,
+      })
+      .from(ordersTable)
+      .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .where(whereClause)
+      .orderBy(desc(ordersTable.createdAt));
+
+    function calcStats(list: typeof orders) {
+      const total = list.length;
+      const delivered = list.filter(o => o.status === "delivered").length;
+      const rejected = list.filter(o => o.status === "rejected").length;
+      const active = list.filter(o => o.status !== "delivered" && o.status !== "rejected").length;
+      const revenue = list.filter(o => o.status === "delivered").reduce((s, o) => s + Number(o.totalPrice), 0);
+      const totalRevenue = list.reduce((s, o) => s + Number(o.totalPrice), 0);
+      return { total, delivered, rejected, active, revenue: Math.round(revenue * 100) / 100, totalRevenue: Math.round(totalRevenue * 100) / 100 };
+    }
+
+    const masa      = orders.filter(o => o.orderType === "salon");
+    const salonPaket = orders.filter(o => o.orderType === "counter");
+    const musteriApp = orders.filter(o => o.orderType === "delivery");
+    const kurye     = orders.filter(o => o.orderType === "delivery" && !!o.courierId);
+
+    // Tüm restoranlar listesi
+    const restaurants = await db.select({ id: restaurantsTable.id, name: restaurantsTable.name }).from(restaurantsTable).orderBy(restaurantsTable.name);
+
+    res.json({
+      period,
+      restaurantId: restaurantIdParam,
+      restaurants,
+      masa:       { stats: calcStats(masa),       orders: masa },
+      salonPaket: { stats: calcStats(salonPaket), orders: salonPaket },
+      musteriApp: { stats: calcStats(musteriApp), orders: musteriApp },
+      kurye:      { stats: calcStats(kurye),      orders: kurye },
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 // GET /api/orders/counter?date=YYYY-MM-DD|all (default: today) — paket sayacı geçmiş kayıtları
 router.get("/orders/counter", async (req, res) => {
   try {
