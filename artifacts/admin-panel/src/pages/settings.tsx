@@ -2160,6 +2160,9 @@ function logoServingUrl(objectPath: string | null | undefined): string | null {
   return `${API}/storage${objectPath}`;
 }
 
+const RECEIPT_LOGO_ENABLED_KEY = "cd_receipt_logo_enabled";
+const RECEIPT_LOGO_KEY = "cd_receipt_logo";
+
 function MarkaTab() {
   const { restaurantId } = useRestaurant();
   const { toast } = useToast();
@@ -2169,6 +2172,11 @@ function MarkaTab() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Adisyon logosu state
+  const [receiptLogoEnabled, setReceiptLogoEnabled] = useState(() => localStorage.getItem(RECEIPT_LOGO_ENABLED_KEY) === "1");
+  const [receiptLogoData, setReceiptLogoData] = useState<string | null>(() => localStorage.getItem(RECEIPT_LOGO_KEY));
+  const [receiptLogoUploading, setReceiptLogoUploading] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/restaurants/${restaurantId}`)
@@ -2219,6 +2227,38 @@ function MarkaTab() {
   };
 
   const removeLogo = () => { setLogoPath(null); setLogoPreview(null); };
+
+  const toggleReceiptLogo = () => {
+    const next = !receiptLogoEnabled;
+    setReceiptLogoEnabled(next);
+    if (next) localStorage.setItem(RECEIPT_LOGO_ENABLED_KEY, "1");
+    else localStorage.removeItem(RECEIPT_LOGO_ENABLED_KEY);
+    toast({ title: next ? "Adisyon logosu etkinleştirildi" : "Adisyon logosu devre dışı" });
+  };
+
+  const handleReceiptLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) { toast({ title: "Logo çok büyük", description: "Lütfen 500 KB'tan küçük bir dosya seçin.", variant: "destructive" }); return; }
+    setReceiptLogoUploading(true);
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const dataUrl = ev.target?.result as string;
+      setReceiptLogoData(dataUrl);
+      localStorage.setItem(RECEIPT_LOGO_KEY, dataUrl);
+      setReceiptLogoUploading(false);
+      toast({ title: "Adisyon logosu güncellendi" });
+    };
+    reader.onerror = () => { setReceiptLogoUploading(false); toast({ title: "Logo yüklenemedi", variant: "destructive" }); };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const resetReceiptLogo = () => {
+    setReceiptLogoData(null);
+    localStorage.removeItem(RECEIPT_LOGO_KEY);
+    toast({ title: "Varsayılan logo kullanılacak" });
+  };
 
   return (
     <div className="space-y-6">
@@ -2297,6 +2337,50 @@ function MarkaTab() {
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {saving ? "Kaydediliyor..." : "Kaydet"}
         </button>
+      </div>
+
+      {/* ── Adisyon Logosu ─────────────────────────────────────────── */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-center justify-between mb-1">
+          <h3 className="text-sm font-bold text-foreground">Adisyon Logosu</h3>
+          <button
+            onClick={toggleReceiptLogo}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${receiptLogoEnabled ? "bg-primary" : "bg-muted-foreground/30"}`}
+          >
+            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${receiptLogoEnabled ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground mb-4">
+          {receiptLogoEnabled ? "Logo adisyon çıktısının üstünde görünüyor." : "Logo adisyon çıktısında gizli."}
+        </p>
+
+        <div className="flex items-start gap-5">
+          {/* Önizleme */}
+          <div className="w-20 h-20 rounded-2xl bg-muted flex items-center justify-center overflow-hidden border border-border flex-shrink-0">
+            {receiptLogoData ? (
+              <img src={receiptLogoData} alt="Adisyon logo" className="w-full h-full object-contain" />
+            ) : (
+              <img src="/cd-receipt-logo.png" alt="Varsayılan logo" className="w-full h-full object-contain" onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
+            )}
+          </div>
+
+          <div className="flex-1">
+            <p className="text-sm font-semibold mb-1">Logo Görseli</p>
+            <p className="text-xs text-muted-foreground mb-3">PNG veya JPG, 500 KB altı. Varsayılan: ÇD Döner logosu.</p>
+            <div className="flex gap-2 flex-wrap">
+              <label className={`cursor-pointer flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors ${receiptLogoUploading ? "opacity-60 pointer-events-none" : ""}`}>
+                {receiptLogoUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                {receiptLogoUploading ? "Yükleniyor..." : "Logo Değiştir"}
+                <input type="file" accept="image/*" className="hidden" onChange={handleReceiptLogoFile} disabled={receiptLogoUploading} />
+              </label>
+              {receiptLogoData && (
+                <button onClick={resetReceiptLogo} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors">
+                  <RotateCcw className="w-3.5 h-3.5" /> Varsayılana Dön
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
       <AdisyonAyarlariSection />

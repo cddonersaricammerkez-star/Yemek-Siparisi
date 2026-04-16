@@ -1036,11 +1036,17 @@ export default function Orders() {
     </tr>${noteHtml}${optsHtml}`;
     }).join("");
 
+    const receiptLogoEnabled = localStorage.getItem("cd_receipt_logo_enabled") === "1";
+    const receiptLogoData = receiptLogoEnabled
+      ? (localStorage.getItem("cd_receipt_logo") || `${window.location.origin}/cd-receipt-logo.png`)
+      : null;
+
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Courier New',monospace;font-size:${fs}px;font-weight:600;width:${ps.paperWidth};padding:6mm;color:#000;overflow-x:hidden;word-break:break-word;overflow-wrap:break-word}
   .center{text-align:center}
+  .receipt-logo{display:block;margin:0 auto 6px auto;width:70px;height:70px;object-fit:contain}
   .title{font-size:${fs + 8}px;font-weight:900;letter-spacing:2px}
   .subtitle{font-size:${fs}px;font-weight:700;letter-spacing:1px;margin-top:2px}
   .header-addr{font-size:${fs - 1}px;margin-top:2px}
@@ -1057,6 +1063,7 @@ export default function Orders() {
   @media print{@page{margin:0;size:${ps.paperWidth} auto}html,body{height:fit-content!important;overflow:hidden!important}}
 </style></head><body>
 <div class="center">
+  ${receiptLogoData ? `<img src="${receiptLogoData}" class="receipt-logo" alt="logo"/>` : ""}
   <div class="title">${ps.title}</div>
   ${((order as any).orderType === "salon" ? (ps.showDetailsOrdersMgmt !== false) : (ps.showDetailsDelivery !== false)) ? `
   <div class="subtitle">${ps.subtitle}</div>
