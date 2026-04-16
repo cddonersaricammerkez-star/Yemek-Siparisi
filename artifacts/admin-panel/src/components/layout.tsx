@@ -529,27 +529,6 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           {sidebarCollapsed ? (
             <>
               <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/siparis/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
-                title="Müşteri Uygulaması Linki"
-                className="w-10 h-10 flex items-center justify-center rounded-xl text-primary hover:bg-primary/10 transition-colors"
-              >
-                <Smartphone className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/garson-panel/`, title: "Garson Paneli", desc: "Garsonlar bu link üzerinden masa siparişlerini yönetebilir", emoji: "🧑‍🍳" })}
-                title="Garson Paneli Linki"
-                className="w-10 h-10 flex items-center justify-center rounded-xl text-amber-600 hover:bg-amber-500/10 transition-colors"
-              >
-                <UtensilsCrossed className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/courier-panel/`, title: "Kurye Paneli", desc: "Kuryeler bu link üzerinden siparişleri takip edebilir", emoji: "🛵" })}
-                title="Kurye Paneli Linki"
-                className="w-10 h-10 flex items-center justify-center rounded-xl text-blue-600 hover:bg-blue-500/10 transition-colors"
-              >
-                <Bike className="w-5 h-5" />
-              </button>
-              <button
                 onClick={onLogout}
                 title="Çıkış Yap"
                 className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors"
@@ -559,27 +538,6 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             </>
           ) : (
             <>
-              <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/siparis/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true })}
-                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
-              >
-                <Smartphone className="w-4 h-4 flex-shrink-0" />
-                Müşteri Uygulaması Linki
-              </button>
-              <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/garson-panel/`, title: "Garson Paneli", desc: "Garsonlar bu link üzerinden masa siparişlerini yönetebilir", emoji: "🧑‍🍳" })}
-                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors text-xs font-semibold"
-              >
-                <UtensilsCrossed className="w-4 h-4 flex-shrink-0" />
-                Garson Paneli Linki
-              </button>
-              <button
-                onClick={() => setQrModal({ url: `${window.location.origin}/courier-panel/`, title: "Kurye Paneli", desc: "Kuryeler bu link üzerinden siparişleri takip edebilir", emoji: "🛵" })}
-                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 transition-colors text-xs font-semibold"
-              >
-                <Bike className="w-4 h-4 flex-shrink-0" />
-                Kurye Paneli Linki
-              </button>
               <button
                 onClick={onLogout}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors text-sm font-medium"
@@ -640,27 +598,6 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                   <p className="text-xs text-sidebar-foreground/60">Giriş yapıldı</p>
                   <p className="font-bold text-sm text-sidebar-foreground">{user.username}</p>
                 </div>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/siparis/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", showInstall: true }); }}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-colors text-xs font-semibold"
-                >
-                  <Smartphone className="w-4 h-4 flex-shrink-0" />
-                  Müşteri Uygulaması Linki
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/garson-panel/`, title: "Garson Paneli", desc: "Garsonlar bu link üzerinden masa siparişlerini yönetebilir", emoji: "🧑‍🍳" }); }}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors text-xs font-semibold"
-                >
-                  <UtensilsCrossed className="w-4 h-4 flex-shrink-0" />
-                  Garson Paneli Linki
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); setQrModal({ url: `${window.location.origin}/courier-panel/`, title: "Kurye Paneli", desc: "Kuryeler bu link üzerinden siparişleri takip edebilir", emoji: "🛵" }); }}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 transition-colors text-xs font-semibold"
-                >
-                  <Bike className="w-4 h-4 flex-shrink-0" />
-                  Kurye Paneli Linki
-                </button>
                 <button
                   onClick={() => { setMobileMenuOpen(false); onLogout(); }}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-destructive hover:bg-destructive/10 transition-colors text-sm font-semibold"

@@ -5,7 +5,9 @@ import {
   Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
   Moon, Sun, LayoutGrid, FolderOpen, Settings2, Loader2,
   ImageIcon, Pencil, Upload, CheckCircle2, RotateCcw,
+  Copy, Share2, UtensilsCrossed, Link2,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/hooks/use-theme";
 import { useRestaurant } from "@/context/RestaurantContext";
@@ -13,7 +15,7 @@ import { loadItemOptions, saveItemOptions, DEFAULT_ITEM_OPTIONS } from "./salon"
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "menu" | "marka";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "menu" | "marka" | "linkler";
 
 export const PRINTER_SETTINGS_KEY = "cdDoner_printerSettings";
 export type PrinterSettings = {
@@ -2160,9 +2162,104 @@ function MarkaTab() {
   );
 }
 
+// ─── Linkler Tab ──────────────────────────────────────────────────────────────
+type QrItem = { url: string; title: string; desc: string; emoji: string; icon: React.ElementType; color: string; showInstall?: boolean };
+
+function QrCard({ item }: { item: QrItem }) {
+  const [open, setOpen] = useState(false);
+  const Icon = item.icon;
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl border border-border bg-card hover:shadow-sm transition-all text-left`}
+      >
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${item.color}`}>
+          <Icon className="w-5 h-5" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold text-sm text-foreground">{item.title}</p>
+          <p className="text-xs text-muted-foreground truncate">{item.url}</p>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-xs font-medium text-muted-foreground bg-secondary px-2 py-1 rounded-lg">QR / Link</span>
+        </div>
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6 flex flex-col items-center gap-5">
+            <button onClick={() => setOpen(false)} className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-secondary text-muted-foreground">
+              <X className="w-4 h-4" />
+            </button>
+            <div className="text-center">
+              <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <span className="text-2xl">{item.emoji}</span>
+              </div>
+              <h2 className="text-lg font-bold text-foreground">{item.title}</h2>
+              <p className="text-sm text-muted-foreground mt-1">{item.desc}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
+              <QRCodeSVG value={item.url} size={180} bgColor="#ffffff" fgColor="#1a1a1a" level="M" />
+            </div>
+            <div className="w-full bg-secondary/50 rounded-xl px-4 py-3 flex items-center gap-3 border border-border">
+              <span className="flex-1 text-xs text-muted-foreground font-mono truncate">{item.url}</span>
+              <button onClick={() => navigator.clipboard.writeText(item.url)} className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors" title="Kopyala">
+                <Copy className="w-4 h-4" />
+              </button>
+              <a href={item.url} target="_blank" rel="noopener noreferrer" className="flex-shrink-0 p-2 rounded-lg hover:bg-secondary text-primary transition-colors" title="Aç">
+                <Share2 className="w-4 h-4" />
+              </a>
+            </div>
+            {item.showInstall && (
+              <div className="w-full space-y-2">
+                <div className="flex items-start gap-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3">
+                  <span className="text-lg leading-none mt-0.5">🤖</span>
+                  <div className="text-xs text-blue-700 dark:text-blue-300">
+                    <span className="font-bold block mb-0.5">Android — Ana Ekrana Ekle</span>
+                    Chrome'da açın → Menü (⋮) → <strong>Ana ekrana ekle</strong>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 bg-slate-50 dark:bg-slate-900/30 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
+                  <span className="text-lg leading-none mt-0.5">🍎</span>
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    <span className="font-bold block mb-0.5">iPhone — Ana Ekrana Ekle</span>
+                    Safari'de açın → Paylaş (□↑) → <strong>Ana Ekrana Ekle</strong>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function LinKlerTab() {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const items: QrItem[] = [
+    { url: `${origin}/siparis/`, title: "Müşteri Uygulaması", desc: "Müşteriler QR kodu okutarak sipariş verebilir", emoji: "🍔", icon: Smartphone, color: "bg-primary/10 text-primary", showInstall: true },
+    { url: `${origin}/garson-panel/`, title: "Garson Paneli", desc: "Garsonlar bu link üzerinden masa siparişlerini yönetebilir", emoji: "🧑‍🍳", icon: UtensilsCrossed, color: "bg-amber-500/10 text-amber-600" },
+    { url: `${origin}/courier-panel/`, title: "Kurye Paneli", desc: "Kuryeler bu link üzerinden siparişleri takip edebilir", emoji: "🛵", icon: Bike, color: "bg-blue-500/10 text-blue-600" },
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <h3 className="text-sm font-bold text-foreground mb-1">Panel Linkleri & QR Kodları</h3>
+        <p className="text-xs text-muted-foreground mb-5">Her panelin linkine tıklayarak QR kod görüntüleyebilir, kopyalayabilir veya yeni sekmede açabilirsiniz.</p>
+        <div className="space-y-3">
+          {items.map(item => <QrCard key={item.url} item={item} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "marka", label: "Marka", icon: Store },
+  { id: "linkler", label: "Linkler", icon: Link2 },
   { id: "puanlama", label: "Puanlama", icon: Star },
   { id: "kayan-yazi", label: "Kayan Yazı", icon: Megaphone },
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
@@ -2201,6 +2298,7 @@ export default function Settings({ currentUserId, currentUser }: { currentUserId
 
       {/* Tab content */}
       {activeTab === "marka" && <MarkaTab />}
+      {activeTab === "linkler" && <LinKlerTab />}
       {activeTab === "puanlama" && <PuanlamaTab />}
       {activeTab === "kayan-yazi" && <KayanYaziTab />}
       {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} currentUser={currentUser} />}
