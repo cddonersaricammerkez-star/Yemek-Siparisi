@@ -15,7 +15,7 @@ import { loadItemOptions, saveItemOptions, DEFAULT_ITEM_OPTIONS } from "./salon"
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "marka";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "marka" | "uygulama";
 
 export const PRINTER_SETTINGS_KEY = "cdDoner_printerSettings";
 export type PrinterSettings = {
@@ -2465,6 +2465,159 @@ function QrCard({ item }: { item: QrItem }) {
   );
 }
 
+// ─── Tab: Uygulama (Müşteri Uygulaması Profili) ───────────────────────────────
+const RESTAURANT_ID = 3;
+
+function UygulamaTab() {
+  const { toast } = useToast();
+  const [name, setName] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${API}/restaurants/${RESTAURANT_ID}`)
+      .then(r => r.json())
+      .then(d => {
+        setName(d.name ?? "");
+        setImageUrl(d.imageUrl ?? null);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const metaRes = await fetch(`${API}/storage/uploads/request-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: file.type || "image/jpeg" }),
+      });
+      if (!metaRes.ok) throw new Error("URL alınamadı");
+      const { uploadURL, objectPath } = await metaRes.json();
+      const putRes = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
+      if (!putRes.ok) throw new Error("Yükleme başarısız");
+      setImageUrl(objectPath);
+      toast({ title: "Logo yüklendi", description: "Kaydet butonuna basarak uygulayın." });
+    } catch {
+      toast({ title: "Hata", description: "Logo yüklenemedi.", variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!name.trim()) {
+      toast({ title: "Hata", description: "Restoran adı boş olamaz.", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`${API}/restaurants/${RESTAURANT_ID}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), imageUrl: imageUrl ?? "" }),
+      });
+      if (!res.ok) throw new Error();
+      toast({ title: "Kaydedildi", description: "Müşteri uygulamasında restoran adı ve logosu güncellendi." });
+    } catch {
+      toast({ title: "Hata", description: "Kaydedilemedi.", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const logoSrc = imageUrl
+    ? (imageUrl.startsWith("http") ? imageUrl : `${API}/storage${imageUrl}`)
+    : null;
+
+  if (loading) {
+    return <div className="flex items-center justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
+        <div>
+          <h3 className="font-bold text-lg text-foreground">Müşteri Uygulaması Profili</h3>
+          <p className="text-sm text-muted-foreground mt-1">Müşteri uygulamasında görünen restoran adını ve logosunu buradan değiştirebilirsiniz.</p>
+        </div>
+
+        {/* Restoran Adı */}
+        <div>
+          <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Restoran Adı</label>
+          <input
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="ÇD - GO"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
+          />
+          <p className="text-xs text-muted-foreground mt-1.5">Müşteri uygulamasının menü ekranında görünür.</p>
+        </div>
+
+        {/* Logo */}
+        <div>
+          <label className="block text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Restoran Logosu</label>
+          <div className="flex items-start gap-4">
+            <div className="w-24 h-24 rounded-2xl border-2 border-dashed border-border bg-secondary/30 flex items-center justify-center overflow-hidden flex-shrink-0">
+              {logoSrc ? (
+                <img src={logoSrc} alt="Logo" className="w-full h-full object-cover rounded-2xl" />
+              ) : (
+                <ImageIcon className="w-8 h-8 text-muted-foreground" />
+              )}
+            </div>
+            <div className="flex-1 space-y-2">
+              <label className="flex items-center gap-2 cursor-pointer bg-secondary/60 hover:bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm font-medium text-foreground transition w-fit">
+                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                {uploading ? "Yükleniyor..." : "Logo Yükle"}
+                <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} disabled={uploading} />
+              </label>
+              {logoSrc && (
+                <button
+                  onClick={() => setImageUrl(null)}
+                  className="flex items-center gap-2 text-sm text-red-500 hover:text-red-600 transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Logoyu Kaldır
+                </button>
+              )}
+              <p className="text-xs text-muted-foreground">PNG, JPG veya WEBP · Önerilen: 512×512 kare</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Önizleme */}
+        <div className="bg-secondary/40 rounded-xl p-4">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Önizleme (Mobil Menü Ekranı)</p>
+          <div className="bg-primary rounded-2xl px-4 py-3 flex items-center gap-3 w-fit">
+            {logoSrc ? (
+              <img src={logoSrc} alt="Logo" className="w-10 h-10 rounded-full object-cover border-2 border-white/30" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                <ImageIcon className="w-5 h-5 text-white/70" />
+              </div>
+            )}
+            <span className="text-white font-black text-lg">{name || "ÇD - GO"}</span>
+          </div>
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={saving || uploading}
+          className="flex items-center gap-2 bg-primary text-primary-foreground px-6 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 disabled:opacity-50 transition"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {saving ? "Kaydediliyor..." : "Kaydet"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function LinKlerTab() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const items: QrItem[] = [
@@ -2488,6 +2641,7 @@ function LinKlerTab() {
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "marka", label: "Marka", icon: Store },
+  { id: "uygulama", label: "Uygulama", icon: Smartphone },
   { id: "puanlama", label: "Puanlama", icon: Star },
   { id: "kayan-yazi", label: "Kayan Yazı", icon: Megaphone },
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
@@ -2525,6 +2679,7 @@ export default function Settings({ currentUserId, currentUser }: { currentUserId
 
       {/* Tab content */}
       {activeTab === "marka" && <MarkaTab />}
+      {activeTab === "uygulama" && <UygulamaTab />}
       {activeTab === "puanlama" && <PuanlamaTab />}
       {activeTab === "kayan-yazi" && <KayanYaziTab />}
       {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} currentUser={currentUser} />}

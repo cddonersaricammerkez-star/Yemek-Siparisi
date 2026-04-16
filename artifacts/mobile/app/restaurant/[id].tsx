@@ -324,6 +324,21 @@ export default function RestaurantScreen() {
         />
       ) : null}
 
+      {/* Kampanyalar Banner */}
+      <Pressable
+        style={({ pressed }) => [styles.campaignBanner, { opacity: pressed ? 0.88 : 1 }]}
+        onPress={() => router.push("/campaigns")}
+      >
+        <View style={styles.campaignBannerLeft}>
+          <Text style={styles.campaignBannerIcon}>🎉</Text>
+          <View>
+            <Text style={styles.campaignBannerTitle}>Kampanyalar</Text>
+            <Text style={styles.campaignBannerSub}>Özel fırsatları kaçırma!</Text>
+          </View>
+        </View>
+        <Feather name="chevron-right" size={20} color={C.tint} />
+      </Pressable>
+
       {/* Kaydırılabilir menü listesi */}
       <FlatList
         data={flatData}
@@ -337,21 +352,6 @@ export default function RestaurantScreen() {
           paddingTop: 4,
         }}
         showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <Pressable
-            style={({ pressed }) => [styles.campaignBanner, { opacity: pressed ? 0.88 : 1 }]}
-            onPress={() => router.push("/campaigns")}
-          >
-            <View style={styles.campaignBannerLeft}>
-              <Text style={styles.campaignBannerIcon}>🎉</Text>
-              <View>
-                <Text style={styles.campaignBannerTitle}>Kampanyalar</Text>
-                <Text style={styles.campaignBannerSub}>Özel fırsatları kaçırma!</Text>
-              </View>
-            </View>
-            <Feather name="chevron-right" size={20} color={C.tint} />
-          </Pressable>
-        }
         ListFooterComponent={
           <View style={styles.reviewsSection}>
             {/* Bölüm başlığı */}
