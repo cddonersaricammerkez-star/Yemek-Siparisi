@@ -12,16 +12,37 @@ import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isToday } from "date-fns";
+import { useState, useEffect } from "react";
+import { loadClosedSalonOrders } from "@/pages/salon";
+import { loadPaketOrders } from "@/pages/paket";
 
 export default function Dashboard() {
   const { data: orders = [], isLoading } = useListAdminOrders({
     query: { queryKey: getListAdminOrdersQueryKey(), refetchInterval: 5000 },
   });
 
-  // Calculate metrics
-  const todayOrders = orders.filter(o => isToday(new Date(o.createdAt)));
+  const [localSalonOrders, setLocalSalonOrders] = useState(() => loadClosedSalonOrders());
+  const [localPaketOrders, setLocalPaketOrders] = useState(() => loadPaketOrders());
+
+  useEffect(() => {
+    const refresh = () => {
+      setLocalSalonOrders(loadClosedSalonOrders());
+      setLocalPaketOrders(loadPaketOrders());
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener("focus", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
+
+  // Calculate metrics — API siparişleri + yerel masa/paket siparişleri
+  const todayApiOrders = orders.filter(o => isToday(new Date(o.createdAt)));
+  const todaySalonOrders = localSalonOrders.filter(o => isToday(new Date(o.closedAt)));
+  const todayPaketOrders = localPaketOrders.filter(o => isToday(new Date(o.createdAt)));
   const pendingCount = orders.filter(o => o.status === "pending").length;
-  const todayRevenue = todayOrders.reduce((acc, o) => acc + o.totalPrice, 0);
+  const todayRevenue = todayApiOrders.reduce((acc, o) => acc + o.totalPrice, 0)
+    + todaySalonOrders.reduce((acc, o) => acc + o.total, 0)
+    + todayPaketOrders.reduce((acc, o) => acc + o.total, 0);
+  const todayOrderCount = todayApiOrders.length + todaySalonOrders.length + todayPaketOrders.length;
   const deliveredCount = orders.filter(o => o.status === "delivered").length;
 
   const recentOrders = orders.slice(0, 10);
@@ -38,7 +59,7 @@ export default function Dashboard() {
   }
 
   const statCards = [
-    { title: "Bugünkü Sipariş", value: todayOrders.length, icon: ShoppingBag, color: "text-blue-500", bg: "bg-blue-500/10" },
+    { title: "Bugünkü Sipariş", value: todayOrderCount, icon: ShoppingBag, color: "text-blue-500", bg: "bg-blue-500/10" },
     { title: "Bekleyen Sipariş", value: pendingCount, icon: Clock, color: "text-amber-500", bg: "bg-amber-500/10" },
     { title: "Bugünkü Ciro", value: formatCurrency(todayRevenue), icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-500/10" },
     { title: "Toplam Teslimat", value: deliveredCount, icon: CheckCircle2, color: "text-primary", bg: "bg-primary/10" },

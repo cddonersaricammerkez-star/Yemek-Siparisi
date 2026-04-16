@@ -119,25 +119,49 @@ export default function Accounting() {
     [validOrders, period]
   );
 
+  // Yerel salon (masa) ve paket siparişleri seçili dönem için filtrele
+  const salonInPeriod = useMemo(() =>
+    salonOrders.filter(o => inPeriod(new Date(o.closedAt), period)),
+    [salonOrders, period]
+  );
+
+  const paketInPeriod = useMemo(() =>
+    paketOrders.filter(o => inPeriod(new Date(o.createdAt), period)),
+    [paketOrders, period]
+  );
+
   const stats = useMemo(() => {
-    const totalRevenue = filteredOrders.reduce((acc, o) => acc + o.totalPrice, 0);
-    const orderCount = filteredOrders.length;
+    const apiRevenue = filteredOrders.reduce((acc, o) => acc + o.totalPrice, 0);
+    const salonRevenue = salonInPeriod.reduce((acc, o) => acc + o.total, 0);
+    const paketRevenue = paketInPeriod.reduce((acc, o) => acc + o.total, 0);
+    const totalRevenue = apiRevenue + salonRevenue + paketRevenue;
+
+    const apiCount = filteredOrders.length;
+    const salonCount = salonInPeriod.length;
+    const paketCount = paketInPeriod.length;
+    const orderCount = apiCount + salonCount + paketCount;
+
     const avgOrder = orderCount > 0 ? totalRevenue / orderCount : 0;
-    const delivered = filteredOrders.filter(o => o.status === "delivered").length;
+    const delivered = filteredOrders.filter(o => o.status === "delivered").length + salonCount + paketCount;
     const deliveryRate = orderCount > 0 ? Math.round((delivered / orderCount) * 100) : 0;
     return { totalRevenue, orderCount, avgOrder, deliveryRate };
-  }, [filteredOrders]);
+  }, [filteredOrders, salonInPeriod, paketInPeriod]);
 
   const paymentData = useMemo(() => {
-    const cash = filteredOrders.filter(o => o.paymentMethod === "cash").reduce((acc, o) => acc + o.totalPrice, 0);
-    const card = filteredOrders.filter(o => o.paymentMethod === "card").reduce((acc, o) => acc + o.totalPrice, 0);
-    const online = filteredOrders.filter(o => o.paymentMethod === "online").reduce((acc, o) => acc + o.totalPrice, 0);
+    const apiCash = filteredOrders.filter(o => o.paymentMethod === "cash").reduce((acc, o) => acc + o.totalPrice, 0);
+    const apiCard = filteredOrders.filter(o => o.paymentMethod === "card").reduce((acc, o) => acc + o.totalPrice, 0);
+    const apiOnline = filteredOrders.filter(o => o.paymentMethod === "online").reduce((acc, o) => acc + o.totalPrice, 0);
+    const localCash = salonInPeriod.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.total, 0)
+      + paketInPeriod.filter(o => o.paymentMethod === "cash").reduce((s, o) => s + o.total, 0);
+    const localCard = salonInPeriod.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.total, 0)
+      + paketInPeriod.filter(o => o.paymentMethod === "card").reduce((s, o) => s + o.total, 0);
+    const localOnline = paketInPeriod.filter(o => o.paymentMethod === "online").reduce((s, o) => s + o.total, 0);
     return [
-      { name: "Nakit", value: cash, color: "#10b981" },
-      { name: "Kredi Kartı", value: card, color: "#3b82f6" },
-      { name: "Online", value: online, color: "#8b5cf6" },
+      { name: "Nakit", value: apiCash + localCash, color: "#10b981" },
+      { name: "Kredi Kartı", value: apiCard + localCard, color: "#3b82f6" },
+      { name: "Online", value: apiOnline + localOnline, color: "#8b5cf6" },
     ];
-  }, [filteredOrders]);
+  }, [filteredOrders, salonInPeriod, paketInPeriod]);
 
   const productSalesForPeriod = useMemo(() => {
     const map = new Map<string, { name: string; qty: number; revenue: number }>();
