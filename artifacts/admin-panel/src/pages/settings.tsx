@@ -28,6 +28,7 @@ export type PrinterSettings = {
   paperWidth: "58mm" | "80mm";
   fontSize: "small" | "medium" | "large";
   printerEnabled: boolean;
+  showDetails: boolean;
 };
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   title: "ÇD DÖNER",
@@ -39,6 +40,7 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   paperWidth: "80mm",
   fontSize: "medium",
   printerEnabled: true,
+  showDetails: true,
 };
 export function loadPrinterSettings(): PrinterSettings {
   try {
@@ -1997,6 +1999,121 @@ function UrunOpsiyonlariSection() {
   );
 }
 
+// ─── Adisyon Ayarları Section ─────────────────────────────────────────────────
+function AdisyonAyarlariSection() {
+  const { toast } = useToast();
+  const ps = loadPrinterSettings();
+  const [title, setTitle] = useState(ps.title);
+  const [address1, setAddress1] = useState(ps.address1);
+  const [address2, setAddress2] = useState(ps.address2);
+  const [phone, setPhone] = useState(ps.phone);
+  const [showDetails, setShowDetails] = useState(ps.showDetails ?? true);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = () => {
+    setSaving(true);
+    const current = loadPrinterSettings();
+    const updated: PrinterSettings = { ...current, title: title.trim() || current.title, address1: address1.trim(), address2: address2.trim(), phone: phone.trim(), showDetails };
+    localStorage.setItem(PRINTER_SETTINGS_KEY, JSON.stringify(updated));
+    setTimeout(() => { setSaving(false); toast({ title: "Adisyon ayarları kaydedildi ✓" }); }, 300);
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-6">
+      <div className="flex items-start gap-4 mb-6">
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
+          <Printer className="w-6 h-6" />
+        </div>
+        <div>
+          <h3 className="font-bold text-lg text-foreground">Adisyon Ayarları</h3>
+          <p className="text-sm text-muted-foreground mt-1">Yazdırılan adisyonda görünen işyeri bilgileri.</p>
+        </div>
+      </div>
+
+      {/* Detay Göster / Gizle Toggle */}
+      <div className="flex items-center justify-between gap-4 bg-secondary/40 rounded-xl px-4 py-3 mb-5">
+        <div>
+          <p className="text-sm font-semibold text-foreground">Adres & Telefon Bilgileri</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {showDetails ? "Aktif — adisyonda işyeri adı, adres ve telefon yazdırılır." : "Pasif — adisyonda yalnızca işyeri adı yazdırılır."}
+          </p>
+        </div>
+        <button
+          onClick={() => setShowDetails(v => !v)}
+          className={`relative w-12 h-6 rounded-full transition-colors flex-shrink-0 ${showDetails ? "bg-emerald-500" : "bg-muted-foreground/30"}`}
+        >
+          <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${showDetails ? "translate-x-6" : "translate-x-0"}`} />
+        </button>
+      </div>
+
+      {/* Alanlar */}
+      <div className="space-y-4 mb-5">
+        <div>
+          <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">İşyeri Adı</label>
+          <input
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            placeholder="ÇD DÖNER"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
+          />
+        </div>
+        <div className={`space-y-3 transition-opacity ${showDetails ? "opacity-100" : "opacity-40 pointer-events-none"}`}>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Adres Satır 1</label>
+            <input
+              value={address1}
+              onChange={e => setAddress1(e.target.value)}
+              placeholder="Gültepe Mah. Elifsu Uludağ Cad. No:128"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Adres Satır 2</label>
+            <input
+              value={address2}
+              onChange={e => setAddress2(e.target.value)}
+              placeholder="Sarıçam / ADANA"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Telefon</label>
+            <input
+              value={phone}
+              onChange={e => setPhone(e.target.value)}
+              placeholder="0322 351 90 00 · 0537 458 90 00"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 transition"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Önizleme */}
+      <div className="bg-white dark:bg-zinc-900 border border-dashed border-border rounded-xl p-4 mb-5 font-mono text-xs text-center space-y-0.5 text-black dark:text-white">
+        <div className="font-black text-base tracking-widest">{title || "İŞYERİ ADI"}</div>
+        {showDetails && (
+          <>
+            <div className="text-xs">{address1 || "Adres Satır 1"}</div>
+            <div className="text-xs">{address2 || "Adres Satır 2"}</div>
+            <div className="font-bold text-xs">{phone || "Telefon"}</div>
+          </>
+        )}
+        <div className="border-t border-dashed border-zinc-400 my-1 pt-1 text-zinc-400">· · · ·</div>
+        <div className="text-zinc-400 text-[10px]">Adisyon önizleme</div>
+      </div>
+
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+      >
+        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+        {saving ? "Kaydediliyor..." : "Kaydet"}
+      </button>
+    </div>
+  );
+}
+
 // ─── Marka Tab ────────────────────────────────────────────────────────────────
 async function uploadRestaurantLogo(file: File): Promise<string> {
   const metaRes = await fetch(`${API}/storage/uploads/request-url`, {
@@ -2156,6 +2273,7 @@ function MarkaTab() {
         </button>
       </div>
 
+      <AdisyonAyarlariSection />
       <UrunOpsiyonlariSection />
       <MenuTab />
       <LinKlerTab />

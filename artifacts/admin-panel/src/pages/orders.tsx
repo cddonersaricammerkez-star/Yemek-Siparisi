@@ -1056,10 +1056,12 @@ export default function Orders() {
 </style></head><body>
 <div class="center">
   <div class="title">${ps.title}</div>
+  ${ps.showDetails !== false ? `
   <div class="subtitle">${ps.subtitle}</div>
   <div class="header-addr">${ps.address1}</div>
   <div class="header-addr">${ps.address2}</div>
   <div class="header-phone">${ps.phone}</div>
+  ` : ""}
 </div>
 <div class="divider"></div>
 <div class="info">Sipariş No : #${(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</div>
