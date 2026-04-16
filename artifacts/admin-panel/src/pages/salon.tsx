@@ -590,7 +590,7 @@ export default function Salon() {
 </style></head><body>
 <div class="center">
   <div class="title">${ps.title}</div>
-  ${ps.showDetailsSalon !== false ? `
+  ${ps.showDetailsAdminMasa !== false ? `
   <div class="subtitle">${ps.subtitle}</div>
   <div class="header-addr">${ps.address1}</div>
   <div class="header-addr">${ps.address2}</div>

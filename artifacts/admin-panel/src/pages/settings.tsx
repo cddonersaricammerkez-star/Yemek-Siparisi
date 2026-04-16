@@ -29,7 +29,7 @@ export type PrinterSettings = {
   fontSize: "small" | "medium" | "large";
   printerEnabled: boolean;
   showDetailsDelivery: boolean;
-  showDetailsSalon: boolean;
+  showDetailsAdminMasa: boolean;
   showDetailsOrdersMgmt: boolean;
 };
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
@@ -43,7 +43,7 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   fontSize: "medium",
   printerEnabled: true,
   showDetailsDelivery: true,
-  showDetailsSalon: true,
+  showDetailsAdminMasa: true,
   showDetailsOrdersMgmt: true,
 };
 export function loadPrinterSettings(): PrinterSettings {
@@ -2030,7 +2030,7 @@ function AdisyonAyarlariSection() {
   const [address2, setAddress2] = useState(ps.address2);
   const [phone, setPhone] = useState(ps.phone);
   const [showDetailsDelivery, setShowDetailsDelivery] = useState(ps.showDetailsDelivery ?? true);
-  const [showDetailsSalon, setShowDetailsSalon] = useState(ps.showDetailsSalon ?? true);
+  const [showDetailsAdminMasa, setShowDetailsAdminMasa] = useState(ps.showDetailsAdminMasa ?? true);
   const [showDetailsOrdersMgmt, setShowDetailsOrdersMgmt] = useState(ps.showDetailsOrdersMgmt ?? true);
   const [saving, setSaving] = useState(false);
 
@@ -2044,7 +2044,7 @@ function AdisyonAyarlariSection() {
       address2: address2.trim(),
       phone: phone.trim(),
       showDetailsDelivery,
-      showDetailsSalon,
+      showDetailsAdminMasa,
       showDetailsOrdersMgmt,
     };
     localStorage.setItem(PRINTER_SETTINGS_KEY, JSON.stringify(updated));
@@ -2114,10 +2114,10 @@ function AdisyonAyarlariSection() {
             onChange={setShowDetailsDelivery}
           />
           <ToggleRow
-            label="Salon Siparişi Adisyonu (Garson Paneli)"
+            label="Admin Panel — Masa Adisyonu"
             description=""
-            value={showDetailsSalon}
-            onChange={setShowDetailsSalon}
+            value={showDetailsAdminMasa}
+            onChange={setShowDetailsAdminMasa}
           />
           <ToggleRow
             label="Sipariş Yönetimi Adisyonu"
