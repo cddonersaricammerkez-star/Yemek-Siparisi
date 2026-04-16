@@ -1362,7 +1362,7 @@ ${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
                             </span>
                           </p>
                         )}
-                        <ElapsedSince createdAt={order.createdAt} stoppedAt={(order as any).deliveredAt} freeze={order.status === "delivered"} />
+                        <ElapsedSince createdAt={order.createdAt} stoppedAt={(order as any).deliveredAt} freeze={order.status === "delivered" || order.status === "rejected"} />
                       </td>
                       <td className="px-3 py-3.5 align-middle w-36">
                         <StatusBadge status={order.status} />
