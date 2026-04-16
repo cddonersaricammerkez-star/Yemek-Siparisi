@@ -51,6 +51,7 @@ const orderWithItemsSelect = {
   acceptedAt: ordersTable.acceptedAt,
   departedAt: ordersTable.departedAt,
   deliveredAt: ordersTable.deliveredAt,
+  rejectedAt: ordersTable.rejectedAt,
   createdAt: ordersTable.createdAt,
   orderType: ordersTable.orderType,
   tableNumber: ordersTable.tableNumber,
@@ -470,6 +471,7 @@ router.patch("/orders/:id/status", async (req, res) => {
     if (parsed.data.status === "preparing") timestampFields.acceptedAt = now;
     if (parsed.data.status === "on-the-way") timestampFields.departedAt = now;
     if (parsed.data.status === "delivered") timestampFields.deliveredAt = now;
+    if (parsed.data.status === "rejected") timestampFields.rejectedAt = now;
 
     const [order] = await db
       .update(ordersTable)
@@ -679,6 +681,7 @@ router.patch("/orders/:id/approve-courier-rejection", async (req, res) => {
         courierId: null,
         pendingCourierRejection: false,
         rejectionReason: current.courierRejectionReason ?? "Kurye talebi",
+        rejectedAt: new Date(),
       })
       .where(eq(ordersTable.id, id))
       .returning();
