@@ -503,7 +503,7 @@ ${qrBlock}
         {/* LEFT — Menu picker */}
         <div className="lg:col-span-3 bg-card border border-border/50 rounded-2xl flex flex-col overflow-hidden shadow-subtle">
           {/* Category tabs */}
-          <div className="flex gap-2 px-4 pt-4 pb-2 overflow-x-auto flex-shrink-0 border-b border-border/40">
+          <div className="flex flex-wrap gap-2 px-4 py-3 flex-shrink-0 border-b border-border/40 overflow-y-auto max-h-[88px]">
             <button
               onClick={() => setActiveCategory(null)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
