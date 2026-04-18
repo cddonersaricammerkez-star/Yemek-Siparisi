@@ -578,6 +578,50 @@ ${qrBlock}
         {/* RIGHT — Customer info + Cart + payment */}
         <div className="lg:col-span-2 bg-card border border-border/50 rounded-2xl flex flex-col overflow-hidden shadow-subtle">
 
+          {/* Total + Payment buttons — TOP */}
+          <div className="border-b border-border p-4 flex-shrink-0 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-muted-foreground">Toplam</span>
+              <span className="text-2xl font-display font-bold text-foreground">{formatCurrency(total)}</span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                disabled={cart.length === 0}
+                onClick={() => completeOrder("cash")}
+                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-emerald-500 text-white font-bold hover:bg-emerald-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              >
+                <Banknote className="w-5 h-5" />
+                <span className="text-sm">Nakit</span>
+              </button>
+              <button
+                disabled={cart.length === 0}
+                onClick={() => completeOrder("card")}
+                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-blue-500 text-white font-bold hover:bg-blue-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              >
+                <CreditCard className="w-5 h-5" />
+                <span className="text-sm">Kart</span>
+              </button>
+              <button
+                disabled={cart.length === 0}
+                onClick={() => completeOrder("online")}
+                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-purple-500 text-white font-bold hover:bg-purple-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              >
+                <CreditCard className="w-5 h-5" />
+                <span className="text-sm">Online</span>
+              </button>
+            </div>
+
+            <button
+              disabled={cart.length === 0}
+              onClick={() => doPrint("cash")}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Printer className="w-4 h-4" />
+              Sadece Yazdır
+            </button>
+          </div>
+
           {/* Müşteri Bilgileri */}
           <div className="px-4 py-3 border-b border-border/60 space-y-2 flex-shrink-0">
             <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Müşteri</p>
@@ -757,49 +801,6 @@ ${qrBlock}
             )}
           </div>
 
-          {/* Total + Payment buttons */}
-          <div className="border-t border-border p-4 flex-shrink-0 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-muted-foreground">Toplam</span>
-              <span className="text-2xl font-display font-bold text-foreground">{formatCurrency(total)}</span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                disabled={cart.length === 0}
-                onClick={() => completeOrder("cash")}
-                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-emerald-500 text-white font-bold hover:bg-emerald-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-              >
-                <Banknote className="w-5 h-5" />
-                <span className="text-sm">Nakit</span>
-              </button>
-              <button
-                disabled={cart.length === 0}
-                onClick={() => completeOrder("card")}
-                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-blue-500 text-white font-bold hover:bg-blue-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-              >
-                <CreditCard className="w-5 h-5" />
-                <span className="text-sm">Kart</span>
-              </button>
-              <button
-                disabled={cart.length === 0}
-                onClick={() => completeOrder("online")}
-                className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl bg-purple-500 text-white font-bold hover:bg-purple-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-              >
-                <CreditCard className="w-5 h-5" />
-                <span className="text-sm">Online</span>
-              </button>
-            </div>
-
-            <button
-              disabled={cart.length === 0}
-              onClick={() => doPrint("cash")}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Printer className="w-4 h-4" />
-              Sadece Yazdır
-            </button>
-          </div>
         </div>
       </div>
 
