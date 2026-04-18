@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -628,6 +628,20 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
           </div>
 
           <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
+            {/* Restoran Eşsiz Kodu */}
+            {restaurant?.uniqueCode && (
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(restaurant.uniqueCode!);
+                }}
+                title="Kopyalamak için tıklayın"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono font-bold text-xs transition-all border-2 bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 select-none"
+              >
+                <Hash className="w-3 h-3" />
+                <span>{restaurant.uniqueCode}</span>
+              </button>
+            )}
+
             {/* Kampanya Başlat */}
             <button
               onClick={() => setCampaignModalOpen(true)}

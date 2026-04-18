@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 
 export type Restaurant = {
   id: number;
+  uniqueCode?: string | null;
   name: string;
   description: string;
   category: string;

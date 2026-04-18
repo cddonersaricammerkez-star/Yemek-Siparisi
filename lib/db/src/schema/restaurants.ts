@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const restaurantsTable = pgTable("restaurants", {
   id: serial("id").primaryKey(),
+  uniqueCode: varchar("unique_code", { length: 11 }).unique(),
   name: text("name").notNull(),
   description: text("description").notNull(),
   imageUrl: text("image_url"),

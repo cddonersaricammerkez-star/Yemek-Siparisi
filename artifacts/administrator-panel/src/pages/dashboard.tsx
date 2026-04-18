@@ -6,7 +6,7 @@ import {
   Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
   ExternalLink, LogOut, ShieldCheck, X,
   LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2, Settings,
-  PanelLeftClose, PanelLeftOpen, BarChart3, Archive
+  PanelLeftClose, PanelLeftOpen, BarChart3, Archive, Hash
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -16,6 +16,7 @@ const PROD = "yemek-siparisi--cddonersaricamm.replit.app";
 
 type Restaurant = {
   id: number;
+  uniqueCode?: string | null;
   name: string;
   description: string | null;
   category: string;
@@ -455,6 +456,16 @@ export default function DashboardPage() {
                         <h3 className="font-bold text-base">{r.name}</h3>
                         <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">#{r.id}</span>
                         <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">{r.category}</span>
+                        {r.uniqueCode && (
+                          <button
+                            onClick={() => navigator.clipboard.writeText(r.uniqueCode!)}
+                            title="Kodu kopyala"
+                            className="flex items-center gap-1 text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors select-none"
+                          >
+                            <Hash className="w-2.5 h-2.5" />
+                            {r.uniqueCode}
+                          </button>
+                        )}
                         {r.isActive ? (
                           <span className="text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
                             <Power className="w-2.5 h-2.5" /> Aktif

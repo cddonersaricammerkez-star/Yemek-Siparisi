@@ -3,6 +3,23 @@ import { db, restaurantsTable, menuItemsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 
+function generateUniqueCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 8; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `R-${code}`;
+}
+
+async function generateDistinctCode(): Promise<string> {
+  const all = await db.select({ uniqueCode: restaurantsTable.uniqueCode }).from(restaurantsTable);
+  const existing = new Set(all.map(r => r.uniqueCode));
+  let code: string;
+  do { code = generateUniqueCode(); } while (existing.has(code));
+  return code;
+}
+
 const router: IRouter = Router();
 
 router.get("/restaurants", async (_req, res) => {
@@ -70,7 +87,9 @@ router.post("/restaurants", async (req, res) => {
       res.status(400).json({ error: "Ad ve kategori zorunludur" });
       return;
     }
+    const uniqueCode = await generateDistinctCode();
     const [restaurant] = await db.insert(restaurantsTable).values({
+      uniqueCode,
       name: name.trim(),
       description: (description ?? "").trim(),
       category: category.trim(),
