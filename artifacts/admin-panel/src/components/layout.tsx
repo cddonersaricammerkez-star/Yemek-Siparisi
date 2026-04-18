@@ -446,7 +446,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                 <img
                   src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
                   alt={brandName}
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-cover"
                   onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
                 />
               </div>
@@ -464,7 +464,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
                 <img
                   src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
                   alt={brandName}
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-cover"
                   onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
                 />
               </div>
