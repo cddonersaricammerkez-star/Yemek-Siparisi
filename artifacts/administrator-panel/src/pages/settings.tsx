@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
 import { logout } from "@/App";
 import { useToast } from "@/hooks/use-toast";
@@ -8,7 +8,7 @@ import {
   ExternalLink, Settings, Download, Copy, Check, QrCode,
   Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive,
   Palette, KeyRound, Image, Lock, Eye, EyeOff, RefreshCw,
-  Bike, Save, ChevronRight,
+  Bike, Save, ChevronDown, ChevronUp, Store,
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -30,15 +30,22 @@ const SCOPE_LABELS: Record<string, string> = {
   "admin-panel": "Admin Paneli",
 };
 
-const SCOPE_ICONS: Record<string, React.ReactNode> = {
-  mobile: <Smartphone className="w-4 h-4" />,
-  "courier-panel": <Bike className="w-4 h-4" />,
-  "admin-panel": <ShieldCheck className="w-4 h-4" />,
+const SCOPE_COLORS: Record<string, string> = {
+  mobile: "emerald",
+  "courier-panel": "sky",
+  "admin-panel": "violet",
+};
+
+const SCOPE_ICON_EL: Record<string, React.ReactNode> = {
+  mobile: <Smartphone className="w-5 h-5" />,
+  "courier-panel": <Bike className="w-5 h-5" />,
+  "admin-panel": <ShieldCheck className="w-5 h-5" />,
 };
 
 const DEFAULT_CONFIG: Record<string, Record<string, string>> = {
   mobile: {
     brandColor: "#FF5722",
+    iconUrl: "",
     logoUrl: "",
     splashUrl: "",
     bannerUrl: "",
@@ -55,6 +62,27 @@ const DEFAULT_CONFIG: Record<string, Record<string, string>> = {
   },
 };
 
+const SCOPE_FIELDS: Record<string, Array<{ key: string; label: string; hint?: string; type?: "color" | "url" }>> = {
+  mobile: [
+    { key: "brandColor", label: "Ana Renk", type: "color" },
+    { key: "iconUrl", label: "Uygulama İkonu", hint: "Kare, en az 512×512 px önerilir" },
+    { key: "logoUrl", label: "Logo Görseli", hint: "Şeffaf arka planlı PNG" },
+    { key: "splashUrl", label: "Açılış Ekranı Görseli", hint: "Uygulama açılırken görünen görsel" },
+    { key: "bannerUrl", label: "Ana Sayfa Banner'ı", hint: "Restoran listesi üst görseli" },
+  ],
+  "courier-panel": [
+    { key: "brandColor", label: "Ana Renk", type: "color" },
+    { key: "logoUrl", label: "Logo Görseli", hint: "Kurye paneli logosu" },
+    { key: "bannerUrl", label: "Panel Banner'ı", hint: "Üst alan görseli" },
+  ],
+  "admin-panel": [
+    { key: "brandColor", label: "Ana Renk", type: "color" },
+    { key: "logoUrl", label: "Logo Görseli", hint: "Admin paneli logosu" },
+    { key: "bannerUrl", label: "Panel Banner'ı", hint: "Üst alan görseli" },
+  ],
+};
+
+/* ─── Sidebar ─── */
 function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [, navigate] = useLocation();
   const handleLogout = () => { logout(); navigate("/login"); };
@@ -120,40 +148,113 @@ function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
   );
 }
 
-/* ─── Renk & Görsel Özelleştirme Kartı ─── */
-function AppCustomizeCard({
-  restaurants,
-  scope,
+/* ─── Config field renderer ─── */
+function ConfigField({
+  configKey, label, hint, type = "url",
+  value, onChange,
 }: {
-  restaurants: Restaurant[];
-  scope: string;
+  configKey: string; label: string; hint?: string; type?: "color" | "url";
+  value: string; onChange: (val: string) => void;
+}) {
+  if (type === "color") {
+    return (
+      <div>
+        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{label}</label>
+        <div className="flex items-center gap-3">
+          <input
+            type="color"
+            value={value || "#FF5722"}
+            onChange={e => onChange(e.target.value)}
+            className="w-10 h-10 rounded-lg border border-border cursor-pointer p-0.5"
+          />
+          <input
+            type="text"
+            value={value || ""}
+            onChange={e => onChange(e.target.value)}
+            placeholder="#FF5722"
+            className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-background font-mono"
+          />
+          <div
+            className="w-10 h-10 rounded-lg border border-border flex-shrink-0"
+            style={{ backgroundColor: value || "#FF5722" }}
+          />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">{label}</label>
+      {hint && <p className="text-xs text-muted-foreground mb-2">{hint}</p>}
+      <input
+        type="url"
+        value={value || ""}
+        onChange={e => onChange(e.target.value)}
+        placeholder="https://..."
+        className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
+      />
+      {value && (
+        <div className="mt-2 rounded-lg overflow-hidden border border-border bg-muted/30 flex items-center justify-center h-20">
+          <img
+            src={value}
+            alt={label}
+            className="max-h-20 max-w-full object-contain"
+            onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Accordion section for one scope ─── */
+function ScopeAccordion({
+  scope, restaurantId,
+}: {
+  scope: string; restaurantId: number;
 }) {
   const { toast } = useToast();
-  const [restaurantId, setRestaurantId] = useState<number>(restaurants[0]?.id ?? 0);
+  const [open, setOpen] = useState(false);
   const [configs, setConfigs] = useState<Record<string, string>>(DEFAULT_CONFIG[scope] ?? {});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const loadedFor = useRef<string>("");
 
-  const fetchConfigs = useCallback(async (rid: number) => {
+  const colorMap: Record<string, string> = {
+    emerald: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400",
+    sky: "bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400",
+    violet: "bg-violet-100 dark:bg-violet-900/30 text-violet-600 dark:text-violet-400",
+  };
+  const color = colorMap[SCOPE_COLORS[scope]] ?? colorMap.violet;
+
+  const fetchConfigs = useCallback(async () => {
+    const key = `${restaurantId}-${scope}`;
+    if (loadedFor.current === key) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API}/app-config?restaurantId=${rid}&scope=${scope}`);
+      const res = await fetch(`${API}/app-config?restaurantId=${restaurantId}&scope=${scope}`);
       const data = await res.json();
       const merged: Record<string, string> = { ...(DEFAULT_CONFIG[scope] ?? {}) };
       for (const row of data.configs ?? []) {
         if (row.configValue !== null) merged[row.configKey] = row.configValue;
       }
       setConfigs(merged);
+      loadedFor.current = key;
     } catch {
       toast({ title: "Config yüklenemedi", variant: "destructive" });
     } finally {
       setLoading(false);
     }
-  }, [scope, toast]);
+  }, [restaurantId, scope, toast]);
 
   useEffect(() => {
-    if (restaurantId) fetchConfigs(restaurantId);
-  }, [restaurantId, fetchConfigs]);
+    loadedFor.current = "";
+    setConfigs(DEFAULT_CONFIG[scope] ?? {});
+  }, [restaurantId, scope]);
+
+  useEffect(() => {
+    if (open) fetchConfigs();
+  }, [open, fetchConfigs]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -172,128 +273,64 @@ function AppCustomizeCard({
     }
   };
 
-  const field = (key: string, label: string, type: "color" | "url" = "url") => (
-    <div className="space-y-2">
-      <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide">{label}</label>
-      {type === "color" ? (
+  return (
+    <div className="border border-border rounded-xl overflow-hidden">
+      <button
+        onClick={() => setOpen(p => !p)}
+        className="w-full flex items-center justify-between px-5 py-4 bg-card hover:bg-muted/40 transition-colors"
+      >
         <div className="flex items-center gap-3">
-          <input
-            type="color"
-            value={configs[key] || "#FF5722"}
-            onChange={e => setConfigs(p => ({ ...p, [key]: e.target.value }))}
-            className="w-10 h-10 rounded-lg border border-border cursor-pointer p-0.5"
-          />
-          <input
-            type="text"
-            value={configs[key] || ""}
-            onChange={e => setConfigs(p => ({ ...p, [key]: e.target.value }))}
-            placeholder="#FF5722"
-            className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-background font-mono"
-          />
-          <div
-            className="w-10 h-10 rounded-lg border border-border flex-shrink-0"
-            style={{ backgroundColor: configs[key] || "#FF5722" }}
-          />
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${color}`}>
+            {SCOPE_ICON_EL[scope]}
+          </div>
+          <div className="text-left">
+            <p className="font-semibold text-sm">{SCOPE_LABELS[scope]}</p>
+            <p className="text-xs text-muted-foreground">Renk, logo ve görsel özelleştirme</p>
+          </div>
         </div>
-      ) : (
-        <div className="space-y-2">
-          <input
-            type="url"
-            value={configs[key] || ""}
-            onChange={e => setConfigs(p => ({ ...p, [key]: e.target.value }))}
-            placeholder="https://..."
-            className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
-          />
-          {configs[key] && (
-            <div className="rounded-lg overflow-hidden border border-border bg-muted/30 flex items-center justify-center h-20">
-              <img
-                src={configs[key]}
-                alt={label}
-                className="max-h-20 max-w-full object-contain"
-                onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
-              />
+        {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+      </button>
+
+      {open && (
+        <div className="border-t border-border px-5 py-5 bg-card space-y-5">
+          {loading ? (
+            <div className="flex items-center justify-center py-6 text-muted-foreground text-sm gap-2">
+              <RefreshCw className="w-4 h-4 animate-spin" />
+              Yükleniyor...
             </div>
+          ) : (
+            <>
+              {(SCOPE_FIELDS[scope] ?? []).map(f => (
+                <ConfigField
+                  key={f.key}
+                  configKey={f.key}
+                  label={f.label}
+                  hint={f.hint}
+                  type={f.type}
+                  value={configs[f.key] ?? ""}
+                  onChange={val => setConfigs(p => ({ ...p, [f.key]: val }))}
+                />
+              ))}
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {saving ? "Kaydediliyor..." : `${SCOPE_LABELS[scope]} Ayarlarını Kaydet`}
+              </button>
+            </>
           )}
         </div>
       )}
     </div>
   );
-
-  const fields: Record<string, Array<{ key: string; label: string; type?: "color" | "url" }>> = {
-    mobile: [
-      { key: "brandColor", label: "Ana Renk", type: "color" },
-      { key: "logoUrl", label: "Logo URL" },
-      { key: "splashUrl", label: "Açılış Görseli URL" },
-      { key: "bannerUrl", label: "Üst Banner / Restoran Görseli URL" },
-    ],
-    "courier-panel": [
-      { key: "brandColor", label: "Ana Renk", type: "color" },
-      { key: "logoUrl", label: "Logo URL" },
-      { key: "bannerUrl", label: "Panel Banner URL" },
-    ],
-    "admin-panel": [
-      { key: "brandColor", label: "Ana Renk", type: "color" },
-      { key: "logoUrl", label: "Logo URL" },
-      { key: "bannerUrl", label: "Panel Banner URL" },
-    ],
-  };
-
-  return (
-    <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center text-violet-600 dark:text-violet-400">
-          {SCOPE_ICONS[scope]}
-        </div>
-        <div>
-          <h2 className="font-bold text-base">{SCOPE_LABELS[scope]}</h2>
-          <p className="text-xs text-muted-foreground">Renk, logo ve görsel özelleştirme</p>
-        </div>
-      </div>
-
-      <div className="mb-5">
-        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Restoran</label>
-        <select
-          value={restaurantId}
-          onChange={e => setRestaurantId(Number(e.target.value))}
-          className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
-        >
-          {restaurants.map(r => (
-            <option key={r.id} value={r.id}>{r.name}</option>
-          ))}
-        </select>
-      </div>
-
-      {loading ? (
-        <div className="flex items-center justify-center py-8 text-muted-foreground text-sm gap-2">
-          <RefreshCw className="w-4 h-4 animate-spin" />
-          Yükleniyor...
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {(fields[scope] ?? []).map(f => (
-            <div key={f.key}>
-              {field(f.key, f.label, f.type)}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <button
-        onClick={handleSave}
-        disabled={saving || loading}
-        className="mt-6 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-      >
-        {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-        {saving ? "Kaydediliyor..." : "Kaydet"}
-      </button>
-    </div>
-  );
 }
 
-/* ─── Giriş Bilgileri Değiştirme Kartı ─── */
-function CredentialsCard({ restaurants }: { restaurants: Restaurant[] }) {
+/* ─── Credentials accordion ─── */
+function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Restaurant[]; restaurantId: number }) {
   const { toast } = useToast();
-  const [restaurantId, setRestaurantId] = useState<number>(restaurants[0]?.id ?? 0);
+  const [open, setOpen] = useState(false);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -309,37 +346,22 @@ function CredentialsCard({ restaurants }: { restaurants: Restaurant[] }) {
     } catch {}
   }, []);
 
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  useEffect(() => { if (open) fetchUsers(); }, [open, fetchUsers]);
+  useEffect(() => { setNewUsername(""); setNewPassword(""); setConfirmPass(""); }, [restaurantId]);
 
   const currentUser = users.find(u => u.restaurantId === restaurantId);
 
   const handleSave = async () => {
-    if (newPassword !== confirmPass) {
-      toast({ title: "Şifreler eşleşmiyor", variant: "destructive" });
-      return;
-    }
-    if (newPassword.length < 6) {
-      toast({ title: "Şifre en az 6 karakter olmalı", variant: "destructive" });
-      return;
-    }
+    if (newPassword !== confirmPass) { toast({ title: "Şifreler eşleşmiyor", variant: "destructive" }); return; }
+    if (newPassword.length < 6) { toast({ title: "Şifre en az 6 karakter olmalı", variant: "destructive" }); return; }
     setSaving(true);
     try {
       const body: Record<string, string | number> = { restaurantId, newPassword };
       if (newUsername.trim()) body.newUsername = newUsername.trim();
-
-      const res = await fetch(`${API}/admin/change-password`, {
-        method: "PUT",
-        headers: ADM_HEADERS,
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error);
-      }
+      const res = await fetch(`${API}/admin/change-password`, { method: "PUT", headers: ADM_HEADERS, body: JSON.stringify(body) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
       toast({ title: "Giriş bilgileri güncellendi ✓" });
-      setNewPassword("");
-      setConfirmPass("");
-      setNewUsername("");
+      setNewPassword(""); setConfirmPass(""); setNewUsername("");
       fetchUsers();
     } catch (e: any) {
       toast({ title: e.message || "Güncelleme başarısız", variant: "destructive" });
@@ -349,101 +371,91 @@ function CredentialsCard({ restaurants }: { restaurants: Restaurant[] }) {
   };
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
-          <KeyRound className="w-5 h-5" />
+    <div className="border border-border rounded-xl overflow-hidden">
+      <button
+        onClick={() => setOpen(p => !p)}
+        className="w-full flex items-center justify-between px-5 py-4 bg-card hover:bg-muted/40 transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+            <KeyRound className="w-5 h-5" />
+          </div>
+          <div className="text-left">
+            <p className="font-semibold text-sm">Giriş Bilgileri</p>
+            <p className="text-xs text-muted-foreground">Admin panel kullanıcı adı & şifre</p>
+          </div>
         </div>
-        <div>
-          <h2 className="font-bold text-base">Giriş Bilgileri</h2>
-          <p className="text-xs text-muted-foreground">Restoran admin panel kullanıcı adı & şifre</p>
-        </div>
-      </div>
+        {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+      </button>
 
-      <div className="mb-5">
-        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Restoran</label>
-        <select
-          value={restaurantId}
-          onChange={e => setRestaurantId(Number(e.target.value))}
-          className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
-        >
-          {restaurants.map(r => (
-            <option key={r.id} value={r.id}>{r.name}</option>
-          ))}
-        </select>
-      </div>
-
-      {currentUser && (
-        <div className="rounded-xl bg-muted/40 px-4 py-3 mb-4 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-            <ShieldCheck className="w-4 h-4 text-primary" />
+      {open && (
+        <div className="border-t border-border px-5 py-5 bg-card space-y-4">
+          {currentUser && (
+            <div className="rounded-xl bg-muted/40 px-4 py-3 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-primary" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Mevcut kullanıcı adı</p>
+                <p className="font-mono font-semibold text-sm">{currentUser.username}</p>
+              </div>
+            </div>
+          )}
+          {!currentUser && (
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
+              Bu restorana ait admin kullanıcısı bulunamadı.
+            </div>
+          )}
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+              Yeni Kullanıcı Adı <span className="font-normal normal-case">(opsiyonel)</span>
+            </label>
+            <input
+              type="text"
+              value={newUsername}
+              onChange={e => setNewUsername(e.target.value)}
+              placeholder={currentUser?.username || "Değiştirmek için girin"}
+              className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
+            />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Mevcut kullanıcı adı</p>
-            <p className="font-mono font-semibold text-sm">{currentUser.username}</p>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Yeni Şifre</label>
+            <div className="relative">
+              <input
+                type={showPass ? "text" : "password"}
+                value={newPassword}
+                onChange={e => setNewPassword(e.target.value)}
+                placeholder="En az 6 karakter"
+                className="w-full px-3 py-2 pr-10 text-sm border border-border rounded-lg bg-background"
+              />
+              <button type="button" onClick={() => setShowPass(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-
-      <div className="space-y-4">
-        <div>
-          <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-            Yeni Kullanıcı Adı <span className="font-normal normal-case">(opsiyonel)</span>
-          </label>
-          <input
-            type="text"
-            value={newUsername}
-            onChange={e => setNewUsername(e.target.value)}
-            placeholder={currentUser?.username || "Değiştirmek için girin"}
-            className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Yeni Şifre</label>
-          <div className="relative">
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Şifre Tekrar</label>
             <input
               type={showPass ? "text" : "password"}
-              value={newPassword}
-              onChange={e => setNewPassword(e.target.value)}
-              placeholder="En az 6 karakter"
-              className="w-full px-3 py-2 pr-10 text-sm border border-border rounded-lg bg-background"
+              value={confirmPass}
+              onChange={e => setConfirmPass(e.target.value)}
+              placeholder="Şifreyi tekrar girin"
+              className={`w-full px-3 py-2 text-sm border rounded-lg bg-background ${confirmPass && newPassword !== confirmPass ? "border-red-400" : "border-border"}`}
             />
-            <button
-              type="button"
-              onClick={() => setShowPass(p => !p)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
+            {confirmPass && newPassword !== confirmPass && (
+              <p className="text-xs text-red-500 mt-1">Şifreler eşleşmiyor</p>
+            )}
           </div>
+          <button
+            onClick={handleSave}
+            disabled={saving || !newPassword || newPassword !== confirmPass}
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+            {saving ? "Kaydediliyor..." : "Şifreyi Güncelle"}
+          </button>
         </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Şifre Tekrar</label>
-          <input
-            type={showPass ? "text" : "password"}
-            value={confirmPass}
-            onChange={e => setConfirmPass(e.target.value)}
-            placeholder="Şifreyi tekrar girin"
-            className={`w-full px-3 py-2 text-sm border rounded-lg bg-background ${
-              confirmPass && newPassword !== confirmPass ? "border-red-400" : "border-border"
-            }`}
-          />
-          {confirmPass && newPassword !== confirmPass && (
-            <p className="text-xs text-red-500 mt-1">Şifreler eşleşmiyor</p>
-          )}
-        </div>
-      </div>
-
-      <button
-        onClick={handleSave}
-        disabled={saving || !newPassword || newPassword !== confirmPass}
-        className="mt-6 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-      >
-        {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-        {saving ? "Kaydediliyor..." : "Şifreyi Güncelle"}
-      </button>
+      )}
     </div>
   );
 }
@@ -453,14 +465,19 @@ export default function SettingsPage() {
   const [, navigate] = useLocation();
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
-  const [activeTab, setActiveTab] = useState<"panel" | "customize" | "credentials">("panel");
+  const [activeTab, setActiveTab] = useState<"panel" | "restaurant">("panel");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<number>(0);
   const { toast } = useToast();
 
   useEffect(() => {
     fetch(`${API}/restaurants`)
       .then(r => r.json())
-      .then((data: Restaurant[]) => setRestaurants(data.filter((r: any) => r.isActive !== false)))
+      .then((data: Restaurant[]) => {
+        const active = data.filter((r: any) => r.isActive !== false);
+        setRestaurants(active);
+        if (active.length > 0) setSelectedRestaurantId(active[0].id);
+      })
       .catch(() => {});
   }, []);
 
@@ -494,19 +511,20 @@ export default function SettingsPage() {
 
   const TABS = [
     { key: "panel", label: "Panel Bilgileri", icon: <QrCode className="w-4 h-4" /> },
-    { key: "customize", label: "Uygulama Özelleştirme", icon: <Palette className="w-4 h-4" /> },
-    { key: "credentials", label: "Giriş Bilgileri", icon: <KeyRound className="w-4 h-4" /> },
+    { key: "restaurant", label: "Restoran Ayarları", icon: <Store className="w-4 h-4" /> },
   ] as const;
+
+  const selectedRestaurant = restaurants.find(r => r.id === selectedRestaurantId);
 
   return (
     <div className="flex min-h-screen bg-background">
       <SidebarNav collapsed={collapsed} onToggle={toggleSidebar} />
 
       <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 p-8 transition-all duration-300`}>
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-3xl mx-auto">
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-foreground">Ayarlar</h1>
-            <p className="text-muted-foreground text-sm mt-1">Panel yapılandırması, özelleştirme ve erişim yönetimi</p>
+            <p className="text-muted-foreground text-sm mt-1">Panel yapılandırması ve restoran uygulama yönetimi</p>
           </div>
 
           {/* Tab Bar */}
@@ -605,44 +623,71 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* ─── Uygulama Özelleştirme ─── */}
-          {activeTab === "customize" && (
+          {/* ─── Restoran Ayarları ─── */}
+          {activeTab === "restaurant" && (
             <div className="space-y-6">
-              <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
-                <Palette className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                <span>
-                  Burada yapılan değişiklikler API'ye kaydedilir. Mobil uygulama ve kurye paneli bu ayarları otomatik yükler.
-                  Resim URL'lerini nesne depolama veya dışarıdan erişilebilen bir URL olarak girin.
-                </span>
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {restaurants.length > 0 && (
-                  <>
-                    <AppCustomizeCard restaurants={restaurants} scope="mobile" />
-                    <AppCustomizeCard restaurants={restaurants} scope="courier-panel" />
-                    <AppCustomizeCard restaurants={restaurants} scope="admin-panel" />
-                  </>
-                )}
-                {restaurants.length === 0 && (
-                  <div className="col-span-2 text-center py-12 text-muted-foreground text-sm">
-                    Restoran bulunamadı
+
+              {/* Restoran Seçici */}
+              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <Store className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-base">Restoran Seçin</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Seçili restoran için tüm uygulama ve panel ayarlarını aşağıdan yönetin
+                    </p>
+                  </div>
+                </div>
+                <select
+                  value={selectedRestaurantId}
+                  onChange={e => setSelectedRestaurantId(Number(e.target.value))}
+                  className="w-full px-4 py-3 text-sm border border-border rounded-xl bg-background font-medium"
+                >
+                  {restaurants.map(r => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+                {selectedRestaurant && (
+                  <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="w-2 h-2 rounded-full bg-green-500" />
+                    <span>
+                      <span className="font-semibold text-foreground">{selectedRestaurant.name}</span> seçili —
+                      aşağıdaki bölümleri açarak istediğiniz ayarı düzenleyin
+                    </span>
                   </div>
                 )}
               </div>
-            </div>
-          )}
 
-          {/* ─── Giriş Bilgileri ─── */}
-          {activeTab === "credentials" && (
-            <div className="space-y-6">
-              <div className="rounded-xl border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 px-4 py-3 text-xs text-blue-700 dark:text-blue-400 flex items-start gap-2">
-                <KeyRound className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              {/* Bilgi kutusu */}
+              <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                <Palette className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 <span>
-                  Restoran admin paneli giriş bilgilerini buradan değiştirebilirsiniz.
-                  Kullanıcı adını boş bırakırsanız mevcut kullanıcı adı korunur.
+                  Her bölümü ayrı ayrı açarak düzenleyebilirsiniz. Değişiklikler kaydedildiğinde
+                  ilgili uygulama veya panel bir sonraki açılışta yeni ayarları yükler.
                 </span>
               </div>
-              {restaurants.length > 0 && <CredentialsCard restaurants={restaurants} />}
+
+              {/* Accordion bölümleri */}
+              {selectedRestaurantId > 0 && (
+                <div className="space-y-3">
+                  <ScopeAccordion key={`mobile-${selectedRestaurantId}`} scope="mobile" restaurantId={selectedRestaurantId} />
+                  <ScopeAccordion key={`courier-${selectedRestaurantId}`} scope="courier-panel" restaurantId={selectedRestaurantId} />
+                  <ScopeAccordion key={`admin-${selectedRestaurantId}`} scope="admin-panel" restaurantId={selectedRestaurantId} />
+                  <CredentialsAccordion
+                    key={`creds-${selectedRestaurantId}`}
+                    restaurants={restaurants}
+                    restaurantId={selectedRestaurantId}
+                  />
+                </div>
+              )}
+
+              {restaurants.length === 0 && (
+                <div className="text-center py-16 text-muted-foreground text-sm">
+                  Restoran bulunamadı
+                </div>
+              )}
             </div>
           )}
         </div>
