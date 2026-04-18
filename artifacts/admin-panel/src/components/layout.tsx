@@ -435,46 +435,24 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         }`}
       >
         {/* Header */}
-        <div className={`border-b border-sidebar-border/50 flex-shrink-0 ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-2" : "p-5"}`}>
+        <div className={`border-b border-sidebar-border/50 flex-shrink-0 flex items-center ${sidebarCollapsed ? "p-2 flex-col gap-2 justify-center" : "px-3 py-2 justify-end"}`}>
           {sidebarCollapsed ? (
-            /* Collapsed: just logo + toggle */
+            <button
+              onClick={toggleSidebar}
+              title="Menüyü Genişlet"
+              className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors"
+            >
+              <PanelLeftOpen className="w-5 h-5" />
+            </button>
+          ) : (
             <>
-              <img
-                src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
-                alt={brandName}
-                className="w-9 h-9 object-contain"
-                onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
-              />
               <button
                 onClick={toggleSidebar}
-                title="Menüyü Genişlet"
-                className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors"
+                title="Menüyü Gizle"
+                className="w-8 h-8 flex items-center justify-center rounded-xl text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors flex-shrink-0"
               >
-                <PanelLeftOpen className="w-5 h-5" />
+                <PanelLeftClose className="w-4 h-4" />
               </button>
-            </>
-          ) : (
-            /* Expanded: full header */
-            <>
-              <div className="flex items-center gap-3 mb-3">
-                <img
-                  src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
-                  alt={brandName}
-                  className="w-9 h-9 object-contain flex-shrink-0"
-                  onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
-                />
-                <div className="flex-1 min-w-0">
-                  <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">{brandName}</h1>
-                  <p className="text-[11px] text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
-                </div>
-                <button
-                  onClick={toggleSidebar}
-                  title="Menüyü Gizle"
-                  className="w-8 h-8 flex items-center justify-center rounded-xl text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors flex-shrink-0"
-                >
-                  <PanelLeftClose className="w-4 h-4" />
-                </button>
-              </div>
               {restaurants.length > 0 && (
                 <div ref={restaurantPickerRef} className="relative">
                   {/* Süper admin (restaurantId=null): tüm restoranlar arasında geçiş yapabilir */}
