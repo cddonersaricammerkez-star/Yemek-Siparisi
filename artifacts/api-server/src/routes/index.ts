@@ -22,6 +22,7 @@ import menuCategoriesRouter from "./menu-categories";
 import backupRouter from "./backup";
 import commissionRatesRouter from "./commission-rates";
 import appConfigRouter from "./app-config";
+import addressBookRouter from "./address-book";
 
 const router: IRouter = Router();
 
@@ -48,5 +49,6 @@ router.use(menuCategoriesRouter);
 router.use(backupRouter);
 router.use(commissionRatesRouter);
 router.use(appConfigRouter);
+router.use("/address-book", addressBookRouter);
 
 export default router;

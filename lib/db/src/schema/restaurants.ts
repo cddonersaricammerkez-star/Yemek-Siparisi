@@ -240,6 +240,19 @@ export const courierManualTasksTable = pgTable("courier_manual_tasks", {
   deliveredAt: timestamp("delivered_at"),
 });
 
+export const customerAddressBookTable = pgTable("customer_address_book", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  phone: text("phone").notNull(),
+  name: text("name"),
+  homeAddress: text("home_address").notNull().default(""),
+  workAddress: text("work_address").notNull().default(""),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type CustomerAddressBook = typeof customerAddressBookTable.$inferSelect;
+
 export const insertAdminUserSchema = createInsertSchema(adminUsersTable).omit({ id: true, createdAt: true });
 export type AdminUser = typeof adminUsersTable.$inferSelect;
 
