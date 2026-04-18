@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, restaurantsTable } from "@workspace/db";
+import { db, restaurantsTable, workingHoursTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -40,6 +40,46 @@ router.put("/marquee-text", async (req, res) => {
   }
 });
 
+// JS getDay() 0=Pazar...6=Cumartesi → schema 0=Pazartesi...6=Pazar
+function jsToSchemaDay(jsDay: number): number {
+  return (jsDay + 6) % 7;
+}
+
+async function getNextOpenTime(closedUntil: Date | null): Promise<string | null> {
+  // If closedUntil is explicitly set (manual close), derive time from it
+  if (closedUntil && closedUntil > new Date()) {
+    const h = closedUntil.getHours().toString().padStart(2, "0");
+    const m = closedUntil.getMinutes().toString().padStart(2, "0");
+    return `${h}:${m}`;
+  }
+  // Otherwise look at working hours schedule for the next open day
+  try {
+    const allHours = await db.select().from(workingHoursTable);
+    if (!allHours.length) return null;
+    const now = new Date();
+    const todaySchema = jsToSchemaDay(now.getDay());
+    // Check up to 7 days starting from today
+    for (let offset = 0; offset < 7; offset++) {
+      const daySchema = (todaySchema + offset) % 7;
+      const row = allHours.find(r => r.dayOfWeek === daySchema);
+      if (row && row.isOpen && row.openTime) {
+        // If it's today, only return if current time is before openTime
+        if (offset === 0) {
+          const [oh, om] = row.openTime.split(":").map(Number);
+          const openDate = new Date(now);
+          openDate.setHours(oh, om, 0, 0);
+          if (now < openDate) return row.openTime;
+        } else {
+          return row.openTime;
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 router.get("/restaurant-status", async (req, res) => {
   const RID = getRestaurantId(req);
   try {
@@ -73,6 +113,8 @@ router.get("/restaurant-status", async (req, res) => {
     }
 
     const isBusy = busyUntil !== null && new Date(busyUntil) > now;
+    const nextOpenTime = !isOpen ? await getNextOpenTime(closedUntil) : null;
+
     res.json({
       isOpen,
       closedUntil: closedUntil ? closedUntil.toISOString() : null,
@@ -81,6 +123,7 @@ router.get("/restaurant-status", async (req, res) => {
       busyUntil: busyUntil ? busyUntil.toISOString() : null,
       autoApprove: rows[0]?.autoApprove ?? false,
       messagingEnabled: rows[0]?.messagingEnabled ?? true,
+      nextOpenTime,
     });
   } catch {
     res.status(500).json({ error: "DB hatası" });

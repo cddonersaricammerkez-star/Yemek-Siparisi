@@ -88,6 +88,8 @@ export default function RestaurantScreen() {
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [showTrackModal, setShowTrackModal] = useState(false);
   const rejectionShownRef = useRef(false);
+  const [isRestaurantOpen, setIsRestaurantOpen] = useState(true);
+  const [nextOpenTime, setNextOpenTime] = useState<string | null>(null);
 
   type ReviewItem = {
     id: number;
@@ -174,7 +176,9 @@ export default function RestaurantScreen() {
   useEffect(() => {
     fetch(`${API_BASE}/api/restaurant-status`)
       .then(r => r.json())
-      .then(async (data: { isBusy: boolean; busyUntil: string | null }) => {
+      .then(async (data: { isBusy: boolean; busyUntil: string | null; isOpen: boolean; nextOpenTime: string | null }) => {
+        setIsRestaurantOpen(data.isOpen !== false);
+        setNextOpenTime(data.nextOpenTime ?? null);
         if (data.isBusy && data.busyUntil) {
           const key = `busyAlertShown_${data.busyUntil}`;
           const seen = await AsyncStorage.getItem(key);
@@ -327,6 +331,25 @@ export default function RestaurantScreen() {
           speed={50}
         />
       ) : null}
+
+      {/* Restoran Kapalı Uyarısı */}
+      {!isRestaurantOpen && (
+        <View style={styles.closedBanner}>
+          <View style={styles.closedBannerIcon}>
+            <Feather name="moon" size={22} color="#fff" />
+          </View>
+          <View style={styles.closedBannerText}>
+            <Text style={styles.closedBannerTitle}>Restoran Şu An Kapalı</Text>
+            {nextOpenTime ? (
+              <Text style={styles.closedBannerSub}>
+                Saat <Text style={styles.closedBannerTime}>{nextOpenTime}</Text>'da hizmete açılacak
+              </Text>
+            ) : (
+              <Text style={styles.closedBannerSub}>Yakında tekrar hizmetinizdeyiz</Text>
+            )}
+          </View>
+        </View>
+      )}
 
       {/* Kampanyalar Banner */}
       <Pressable
@@ -566,6 +589,50 @@ export default function RestaurantScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F9FAFB" },
+
+  // Closed Banner
+  closedBanner: {
+    marginHorizontal: 12,
+    marginTop: 10,
+    marginBottom: 2,
+    backgroundColor: "#1E1E2E",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  closedBannerIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#3D2060",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  closedBannerText: { flex: 1 },
+  closedBannerTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+    color: "#FFFFFF",
+    marginBottom: 2,
+  },
+  closedBannerSub: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: "rgba(255,255,255,0.65)",
+  },
+  closedBannerTime: {
+    fontFamily: "Inter_700Bold",
+    color: "#C084FC",
+  },
 
   // Campaign Banner
   campaignBanner: {
