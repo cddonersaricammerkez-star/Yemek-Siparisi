@@ -59,34 +59,79 @@ export default function Dashboard() {
   }
 
   const statCards = [
-    { title: "Bugünkü Sipariş", value: todayOrderCount, icon: ShoppingBag, color: "text-blue-500", bg: "bg-blue-500/10" },
-    { title: "Bekleyen Sipariş", value: pendingCount, icon: Clock, color: "text-amber-500", bg: "bg-amber-500/10" },
-    { title: "Bugünkü Ciro", value: formatCurrency(todayRevenue), icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-500/10" },
-    { title: "Toplam Teslimat", value: deliveredCount, icon: CheckCircle2, color: "text-primary", bg: "bg-primary/10" },
+    {
+      title: "Bugünkü Sipariş",
+      value: todayOrderCount,
+      icon: ShoppingBag,
+      gradient: "from-blue-500 to-blue-600",
+      glow: "shadow-blue-500/30",
+      ring: "ring-blue-400/30",
+      blob1: "bg-blue-400/20",
+      blob2: "bg-blue-300/10",
+    },
+    {
+      title: "Bekleyen Sipariş",
+      value: pendingCount,
+      icon: Clock,
+      gradient: "from-amber-400 to-orange-500",
+      glow: "shadow-amber-500/30",
+      ring: "ring-amber-400/30",
+      blob1: "bg-amber-400/20",
+      blob2: "bg-orange-300/10",
+    },
+    {
+      title: "Bugünkü Ciro",
+      value: formatCurrency(todayRevenue),
+      icon: TrendingUp,
+      gradient: "from-emerald-500 to-teal-600",
+      glow: "shadow-emerald-500/30",
+      ring: "ring-emerald-400/30",
+      blob1: "bg-emerald-400/20",
+      blob2: "bg-teal-300/10",
+    },
+    {
+      title: "Toplam Teslimat",
+      value: deliveredCount,
+      icon: CheckCircle2,
+      gradient: "from-orange-500 to-red-500",
+      glow: "shadow-orange-500/30",
+      ring: "ring-orange-400/30",
+      blob1: "bg-orange-400/20",
+      blob2: "bg-red-300/10",
+    },
   ];
 
   return (
     <div className="space-y-8">
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {statCards.map((stat, i) => (
           <motion.div
             key={stat.title}
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="bg-card rounded-2xl p-6 border border-border/50 shadow-subtle hover:shadow-floating transition-all duration-300 relative overflow-hidden group"
+            transition={{ delay: i * 0.08, type: "spring", stiffness: 260, damping: 20 }}
+            className={`relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br ${stat.gradient} shadow-lg ${stat.glow} ring-1 ${stat.ring} group hover:-translate-y-1 hover:shadow-xl transition-all duration-300`}
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">{stat.title}</p>
-                <h3 className="text-3xl font-display font-bold text-foreground">{stat.value}</h3>
-              </div>
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.bg} ${stat.color} transition-transform group-hover:scale-110`}>
-                <stat.icon className="w-6 h-6" />
+            {/* Background blobs */}
+            <div className={`absolute -top-4 -right-4 w-24 h-24 rounded-full ${stat.blob1} blur-2xl`} />
+            <div className={`absolute -bottom-6 -left-2 w-20 h-20 rounded-full ${stat.blob2} blur-2xl`} />
+
+            {/* Icon */}
+            <div className="relative mb-4">
+              <div className="w-11 h-11 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center ring-1 ring-white/30 group-hover:scale-110 transition-transform duration-300">
+                <stat.icon className="w-5 h-5 text-white" />
               </div>
             </div>
-            <div className="absolute -bottom-6 -right-6 w-24 h-24 rounded-full bg-gradient-to-br from-transparent to-black/5 opacity-50 blur-xl" />
+
+            {/* Content */}
+            <div className="relative">
+              <p className="text-xs font-semibold text-white/70 uppercase tracking-wider mb-1">{stat.title}</p>
+              <h3 className="text-3xl font-bold text-white leading-none">{stat.value}</h3>
+            </div>
+
+            {/* Shine effect */}
+            <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent rounded-2xl pointer-events-none" />
           </motion.div>
         ))}
       </div>
