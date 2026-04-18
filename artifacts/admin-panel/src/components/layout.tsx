@@ -31,7 +31,7 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/paket", label: "Paket Sipariş", icon: Package },
   { href: "/address-book", label: "Adres Bilgileri", icon: BookUser },
   { href: "/menu", label: "Menü Yönetimi", icon: MenuSquare },
-  { href: "/campaigns", label: "Kampanyalar", icon: Tag },
+
   { href: "/qr-menu", label: "QR Menü", icon: QrCode },
   {
     label: "Muhasebe",

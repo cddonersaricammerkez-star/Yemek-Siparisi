@@ -332,15 +332,20 @@ export function CampaignModal({ onClose }: Props) {
                       <button
                         onClick={() => handleToggle(camp)}
                         disabled={togglingId === camp.id}
-                        className={`p-2 rounded-lg transition-colors ${camp.isActive ? "text-green-600 hover:bg-green-500/10" : "text-gray-400 hover:bg-gray-400/10"}`}
-                        title={camp.isActive ? "Pasifleştir" : "Aktifleştir"}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                          camp.isActive
+                            ? "bg-green-500/10 border-green-500/30 text-green-700 hover:bg-red-500/10 hover:border-red-400/30 hover:text-red-600"
+                            : "bg-secondary border-border text-muted-foreground hover:bg-green-500/10 hover:border-green-500/30 hover:text-green-700"
+                        }`}
+                        title={camp.isActive ? "Yayından kaldır" : "Yayına al"}
                       >
                         {togglingId === camp.id
-                          ? <Loader2 className="w-4 h-4 animate-spin" />
+                          ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           : camp.isActive
-                            ? <ToggleRight className="w-5 h-5" />
-                            : <ToggleLeft className="w-5 h-5" />
+                            ? <ToggleRight className="w-4 h-4" />
+                            : <ToggleLeft className="w-4 h-4" />
                         }
+                        <span>{togglingId === camp.id ? "..." : camp.isActive ? "Yayında" : "Yayında Değil"}</span>
                       </button>
                       <button
                         onClick={() => openEdit(camp.id)}
