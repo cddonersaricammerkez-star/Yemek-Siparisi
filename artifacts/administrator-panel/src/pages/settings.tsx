@@ -8,7 +8,7 @@ import {
   ExternalLink, Settings, Download, Copy, Check, QrCode,
   Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive,
   Palette, KeyRound, Image, Lock, Eye, EyeOff, RefreshCw,
-  Bike, Save, ChevronDown, ChevronUp, Store,
+  Bike, Save, ChevronDown, ChevronUp, Store, Vault, Unlock,
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -529,12 +529,272 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
   );
 }
 
+/* ─── Credential Vault ─── */
+const VAULT_PIN_KEY = "adm_vault_pin";
+const VAULT_LOCK_TIMEOUT = 5 * 60 * 1000;
+
+function CredentialVault({ restaurants }: { restaurants: Restaurant[] }) {
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [storedPin, setStoredPin] = useState<string | null>(() => localStorage.getItem(VAULT_PIN_KEY));
+  const [unlocked, setUnlocked] = useState(false);
+  const [error, setError] = useState("");
+  const [mode, setMode] = useState<"unlock" | "set" | "change">("unlock");
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
+  const lockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const resetLockTimer = useCallback(() => {
+    if (lockTimer.current) clearTimeout(lockTimer.current);
+    lockTimer.current = setTimeout(() => {
+      setUnlocked(false);
+      setPin("");
+    }, VAULT_LOCK_TIMEOUT);
+  }, []);
+
+  useEffect(() => {
+    if (unlocked) {
+      fetch(`${API}/admin/restaurant-users`, { headers: ADM_HEADERS })
+        .then(r => r.json())
+        .then(data => setUsers(data))
+        .catch(() => {});
+      resetLockTimer();
+      return () => { if (lockTimer.current) clearTimeout(lockTimer.current); };
+    }
+  }, [unlocked, resetLockTimer]);
+
+  useEffect(() => {
+    if (!storedPin) setMode("set");
+    else setMode("unlock");
+  }, [storedPin]);
+
+  const handleUnlock = () => {
+    if (pin === storedPin) {
+      setUnlocked(true);
+      setError("");
+      setPin("");
+    } else {
+      setError("Hatalı PIN");
+      setPin("");
+    }
+  };
+
+  const handleSetPin = () => {
+    if (pin.length < 4) { setError("PIN en az 4 karakter olmalı"); return; }
+    if (pin !== confirmPin) { setError("PIN'ler eşleşmiyor"); return; }
+    localStorage.setItem(VAULT_PIN_KEY, pin);
+    setStoredPin(pin);
+    setUnlocked(true);
+    setError("");
+    setPin("");
+    setConfirmPin("");
+    setMode("unlock");
+  };
+
+  const handleLock = () => {
+    setUnlocked(false);
+    setPin("");
+    setError("");
+    setVisiblePasswords({});
+    if (lockTimer.current) clearTimeout(lockTimer.current);
+  };
+
+  const handleChangePin = () => {
+    if (pin.length < 4) { setError("Yeni PIN en az 4 karakter olmalı"); return; }
+    if (pin !== confirmPin) { setError("PIN'ler eşleşmiyor"); return; }
+    localStorage.setItem(VAULT_PIN_KEY, pin);
+    setStoredPin(pin);
+    setError("");
+    setPin("");
+    setConfirmPin("");
+    setMode("unlock");
+  };
+
+  const togglePassVisible = (id: number) => {
+    setVisiblePasswords(p => ({ ...p, [id]: !p[id] }));
+    resetLockTimer();
+  };
+
+  if (!unlocked) {
+    const isSet = mode === "set";
+    const isChange = mode === "change";
+    return (
+      <div className="max-w-sm mx-auto mt-4">
+        <div className="bg-card border border-border rounded-2xl p-8 shadow-sm text-center">
+          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
+            <Vault className="w-8 h-8 text-primary" />
+          </div>
+          <h2 className="font-bold text-lg mb-1">
+            {isSet ? "Kasa PIN'i Oluştur" : isChange ? "PIN'i Değiştir" : "Kimlik Kasası"}
+          </h2>
+          <p className="text-xs text-muted-foreground mb-6">
+            {isSet
+              ? "Kasayı korumak için bir PIN belirleyin"
+              : isChange
+              ? "Yeni PIN'inizi girin"
+              : "Tüm giriş bilgilerine erişmek için PIN'inizi girin"}
+          </p>
+
+          <div className="space-y-3 text-left">
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                {isSet || isChange ? "Yeni PIN" : "PIN"}
+              </label>
+              <input
+                type="password"
+                value={pin}
+                onChange={e => { setPin(e.target.value); setError(""); }}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    if (isSet || isChange) { if (confirmPin) handleSetPin(); }
+                    else handleUnlock();
+                  }
+                }}
+                placeholder="••••"
+                autoFocus
+                className="w-full px-4 py-3 text-center text-lg tracking-widest border border-border rounded-xl bg-background font-mono"
+              />
+            </div>
+            {(isSet || isChange) && (
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">PIN Tekrar</label>
+                <input
+                  type="password"
+                  value={confirmPin}
+                  onChange={e => { setConfirmPin(e.target.value); setError(""); }}
+                  onKeyDown={e => { if (e.key === "Enter") handleSetPin(); }}
+                  placeholder="••••"
+                  className="w-full px-4 py-3 text-center text-lg tracking-widest border border-border rounded-xl bg-background font-mono"
+                />
+              </div>
+            )}
+            {error && <p className="text-xs text-red-500 text-center">{error}</p>}
+            <button
+              onClick={isSet || isChange ? handleSetPin : handleUnlock}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+            >
+              <Unlock className="w-4 h-4" />
+              {isSet ? "PIN Oluştur & Aç" : isChange ? "PIN'i Güncelle" : "Kasayı Aç"}
+            </button>
+            {storedPin && !isChange && (
+              <button
+                onClick={() => { setMode("change"); setPin(""); setConfirmPin(""); setError(""); }}
+                className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-2"
+              >
+                PIN'i Değiştir
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4" onClick={resetLockTimer}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+            <Vault className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="font-bold text-base">Kimlik Kasası</h2>
+            <p className="text-xs text-muted-foreground">Tüm restoran admin giriş bilgileri — 5 dk sonra otomatik kilitlenir</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => { setMode("change"); setUnlocked(false); setPin(""); setConfirmPin(""); setError(""); }}
+            className="px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-muted transition-colors flex items-center gap-1.5"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            PIN Değiştir
+          </button>
+          <button
+            onClick={handleLock}
+            className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex items-center gap-1.5"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            Kilitle
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+        <div className="grid grid-cols-[1fr_1.2fr_1.4fr_40px] gap-0 border-b border-border bg-muted/50 px-5 py-3">
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Restoran</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Kullanıcı Adı</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Şifre</span>
+          <span />
+        </div>
+        {restaurants.map((r, i) => {
+          const dbUser = users.find(u => u.restaurantId === r.id);
+          const saved = loadSavedCreds(r.id);
+          const username = dbUser?.username ?? saved?.username ?? "—";
+          const password = saved?.password;
+          const visible = visiblePasswords[r.id];
+          return (
+            <div
+              key={r.id}
+              className={`grid grid-cols-[1fr_1.2fr_1.4fr_40px] gap-0 items-center px-5 py-4 ${
+                i < restaurants.length - 1 ? "border-b border-border" : ""
+              } hover:bg-muted/20 transition-colors`}
+            >
+              <div>
+                <p className="text-sm font-semibold">{r.name}</p>
+                <p className="text-xs text-muted-foreground">ID #{r.id}</p>
+              </div>
+              <div>
+                <p className="font-mono text-sm">{username}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {password ? (
+                  <p className="font-mono text-sm tracking-wider">
+                    {visible ? password : "•".repeat(Math.min(password.length, 12))}
+                  </p>
+                ) : (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-muted text-muted-foreground border border-border">
+                    Kaydedilmemiş
+                  </span>
+                )}
+              </div>
+              <div className="flex justify-center">
+                {password && (
+                  <button
+                    onClick={() => togglePassVisible(r.id)}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  >
+                    {visible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {restaurants.length === 0 && (
+          <div className="text-center py-12 text-muted-foreground text-sm">
+            Restoran bulunamadı
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+        <Lock className="w-4 h-4 mt-0.5 flex-shrink-0" />
+        <span>
+          Şifreler yalnızca bu tarayıcıda kayıtlıdır. "Restoran Ayarları" bölümünden şifre güncellendiğinde
+          buraya otomatik yansır. 5 dakika hareketsizlik sonrası kasa otomatik kilitlenir.
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Ana Sayfa ─── */
 export default function SettingsPage() {
   const [, navigate] = useLocation();
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
-  const [activeTab, setActiveTab] = useState<"panel" | "restaurant">("panel");
+  const [activeTab, setActiveTab] = useState<"panel" | "restaurant" | "vault">("panel");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<number>(0);
   const { toast } = useToast();
@@ -581,6 +841,7 @@ export default function SettingsPage() {
   const TABS = [
     { key: "panel", label: "Panel Bilgileri", icon: <QrCode className="w-4 h-4" /> },
     { key: "restaurant", label: "Restoran Ayarları", icon: <Store className="w-4 h-4" /> },
+    { key: "vault", label: "Kimlik Kasası", icon: <Vault className="w-4 h-4" /> },
   ] as const;
 
   const selectedRestaurant = restaurants.find(r => r.id === selectedRestaurantId);
@@ -758,6 +1019,11 @@ export default function SettingsPage() {
                 </div>
               )}
             </div>
+          )}
+
+          {/* ─── Kimlik Kasası ─── */}
+          {activeTab === "vault" && (
+            <CredentialVault restaurants={restaurants} />
           )}
         </div>
       </main>
