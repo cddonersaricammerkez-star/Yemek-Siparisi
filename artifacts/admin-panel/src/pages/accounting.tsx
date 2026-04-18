@@ -6,14 +6,14 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from "recharts";
-import { subDays, subMonths, format, isToday, isThisWeek, isThisMonth, isThisYear, getHours, parseISO, startOfDay, endOfDay } from "date-fns";
+import { subDays, subMonths, format, isToday, isThisWeek, isThisMonth, isThisYear, getHours, parseISO, startOfDay, endOfDay, eachDayOfInterval, differenceInDays } from "date-fns";
 import { tr } from "date-fns/locale";
 import { TrendingUp, ShoppingBag, Package, BarChart2, Printer, X, FileText, CalendarRange, CreditCard, Banknote, UtensilsCrossed, Users, Phone, Loader2, ChevronDown } from "lucide-react";
 import { loadClosedSalonOrders, type ClosedSalonOrder } from "@/pages/salon";
 import { loadPaketOrders, type PaketOrder } from "@/pages/paket";
 import { useRestaurant } from "@/context/RestaurantContext";
 
-type Period = "today" | "week" | "month" | "year";
+type Period = "today" | "week" | "month" | "year" | "custom";
 
 const PIE_COLORS = [
   "#FF5722", "#FF9800", "#FFC107", "#4CAF50",
@@ -26,14 +26,8 @@ const PERIOD_OPTIONS: { id: Period; label: string }[] = [
   { id: "week", label: "Haftalık" },
   { id: "month", label: "Aylık" },
   { id: "year", label: "Yıllık" },
+  { id: "custom", label: "Özel Tarih" },
 ];
-
-function inPeriod(date: Date, period: Period): boolean {
-  if (period === "today") return isToday(date);
-  if (period === "week") return isThisWeek(date, { weekStartsOn: 1 });
-  if (period === "month") return isThisMonth(date);
-  return isThisYear(date);
-}
 
 function todayLocalStr() {
   return format(new Date(), "yyyy-MM-dd");
@@ -41,6 +35,8 @@ function todayLocalStr() {
 
 export default function Accounting() {
   const [period, setPeriod] = useState<Period>("month");
+  const [customStart, setCustomStart] = useState(todayLocalStr);
+  const [customEnd, setCustomEnd] = useState(todayLocalStr);
   const [printOpen, setPrintOpen] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
   const zPrintRef = useRef<HTMLDivElement>(null);
@@ -114,20 +110,33 @@ export default function Accounting() {
 
   const validOrders = useMemo(() => allOrdersRaw.filter(o => o.status !== "rejected"), [allOrdersRaw]);
 
+  const filterFn = useMemo((): ((date: Date) => boolean) => {
+    if (period === "today") return (d) => isToday(d);
+    if (period === "week") return (d) => isThisWeek(d, { weekStartsOn: 1 });
+    if (period === "month") return (d) => isThisMonth(d);
+    if (period === "year") return (d) => isThisYear(d);
+    if (period === "custom" && customStart && customEnd) {
+      const from = startOfDay(parseISO(customStart));
+      const to = endOfDay(parseISO(customEnd));
+      return (d) => d >= from && d <= to;
+    }
+    return () => false;
+  }, [period, customStart, customEnd]);
+
   const filteredOrders = useMemo(() =>
-    validOrders.filter(o => inPeriod(new Date(o.createdAt), period)),
-    [validOrders, period]
+    validOrders.filter(o => filterFn(new Date(o.createdAt))),
+    [validOrders, filterFn]
   );
 
   // Yerel salon (masa) ve paket siparişleri seçili dönem için filtrele
   const salonInPeriod = useMemo(() =>
-    salonOrders.filter(o => inPeriod(new Date(o.closedAt), period)),
-    [salonOrders, period]
+    salonOrders.filter(o => filterFn(new Date(o.closedAt))),
+    [salonOrders, filterFn]
   );
 
   const paketInPeriod = useMemo(() =>
-    paketOrders.filter(o => inPeriod(new Date(o.createdAt), period)),
-    [paketOrders, period]
+    paketOrders.filter(o => filterFn(new Date(o.createdAt))),
+    [paketOrders, filterFn]
   );
 
   const stats = useMemo(() => {
@@ -498,6 +507,38 @@ export default function Accounting() {
       });
       return days;
     }
+    if (period === "custom" && customStart && customEnd) {
+      const from = parseISO(customStart);
+      const to = parseISO(customEnd);
+      const diffDays = differenceInDays(to, from);
+      if (diffDays <= 31) {
+        const days = eachDayOfInterval({ start: from, end: to }).map(d => ({
+          dateStr: format(d, "yyyy-MM-dd"),
+          display: format(d, diffDays <= 6 ? "EEE dd" : "dd MMM", { locale: tr }),
+          revenue: 0,
+          orders: 0,
+        }));
+        filteredOrders.forEach(o => {
+          const dStr = format(new Date(o.createdAt), "yyyy-MM-dd");
+          const day = days.find(d => d.dateStr === dStr);
+          if (day) { day.revenue += o.totalPrice; day.orders += 1; }
+        });
+        return days;
+      }
+      const months: Array<{ monthStr: string; display: string; revenue: number; orders: number }> = [];
+      let cur = new Date(from.getFullYear(), from.getMonth(), 1);
+      const toMonth = new Date(to.getFullYear(), to.getMonth(), 1);
+      while (cur <= toMonth) {
+        months.push({ monthStr: format(cur, "yyyy-MM"), display: format(cur, "MMM yy", { locale: tr }), revenue: 0, orders: 0 });
+        cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+      }
+      filteredOrders.forEach(o => {
+        const mStr = format(new Date(o.createdAt), "yyyy-MM");
+        const m = months.find(m => m.monthStr === mStr);
+        if (m) { m.revenue += o.totalPrice; m.orders += 1; }
+      });
+      return months;
+    }
     const months = Array.from({ length: 12 }, (_, i) => {
       const d = subMonths(new Date(), 11 - i);
       return { monthStr: format(d, "yyyy-MM"), display: format(d, "MMM", { locale: tr }), revenue: 0, orders: 0 };
@@ -508,9 +549,16 @@ export default function Accounting() {
       if (m) { m.revenue += o.totalPrice; m.orders += 1; }
     });
     return months;
-  }, [validOrders, period]);
+  }, [validOrders, period, customStart, customEnd, filteredOrders]);
 
-  const periodLabel = PERIOD_OPTIONS.find(p => p.id === period)?.label ?? "";
+  const periodLabel = useMemo(() => {
+    if (period === "custom" && customStart && customEnd) {
+      const s = format(parseISO(customStart), "dd MMM", { locale: tr });
+      const e = format(parseISO(customEnd), "dd MMM yyyy", { locale: tr });
+      return customStart === customEnd ? s : `${s} – ${e}`;
+    }
+    return PERIOD_OPTIONS.find(p => p.id === period)?.label ?? "";
+  }, [period, customStart, customEnd]);
 
   const totalTopQty = topProductsPieData.reduce((a, p) => a + p.value, 0);
 
@@ -582,20 +630,42 @@ export default function Accounting() {
             <p className="text-sm text-muted-foreground">Finansal durum ve sipariş analizleri</p>
           </div>
         </div>
-        <div className="bg-secondary/80 p-1 rounded-xl border border-border flex gap-0.5 shadow-sm">
-          {PERIOD_OPTIONS.map(p => (
-            <button
-              key={p.id}
-              onClick={() => setPeriod(p.id)}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                period === p.id
-                  ? "bg-gradient-to-r from-primary to-primary/85 text-white shadow-md shadow-primary/25"
-                  : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/40"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+        <div className="flex flex-col items-end gap-2">
+          <div className="bg-secondary/80 p-1 rounded-xl border border-border flex gap-0.5 shadow-sm">
+            {PERIOD_OPTIONS.map(p => (
+              <button
+                key={p.id}
+                onClick={() => setPeriod(p.id)}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                  period === p.id
+                    ? "bg-gradient-to-r from-primary to-primary/85 text-white shadow-md shadow-primary/25"
+                    : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/40"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {period === "custom" && (
+            <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-3 py-2 shadow-sm">
+              <CalendarRange className="w-4 h-4 text-primary flex-shrink-0" />
+              <input
+                type="date"
+                value={customStart}
+                max={customEnd}
+                onChange={e => setCustomStart(e.target.value)}
+                className="text-sm bg-transparent border-none outline-none text-foreground [color-scheme:light] dark:[color-scheme:dark]"
+              />
+              <span className="text-muted-foreground text-sm">–</span>
+              <input
+                type="date"
+                value={customEnd}
+                min={customStart}
+                onChange={e => setCustomEnd(e.target.value)}
+                className="text-sm bg-transparent border-none outline-none text-foreground [color-scheme:light] dark:[color-scheme:dark]"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -642,6 +712,7 @@ export default function Accounting() {
                 {period === "week" && "Son 7 gün"}
                 {period === "month" && "Son 30 gün"}
                 {period === "year" && "Son 12 ay"}
+                {period === "custom" && periodLabel}
               </p>
             </div>
           </div>
@@ -661,7 +732,7 @@ export default function Accounting() {
                   tickLine={false}
                   tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                   dy={8}
-                  interval={period === "month" ? 4 : period === "today" ? 2 : 0}
+                  interval={period === "month" ? 4 : period === "today" ? 2 : period === "custom" && customStart && customEnd && differenceInDays(parseISO(customEnd), parseISO(customStart)) > 14 ? 3 : 0}
                 />
                 <YAxis
                   axisLine={false}
