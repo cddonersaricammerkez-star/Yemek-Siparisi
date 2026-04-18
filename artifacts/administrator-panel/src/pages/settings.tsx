@@ -8,10 +8,11 @@ import {
   ExternalLink, Settings, Download, Copy, Check, QrCode,
   Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive,
   Palette, KeyRound, Image, Lock, Eye, EyeOff, RefreshCw,
-  Bike, Save, ChevronDown, ChevronUp, Store, Vault, Unlock,
+  Bike, Save, ChevronDown, ChevronUp, Store, Vault, Unlock, Phone,
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
+const SUPPORT_PHONE_KEY = "adm_support_phone";
 const PROD = "yemek-siparisi--cddonersaricamm.replit.app";
 const PANEL_URL = `https://${PROD}/administrator-panel/`;
 const API = "/api";
@@ -86,6 +87,12 @@ const SCOPE_FIELDS: Record<string, Array<{ key: string; label: string; hint?: st
 function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [, navigate] = useLocation();
   const handleLogout = () => { logout(); navigate("/login"); };
+  const [supportPhone, setSupportPhone] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === SUPPORT_PHONE_KEY) setSupportPhone(e.newValue ?? ""); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const item = (label: string, icon: React.ReactNode, onClick: () => void, active = false) => (
     <div
       onClick={onClick}
@@ -134,6 +141,23 @@ function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
           {!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
         </a>
       </nav>
+      {/* Sistem Destek Hattı */}
+      {supportPhone && (
+        <div className="px-2 pb-2">
+          <div
+            title={collapsed ? `Destek: ${supportPhone}` : undefined}
+            className={`flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-900/25 border border-red-700/30 ${collapsed ? "justify-center" : ""}`}
+          >
+            <Phone className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="text-[9px] font-bold text-red-400/70 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
+                <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       <div className="px-2 py-4 border-t border-sidebar-border">
         <button
           onClick={handleLogout}
@@ -797,6 +821,7 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<"panel" | "restaurant" | "vault">("panel");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<number>(0);
+  const [supportPhoneInput, setSupportPhoneInput] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -877,7 +902,42 @@ export default function SettingsPage() {
 
           {/* ─── Panel Bilgileri ─── */}
           {activeTab === "panel" && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="space-y-6">
+              {/* Sistem Destek Hattı */}
+              <div className="bg-card border border-border rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                    <Phone className="w-5 h-5 text-red-600 dark:text-red-400" />
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-base">Sistem Destek Hattı</h2>
+                    <p className="text-xs text-muted-foreground">Sidebar altta görünecek destek telefon numarası</p>
+                  </div>
+                </div>
+                <div className="flex-1 flex gap-2">
+                  <input
+                    type="tel"
+                    value={supportPhoneInput}
+                    onChange={e => setSupportPhoneInput(e.target.value)}
+                    placeholder="0532 000 00 00"
+                    className="flex-1 px-3 py-2 text-sm border border-border rounded-xl bg-secondary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+                  />
+                  <button
+                    onClick={() => {
+                      const v = supportPhoneInput.trim();
+                      localStorage.setItem(SUPPORT_PHONE_KEY, v);
+                      window.dispatchEvent(new StorageEvent("storage", { key: SUPPORT_PHONE_KEY, newValue: v }));
+                      toast({ title: "Destek hattı kaydedildi" });
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+                  >
+                    <Save className="w-4 h-4" />
+                    Kaydet
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
                 <div className="flex items-center gap-3 mb-5">
                   <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -950,6 +1010,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </div>
+            </div>
             </div>
           )}
 

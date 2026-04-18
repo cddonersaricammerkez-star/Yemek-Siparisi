@@ -7,7 +7,7 @@ import {
   PanelLeftClose, PanelLeftOpen, LayoutDashboard,
   BarChart3, Download, Trash2, Upload, RefreshCw,
   Loader2, AlertTriangle, CheckCircle2, Archive,
-  Store, ChevronDown
+  Store, ChevronDown, Phone
 } from "lucide-react";
 
 const API = "/api";
@@ -31,6 +31,7 @@ export default function BackupPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [supportPhone, setSupportPhone] = useState(() => localStorage.getItem("adm_support_phone") ?? "");
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
@@ -207,6 +208,22 @@ export default function BackupPage() {
           })}
         </nav>
 
+        {supportPhone && (
+          <div className="px-2 pb-2">
+            <div
+              title={collapsed ? `Destek: ${supportPhone}` : undefined}
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-900/25 border border-red-700/30 ${collapsed ? "justify-center" : ""}`}
+            >
+              <Phone size={14} className="text-red-400 flex-shrink-0" />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="text-[9px] font-bold text-red-400/70 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
+                  <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         <div className="p-2 border-t border-white/10 space-y-1">
           <a href={`https://${PROD}/siparis`} target="_blank" rel="noreferrer"
             className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-white/70 hover:bg-white/10 hover:text-white transition-colors">

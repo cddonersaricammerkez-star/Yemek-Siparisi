@@ -274,7 +274,13 @@ export default function DashboardPage() {
   const [deleteTarget, setDeleteTarget] = useState<Restaurant | null>(null);
   const [toggleTarget, setToggleTarget] = useState<Restaurant | null>(null);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [supportPhone, setSupportPhone] = useState(() => localStorage.getItem("adm_support_phone") ?? "");
   const { toast } = useToast();
+  useEffect(() => {
+    const onSt = (e: StorageEvent) => { if (e.key === "adm_support_phone") setSupportPhone(e.newValue ?? ""); };
+    window.addEventListener("storage", onSt);
+    return () => window.removeEventListener("storage", onSt);
+  }, []);
 
   const toggleSidebar = () => {
     setCollapsed(prev => {
@@ -384,6 +390,22 @@ export default function DashboardPage() {
           </a>
         </nav>
 
+        {supportPhone && (
+          <div className="px-2 pb-2">
+            <div
+              title={collapsed ? `Destek: ${supportPhone}` : undefined}
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-900/25 border border-red-700/30 ${collapsed ? "justify-center" : ""}`}
+            >
+              <Phone className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="text-[9px] font-bold text-red-400/70 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
+                  <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         <div className="px-2 py-4 border-t border-sidebar-border">
           <button
             onClick={handleLogout}
