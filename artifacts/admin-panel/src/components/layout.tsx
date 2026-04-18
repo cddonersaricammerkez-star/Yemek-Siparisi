@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash, Route
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash, Route, Phone
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -247,6 +247,12 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("cd_sidebar_collapsed") === "1");
+  const [supportPhone, setSupportPhone] = useState(() => localStorage.getItem("adm_support_phone") ?? "");
+  useEffect(() => {
+    const onSt = (e: StorageEvent) => { if (e.key === "adm_support_phone") setSupportPhone(e.newValue ?? ""); };
+    window.addEventListener("storage", onSt);
+    return () => window.removeEventListener("storage", onSt);
+  }, []);
   const [brandName, setBrandName] = useState(() => localStorage.getItem("cd_app_name") || "ÇD-GO");
   const [brandLogo, setBrandLogo] = useState(() => localStorage.getItem("cd_logo_url") || "");
   const [isOpen, setIsOpen] = useState<boolean | null>(null);
@@ -530,6 +536,14 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         <div className={`mt-auto border-t border-sidebar-border/50 flex-shrink-0 ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-1" : "p-4 space-y-1.5"}`}>
           {sidebarCollapsed ? (
             <>
+              {supportPhone && (
+                <div
+                  title={`Destek: ${supportPhone}`}
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-red-900/25 border border-red-700/30"
+                >
+                  <Phone className="w-4 h-4 text-red-400" />
+                </div>
+              )}
               <button
                 onClick={onLogout}
                 title="Çıkış Yap"
@@ -540,6 +554,15 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             </>
           ) : (
             <>
+              {supportPhone && (
+                <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-red-900/25 border border-red-700/30">
+                  <Phone className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-bold text-red-400/70 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
+                    <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
+                  </div>
+                </div>
+              )}
               <button
                 onClick={onLogout}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors text-sm font-medium"

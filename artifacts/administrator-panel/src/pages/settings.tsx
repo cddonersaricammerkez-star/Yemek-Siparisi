@@ -84,7 +84,7 @@ const SCOPE_FIELDS: Record<string, Array<{ key: string; label: string; hint?: st
 };
 
 /* ─── Sidebar ─── */
-function SidebarNav({ collapsed, onToggle, supportPhone }: { collapsed: boolean; onToggle: () => void; supportPhone: string }) {
+function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [, navigate] = useLocation();
   const handleLogout = () => { logout(); navigate("/login"); };
   const item = (label: string, icon: React.ReactNode, onClick: () => void, active = false) => (
@@ -135,23 +135,6 @@ function SidebarNav({ collapsed, onToggle, supportPhone }: { collapsed: boolean;
           {!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
         </a>
       </nav>
-      {/* Sistem Destek Hattı */}
-      {supportPhone && (
-        <div className="px-2 pb-2">
-          <div
-            title={collapsed ? `Destek: ${supportPhone}` : undefined}
-            className={`flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-900/25 border border-red-700/30 ${collapsed ? "justify-center" : ""}`}
-          >
-            <Phone className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
-            {!collapsed && (
-              <div className="min-w-0">
-                <p className="text-[9px] font-bold text-red-400/70 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
-                <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
       <div className="px-2 py-4 border-t border-sidebar-border">
         <button
           onClick={handleLogout}
@@ -816,7 +799,6 @@ export default function SettingsPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<number>(0);
   const [supportPhoneInput, setSupportPhoneInput] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
-  const [savedPhone, setSavedPhone] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -868,7 +850,7 @@ export default function SettingsPage() {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <SidebarNav collapsed={collapsed} onToggle={toggleSidebar} supportPhone={savedPhone} />
+      <SidebarNav collapsed={collapsed} onToggle={toggleSidebar} />
 
       <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 p-8 transition-all duration-300`}>
         <div className="max-w-3xl mx-auto">
@@ -921,7 +903,6 @@ export default function SettingsPage() {
                     onClick={() => {
                       const v = supportPhoneInput.trim();
                       localStorage.setItem(SUPPORT_PHONE_KEY, v);
-                      setSavedPhone(v);
                       toast({ title: "Destek hattı kaydedildi" });
                     }}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"

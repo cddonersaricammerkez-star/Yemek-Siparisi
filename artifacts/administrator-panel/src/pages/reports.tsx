@@ -11,7 +11,7 @@ import {
   CalendarDays, Store, Filter, Printer, CheckCircle2,
   TrendingUp, Banknote, CreditCard, Wifi, Package,
   Users, MapPin, Table2, Activity, Receipt, Calculator,
-  Building2, Minus, BadgePercent, Search, Hash, Phone,
+  Building2, Minus, BadgePercent, Search, Hash,
 } from "lucide-react";
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -832,12 +832,6 @@ function PrintAccounting({ accData }: { accData: AccountingData }) {
 // ─── Sidebar (shared) ─────────────────────────────────────────────────────────
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [, navigate] = useLocation();
-  const [supportPhone, setSupportPhone] = useState(() => localStorage.getItem("adm_support_phone") ?? "");
-  useEffect(() => {
-    const onSt = (e: StorageEvent) => { if (e.key === "adm_support_phone") setSupportPhone(e.newValue ?? ""); };
-    window.addEventListener("storage", onSt);
-    return () => window.removeEventListener("storage", onSt);
-  }, []);
   const navItem = (label: string, icon: React.ReactNode, path: string | null, active = false, href?: string) => {
     const cls = `flex items-center rounded-xl text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"} ${active ? "bg-sidebar-accent text-white" : "text-slate-400 hover:text-white hover:bg-sidebar-accent"}`;
     if (href) return <a href={href} target="_blank" rel="noopener noreferrer" className={cls + " no-underline"} title={label}>{icon}{!collapsed && <><span>{label}</span><ExternalLink className="w-3 h-3 ml-auto" /></>}</a>;
@@ -859,22 +853,6 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         {navItem("Ayarlar", <Settings className="w-4 h-4 flex-shrink-0" />, "/settings")}
         {navItem("Canlı Site", <Globe className="w-4 h-4 flex-shrink-0" />, null, false, `https://${PROD}`)}
       </nav>
-      {supportPhone && (
-        <div className="px-2 pb-2">
-          <div
-            title={collapsed ? `Destek: ${supportPhone}` : undefined}
-            className={`flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-900/25 border border-red-700/30 ${collapsed ? "justify-center" : ""}`}
-          >
-            <Phone className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
-            {!collapsed && (
-              <div className="min-w-0">
-                <p className="text-[9px] font-bold text-red-400/70 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
-                <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
       <div className="px-2 py-4 border-t border-sidebar-border">
         <button onClick={() => { logout(); window.location.href = "/login"; }} title="Çıkış Yap" className={`w-full flex items-center rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
           <LogOut className="w-4 h-4 flex-shrink-0" />{!collapsed && "Çıkış Yap"}
