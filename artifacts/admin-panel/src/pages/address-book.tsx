@@ -10,6 +10,7 @@ import { useRestaurant } from "@/context/RestaurantContext";
 
 const PREFILL_KEY = "cd_paket_prefill";
 const PHONE_MAP_KEY = "cd_phone_addr_map";
+const LEGACY_BOOK_KEY = "cd_address_book"; // old localStorage key — migrated to DB
 
 type Customer = {
   id: number | string; // number = DB id, "new-xxx" = unsaved local
@@ -48,14 +49,60 @@ export default function AddressBook() {
     } catch {}
   }, []);
 
-  // Load from DB
+  // Migrate legacy localStorage data to DB (one-time, runs if DB is empty)
+  const migrateLegacyData = useCallback(async (restaurantId: number) => {
+    try {
+      const raw = localStorage.getItem(LEGACY_BOOK_KEY);
+      if (!raw) return 0;
+      const legacy: any[] = JSON.parse(raw);
+      if (!legacy.length) return 0;
+
+      // Upload all records in parallel
+      const results = await Promise.allSettled(
+        legacy
+          .filter(c => c.phone?.trim())
+          .map(c =>
+            fetch("/api/address-book", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                restaurantId,
+                phone: rawPhone(c.phone) || c.phone,
+                name: c.name || "",
+                homeAddress: c.homeAddress || "",
+                workAddress: c.workAddress || "",
+              }),
+            })
+          )
+      );
+      const ok = results.filter(r => r.status === "fulfilled").length;
+      // Clear legacy storage after successful migration
+      localStorage.removeItem(LEGACY_BOOK_KEY);
+      return ok;
+    } catch {
+      return 0;
+    }
+  }, []);
+
+  // Load from DB (with automatic one-time migration from localStorage)
   const loadFromDB = useCallback(async () => {
     if (!restaurantId) return;
     setLoading(true);
     try {
       const r = await fetch(`/api/address-book?restaurantId=${restaurantId}`);
       if (!r.ok) throw new Error("fetch failed");
-      const rows = await r.json();
+      let rows = await r.json();
+
+      // If DB is empty and localStorage has legacy data → migrate first
+      if (rows.length === 0) {
+        const migrated = await migrateLegacyData(restaurantId);
+        if (migrated > 0) {
+          toast({ title: `${migrated} kayıt veritabanına aktarıldı`, description: "Artık tüm cihazlarda görünecek." });
+          const r2 = await fetch(`/api/address-book?restaurantId=${restaurantId}`);
+          if (r2.ok) rows = await r2.json();
+        }
+      }
+
       const mapped: Customer[] = rows.map((row: any) => ({
         id: row.id,
         phone: row.phone,
@@ -70,7 +117,7 @@ export default function AddressBook() {
     } finally {
       setLoading(false);
     }
-  }, [restaurantId, syncPhoneMap, toast]);
+  }, [restaurantId, syncPhoneMap, toast, migrateLegacyData]);
 
   useEffect(() => { loadFromDB(); }, [loadFromDB]);
 
