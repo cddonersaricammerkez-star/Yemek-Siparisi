@@ -28,8 +28,8 @@ router.get("/backup/restaurant-orders/:restaurantId", async (req: Request, res: 
 
   try {
     let dateFilter = "";
-    if (dateFrom) dateFilter += ` AND o.created_at >= '${dateFrom}'::date`;
-    if (dateTo) dateFilter += ` AND o.created_at < ('${dateTo}'::date + INTERVAL '1 day')`;
+    if (dateFrom) dateFilter += ` AND created_at >= '${dateFrom}'::date`;
+    if (dateTo) dateFilter += ` AND created_at < ('${dateTo}'::date + INTERVAL '1 day')`;
 
     const ordersResult = await db.execute(
       sql.raw(`SELECT * FROM orders WHERE restaurant_id = ${restaurantId}${dateFilter} ORDER BY id`)
