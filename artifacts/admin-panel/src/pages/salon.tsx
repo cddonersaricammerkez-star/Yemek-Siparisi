@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
-import { loadPrinterSettings } from "./settings";
+import { loadPrinterSettings, ZoneId, ZONE_LABELS, loadZoneConfig, saveZoneConfig, MasaZoneConfig, ZONE_CONFIG_KEY } from "./settings";
 import { useRestaurant } from "@/context/RestaurantContext";
 
 const MASA_DUZEN_STORAGE_KEY = "cd_masa_duzen_enabled";
@@ -43,9 +43,23 @@ function useApiTables(restaurantId: number) {
   return { apiTables, refetchApiTables: fetch_ };
 }
 
-const TABLE_COUNT = 20;
 const STORAGE_KEY = "cd_salon_tables";
 export const CLOSED_ORDERS_KEY = "cd_salon_closed_orders";
+export const ZONE_IDS: ZoneId[] = ["salon", "ustKat", "bahce"];
+const ZONE_STORAGE_KEYS: Record<ZoneId, string> = {
+  salon:  STORAGE_KEY,
+  ustKat: "cd_ustkat_tables",
+  bahce:  "cd_bahce_tables",
+};
+function loadTablesForZone(zone: ZoneId): TablesState {
+  try {
+    const raw = localStorage.getItem(ZONE_STORAGE_KEYS[zone]);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+}
+function saveTablesForZone(zone: ZoneId, state: TablesState) {
+  localStorage.setItem(ZONE_STORAGE_KEYS[zone], JSON.stringify(state));
+}
 
 export const ITEM_OPTIONS_KEY = "cd_item_options";
 export const DEFAULT_ITEM_OPTIONS = [
@@ -80,18 +94,7 @@ export type ClosedSalonOrder = {
   closedAt: string;
 };
 
-function loadTables(): TablesState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveTables(state: TablesState) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
+function loadTables(): TablesState { return loadTablesForZone("salon"); }
 
 export function loadClosedSalonOrders(): ClosedSalonOrder[] {
   try {
@@ -114,6 +117,18 @@ function tableItemCount(data: TableData): number {
 
 export default function Salon() {
   const { restaurantId } = useRestaurant();
+  const [activeZone, setActiveZone] = useState<ZoneId>("salon");
+  const [zoneConfig, setZoneConfig] = useState<MasaZoneConfig>(loadZoneConfig);
+
+  useEffect(() => {
+    const handler = () => setZoneConfig(loadZoneConfig());
+    window.addEventListener("storage", handler);
+    return () => window.removeEventListener("storage", handler);
+  }, []);
+
+  const enabledZones = ZONE_IDS.filter(z => zoneConfig[z].enabled);
+  const tableCount = zoneConfig[activeZone].count;
+
   const [tables, setTables] = useState<TablesState>(() => loadTables());
   const [activeTable, setActiveTable] = useState<number | null>(null);
   const [menuItems, setMenuItems] = useState<any[]>([]);
@@ -275,10 +290,16 @@ export default function Salon() {
     else setGarsonEditTable(null); // Masa kapandıysa modalı kapat
   }, [apiTables]); // eslint-disable-line
 
+  // Zone değişince o zone'un masalarını yükle
+  useEffect(() => {
+    setTables(loadTablesForZone(activeZone));
+    setActiveTable(null);
+  }, [activeZone]);
+
   const updateTables = useCallback((next: TablesState) => {
     setTables(next);
-    saveTables(next);
-  }, []);
+    saveTablesForZone(activeZone, next);
+  }, [activeZone]);
 
   const fetchMenu = useCallback(async () => {
     if (menuItems.length > 0) return;
@@ -822,11 +843,29 @@ ${waiterLine}
       {/* ─── Masalar View ─────────────────────────────────────────────────── */}
       {activeView === "tables" && (
       <>
+      {/* Zone Sekmeleri — sadece birden fazla bölge aktifse */}
+      {enabledZones.length > 1 && (
+        <div className="flex items-center gap-2">
+          {enabledZones.map(zoneId => (
+            <button
+              key={zoneId}
+              onClick={() => setActiveZone(zoneId)}
+              className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all border ${
+                activeZone === zoneId
+                  ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground"
+              }`}
+            >
+              {ZONE_LABELS[zoneId]}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-5 lg:grid-cols-5 gap-3">
-        {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
+        {Array.from({ length: tableCount }, (_, i) => i + 1).map(num => {
           const localData = tables[num];
           const localOccupied = localData && localData.items.length > 0;
-          const apiData = apiTables.find(t => t.tableNumber === num);
+          const apiData = activeZone === "salon" ? apiTables.find(t => t.tableNumber === num) : undefined;
           const occupied = localOccupied || !!apiData;
           const isGarson = !!apiData && !localOccupied;
           const total = isGarson ? (apiData?.totalPrice ?? 0) : (localOccupied ? tableTotal(localData) : 0);

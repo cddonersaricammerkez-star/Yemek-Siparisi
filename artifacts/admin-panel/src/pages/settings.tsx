@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
-  Plus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
+  Plus, Minus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
   Moon, Sun, LayoutGrid, FolderOpen, Settings2, Loader2,
   ImageIcon, Pencil, Upload, CheckCircle2, RotateCcw,
   Copy, Share2, UtensilsCrossed, Link2,
@@ -797,6 +797,33 @@ function KullanicilarTab({ currentUserId, currentUser }: { currentUserId: number
   );
 }
 
+// ─── Masa Bölgesi Yapılandırması ──────────────────────────────────────────────
+export const ZONE_CONFIG_KEY = "cd_masa_zone_config";
+export type ZoneId = "salon" | "ustKat" | "bahce";
+export const ZONE_LABELS: Record<ZoneId, string> = { salon: "Salon", ustKat: "Üst Kat", bahce: "Bahçe" };
+export interface ZoneConfig { enabled: boolean; count: number; }
+export interface MasaZoneConfig { salon: ZoneConfig; ustKat: ZoneConfig; bahce: ZoneConfig; }
+const DEFAULT_ZONE_CONFIG: MasaZoneConfig = {
+  salon:  { enabled: true,  count: 20 },
+  ustKat: { enabled: false, count: 10 },
+  bahce:  { enabled: false, count: 8  },
+};
+export function loadZoneConfig(): MasaZoneConfig {
+  try {
+    const raw = localStorage.getItem(ZONE_CONFIG_KEY);
+    if (!raw) return { ...DEFAULT_ZONE_CONFIG };
+    const p = JSON.parse(raw);
+    return {
+      salon:  { ...DEFAULT_ZONE_CONFIG.salon,  ...p.salon  },
+      ustKat: { ...DEFAULT_ZONE_CONFIG.ustKat, ...p.ustKat },
+      bahce:  { ...DEFAULT_ZONE_CONFIG.bahce,  ...p.bahce  },
+    };
+  } catch { return { ...DEFAULT_ZONE_CONFIG }; }
+}
+export function saveZoneConfig(cfg: MasaZoneConfig) {
+  localStorage.setItem(ZONE_CONFIG_KEY, JSON.stringify(cfg));
+}
+
 // ─── Tab: Otomasyon ───────────────────────────────────────────────────────────
 function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
   return (
@@ -836,6 +863,13 @@ function OtomasyonTab() {
   const [masaDuzenPassword, setMasaDuzenPassword] = useState("");
   const [masaDuzenPwError, setMasaDuzenPwError] = useState("");
   const [masaDuzenPwSaving, setMasaDuzenPwSaving] = useState(false);
+
+  const [zoneConfig, setZoneConfig] = useState<MasaZoneConfig>(loadZoneConfig);
+  const updateZone = (zoneId: ZoneId, patch: Partial<ZoneConfig>) => {
+    const next = { ...zoneConfig, [zoneId]: { ...zoneConfig[zoneId], ...patch } };
+    setZoneConfig(next);
+    saveZoneConfig(next);
+  };
 
   const [collectionPinEnabled, setCollectionPinEnabled] = useState(false);
   const [collectionPinLoading, setCollectionPinLoading] = useState(true);
@@ -1331,6 +1365,66 @@ function OtomasyonTab() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Masa Sayısı & Bölgeler */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start gap-4 mb-5">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400">
+            <UtensilsCrossed className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-bold text-lg text-foreground">Masa Sayısı & Bölgeler</h3>
+            <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+              Her bölgenin masa sayısını ayarlayın. Devre dışı bırakılan bölgeler salon ekranında görünmez.
+            </p>
+          </div>
+        </div>
+        <div className="space-y-3">
+          {(["salon", "ustKat", "bahce"] as ZoneId[]).map(zoneId => {
+            const cfg = zoneConfig[zoneId];
+            const isSalon = zoneId === "salon";
+            const isActive = cfg.enabled;
+            return (
+              <div
+                key={zoneId}
+                className={`flex items-center justify-between gap-4 px-4 py-3 rounded-xl border transition-all ${isActive ? "border-primary/30 bg-primary/5" : "border-border bg-secondary/30"}`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {isSalon ? (
+                    <div className="w-14 h-8 rounded-full bg-green-500 flex items-center justify-end pr-0.5 flex-shrink-0">
+                      <span className="w-7 h-7 bg-white rounded-full shadow-lg block" />
+                    </div>
+                  ) : (
+                    <ToggleSwitch checked={cfg.enabled} onChange={() => updateZone(zoneId, { enabled: !cfg.enabled })} />
+                  )}
+                  <div>
+                    <span className="font-semibold text-sm text-foreground">{ZONE_LABELS[zoneId]}</span>
+                    {isSalon && <span className="text-xs text-muted-foreground ml-1.5">(her zaman aktif)</span>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => updateZone(zoneId, { count: Math.max(1, cfg.count - 1) })}
+                    disabled={!isActive && !isSalon}
+                    className="w-8 h-8 rounded-lg border border-border bg-background hover:bg-secondary flex items-center justify-center transition-colors disabled:opacity-40"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="w-10 text-center font-bold text-lg tabular-nums text-foreground">{cfg.count}</span>
+                  <button
+                    onClick={() => updateZone(zoneId, { count: Math.min(50, cfg.count + 1) })}
+                    disabled={!isActive && !isSalon}
+                    className="w-8 h-8 rounded-lg border border-border bg-background hover:bg-secondary flex items-center justify-center transition-colors disabled:opacity-40"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-xs text-muted-foreground ml-0.5">masa</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Uygulama Görünümü */}
