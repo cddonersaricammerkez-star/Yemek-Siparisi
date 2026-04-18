@@ -387,49 +387,59 @@ export default function CourierStats() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-        <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-            <Package className="w-5 h-5 text-primary" />
+        {/* Toplam Sipariş */}
+        <div className="relative bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl p-4 flex items-center gap-3 overflow-hidden shadow-md">
+          <div className="absolute -top-4 -right-4 w-20 h-20 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <Package className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground font-medium">Toplam Sipariş</p>
-            <p className="text-xl font-bold text-foreground">{totalOrdersInPeriod}</p>
+            <p className="text-xs text-orange-100 font-medium">Toplam Sipariş</p>
+            <p className="text-xl font-bold text-white">{totalOrdersInPeriod}</p>
           </div>
         </div>
-        <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5 text-green-600" />
+        {/* Toplam Ciro */}
+        <div className="relative bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl p-4 flex items-center gap-3 overflow-hidden shadow-md">
+          <div className="absolute -top-4 -right-4 w-20 h-20 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground font-medium">Toplam Ciro</p>
-            <p className="text-xl font-bold text-foreground">{formatCurrency(totalRevenueInPeriod)}</p>
+            <p className="text-xs text-emerald-100 font-medium">Toplam Ciro</p>
+            <p className="text-xl font-bold text-white">{formatCurrency(totalRevenueInPeriod)}</p>
           </div>
         </div>
-        <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
-            <Banknote className="w-5 h-5 text-emerald-600" />
+        {/* Nakit Toplam */}
+        <div className="relative bg-gradient-to-br from-green-500 to-lime-600 rounded-2xl p-4 flex items-center gap-3 overflow-hidden shadow-md">
+          <div className="absolute -top-4 -right-4 w-20 h-20 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <Banknote className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground font-medium">Nakit Toplam</p>
-            <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(totalCashInPeriod)}</p>
+            <p className="text-xs text-green-100 font-medium">Nakit Toplam</p>
+            <p className="text-xl font-bold text-white">{formatCurrency(totalCashInPeriod)}</p>
           </div>
         </div>
-        <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
-            <CreditCard className="w-5 h-5 text-blue-600" />
+        {/* Kart Toplam */}
+        <div className="relative bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl p-4 flex items-center gap-3 overflow-hidden shadow-md">
+          <div className="absolute -top-4 -right-4 w-20 h-20 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <CreditCard className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground font-medium">Kart Toplam</p>
-            <p className="text-xl font-bold text-blue-700 dark:text-blue-400">{formatCurrency(totalCardInPeriod)}</p>
+            <p className="text-xs text-blue-100 font-medium">Kart Toplam</p>
+            <p className="text-xl font-bold text-white">{formatCurrency(totalCardInPeriod)}</p>
           </div>
         </div>
-        <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3 col-span-2 sm:col-span-1">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
-            <Bike className="w-5 h-5 text-blue-600" />
+        {/* Aktif Kurye */}
+        <div className="relative bg-gradient-to-br from-violet-500 to-purple-600 rounded-2xl p-4 flex items-center gap-3 col-span-2 sm:col-span-1 overflow-hidden shadow-md">
+          <div className="absolute -top-4 -right-4 w-20 h-20 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <Bike className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground font-medium">Aktif Kurye</p>
-            <p className="text-xl font-bold text-foreground">
+            <p className="text-xs text-violet-100 font-medium">Aktif Kurye</p>
+            <p className="text-xl font-bold text-white">
               {couriersData.filter((c) => c.periodOrders.length > 0).length}
             </p>
           </div>
