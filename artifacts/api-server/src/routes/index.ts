@@ -21,6 +21,7 @@ import menuOptionsRouter from "./menu-options";
 import menuCategoriesRouter from "./menu-categories";
 import backupRouter from "./backup";
 import commissionRatesRouter from "./commission-rates";
+import appConfigRouter from "./app-config";
 
 const router: IRouter = Router();
 
@@ -46,5 +47,6 @@ router.use(menuOptionsRouter);
 router.use(menuCategoriesRouter);
 router.use(backupRouter);
 router.use(commissionRatesRouter);
+router.use(appConfigRouter);
 
 export default router;

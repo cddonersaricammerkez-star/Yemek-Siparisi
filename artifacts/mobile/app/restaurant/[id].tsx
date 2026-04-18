@@ -20,6 +20,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
+import { useBrandConfig } from "@/context/BrandConfigContext";
 import { useGetRestaurant } from "@workspace/api-client-react";
 import type { MenuItem } from "@workspace/api-client-react";
 import MarqueeText from "@/components/MarqueeText";
@@ -79,6 +80,7 @@ export default function RestaurantScreen() {
   const insets = useSafeAreaInsets();
   const { phoneNumber } = useAuth();
   const { addItem, items: cartItems, restaurantId, totalItems, totalPrice, updateQuantity } = useCart();
+  const brandConfig = useBrandConfig();
 
   const { data: restaurant, isLoading } = useGetRestaurant(Number(id));
 
@@ -280,10 +282,12 @@ export default function RestaurantScreen() {
         {/* Logo + İsim + Meta — yatay kompakt */}
         <View style={styles.heroContent}>
           <View style={styles.heroLogo}>
-            {itemImageUrl((restaurant as any).imageUrl)
-              ? <Image source={{ uri: itemImageUrl((restaurant as any).imageUrl)! }} style={styles.heroLogoImg} resizeMode="cover" />
-              : <Image source={cdLogoImg} style={styles.heroLogoImg} resizeMode="cover" />
-            }
+            {(() => {
+              const imgUrl = brandConfig.bannerUrl || itemImageUrl((restaurant as any).imageUrl);
+              return imgUrl
+                ? <Image source={{ uri: imgUrl }} style={styles.heroLogoImg} resizeMode="cover" />
+                : <Image source={cdLogoImg} style={styles.heroLogoImg} resizeMode="cover" />;
+            })()}
           </View>
           <View style={styles.heroTextCol}>
             <Text style={styles.heroTitle}>{restaurant.name || "ÇD - GO"}</Text>

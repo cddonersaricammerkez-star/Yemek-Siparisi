@@ -178,8 +178,18 @@ export const courierRatingsTable = pgTable("courier_ratings", {
   id: serial("id").primaryKey(),
   courierId: integer("courier_id").notNull().references(() => couriersTable.id),
   rating: integer("rating").notNull(),
+  comment: text("comment"),
   orderId: integer("order_id").references(() => ordersTable.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const appConfigsTable = pgTable("app_configs", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").references(() => restaurantsTable.id),
+  scope: text("scope").notNull().default("mobile"), // mobile | courier-panel | admin-panel
+  configKey: text("config_key").notNull(),
+  configValue: text("config_value"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const courierNotificationsTable = pgTable("courier_notifications", {
