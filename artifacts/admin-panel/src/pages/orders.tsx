@@ -1566,7 +1566,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                 <div className="flex-1 flex flex-col gap-5 p-6">
 
                   {/* Discount Buttons — Top */}
-                  <div className="bg-emerald-50 dark:bg-emerald-950/20 rounded-xl p-3 border border-emerald-200 dark:border-emerald-800/50">
+                  {order.status !== "delivered" && order.status !== "rejected" && <div className="bg-emerald-50 dark:bg-emerald-950/20 rounded-xl p-3 border border-emerald-200 dark:border-emerald-800/50">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">İndirim Belirle</span>
                       {(order as any).discountPercent && (
@@ -1605,7 +1605,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                         </span>
                       </div>
                     )}
-                  </div>
+                  </div>}
 
                   {/* Rejection Reason Banner */}
                   {order.status === "rejected" && (order as any).rejectionReason && (
