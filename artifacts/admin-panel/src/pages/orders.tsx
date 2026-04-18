@@ -402,8 +402,8 @@ export default function Orders() {
   const [manualNote, setManualNote] = useState("");
   const [manualScheduledTime, setManualScheduledTime] = useState("");
   const [manualPicked, setManualPicked] = useState<Record<number, number>>({});
-  const [manualCart, setManualCart] = useState<{menuItemId: number; name: string; price: number; quantity: number; options?: string[]}[]>([]);
-  const [manualOptionsModal, setManualOptionsModal] = useState<{item: any; selectedOptions: string[]; quantity: number} | null>(null);
+  const [manualCart, setManualCart] = useState<{menuItemId: number; name: string; price: number; quantity: number; options?: string[]; note?: string}[]>([]);
+  const [manualOptionsModal, setManualOptionsModal] = useState<{item: any; selectedOptions: string[]; quantity: number; note: string} | null>(null);
   const [manualMenuOptions, setManualMenuOptions] = useState<string[]>(() => loadItemOptions());
   const [modalNewOption, setModalNewOption] = useState("");
   const [manualOptionsSearch, setManualOptionsSearch] = useState("");
@@ -882,7 +882,7 @@ export default function Orders() {
     setManualMenuOptions(loadItemOptions());
     setModalNewOption("");
     setManualOptionsSearch("");
-    setManualOptionsModal({ item, selectedOptions: [], quantity: 1 });
+    setManualOptionsModal({ item, selectedOptions: [], quantity: 1, note: "" });
   };
 
   const toggleManualOption = (optName: string) => {
@@ -914,17 +914,18 @@ export default function Orders() {
 
   const confirmManualItemAdd = () => {
     if (!manualOptionsModal) return;
-    const { item, selectedOptions, quantity } = manualOptionsModal;
+    const { item, selectedOptions, quantity, note } = manualOptionsModal;
     const qty = Math.max(1, quantity);
+    const itemNote = note.trim() || undefined;
     const price = item.discountedPrice ?? item.price;
     setManualCart(prev => {
-      const idx = prev.findIndex(c => c.menuItemId === item.id && JSON.stringify(c.options ?? []) === JSON.stringify(selectedOptions));
+      const idx = prev.findIndex(c => c.menuItemId === item.id && JSON.stringify(c.options ?? []) === JSON.stringify(selectedOptions) && (c.note ?? "") === (itemNote ?? ""));
       if (idx >= 0) {
         const next = [...prev];
         next[idx] = { ...next[idx], quantity: next[idx].quantity + qty };
         return next;
       }
-      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: qty, options: selectedOptions.length > 0 ? selectedOptions : undefined }];
+      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: qty, options: selectedOptions.length > 0 ? selectedOptions : undefined, note: itemNote }];
     });
     setManualPicked(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 0) + qty }));
     setManualOptionsModal(null);
@@ -2481,7 +2482,10 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                             <div className="flex-1 min-w-0">
                               <span className="truncate text-foreground block">{c.name}</span>
                               {c.options && c.options.length > 0 && (
-                                <span className="text-[9px] text-primary/80">{c.options.join(", ")}</span>
+                                <span className="text-[9px] text-primary/80 block">{c.options.join(", ")}</span>
+                              )}
+                              {c.note && (
+                                <span className="text-[9px] text-amber-600 dark:text-amber-400 block italic">📝 {c.note}</span>
                               )}
                             </div>
                             <button onClick={() => removeManualCartItem(idx)} className="w-4 h-4 flex items-center justify-center rounded text-muted-foreground hover:text-destructive transition-colors flex-shrink-0">
@@ -2765,6 +2769,19 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                   = {((manualOptionsModal.item.discountedPrice ?? manualOptionsModal.item.price) * manualOptionsModal.quantity).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺
                 </span>
               </div>
+            </div>
+
+            {/* Ürün notu */}
+            <div className="px-5 pb-4 pt-1 border-t border-border/60">
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Sipariş Notu</p>
+              <textarea
+                rows={2}
+                value={manualOptionsModal.note}
+                onChange={e => setManualOptionsModal(prev => prev ? { ...prev, note: e.target.value } : prev)}
+                placeholder="Bu ürün için özel not... (ör: az pişmiş, soğan ekleme)"
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/50"
+                maxLength={120}
+              />
             </div>
 
             {/* Footer butonlar */}
