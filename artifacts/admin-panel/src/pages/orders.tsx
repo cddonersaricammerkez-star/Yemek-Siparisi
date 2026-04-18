@@ -403,7 +403,7 @@ export default function Orders() {
   const [manualScheduledTime, setManualScheduledTime] = useState("");
   const [manualPicked, setManualPicked] = useState<Record<number, number>>({});
   const [manualCart, setManualCart] = useState<{menuItemId: number; name: string; price: number; quantity: number; options?: string[]}[]>([]);
-  const [manualOptionsModal, setManualOptionsModal] = useState<{item: any; selectedOptions: string[]} | null>(null);
+  const [manualOptionsModal, setManualOptionsModal] = useState<{item: any; selectedOptions: string[]; quantity: number} | null>(null);
   const [manualMenuOptions, setManualMenuOptions] = useState<string[]>(() => loadItemOptions());
   const [modalNewOption, setModalNewOption] = useState("");
   const [manualOptionsSearch, setManualOptionsSearch] = useState("");
@@ -882,7 +882,7 @@ export default function Orders() {
     setManualMenuOptions(loadItemOptions());
     setModalNewOption("");
     setManualOptionsSearch("");
-    setManualOptionsModal({ item, selectedOptions: [] });
+    setManualOptionsModal({ item, selectedOptions: [], quantity: 1 });
   };
 
   const toggleManualOption = (optName: string) => {
@@ -914,18 +914,19 @@ export default function Orders() {
 
   const confirmManualItemAdd = () => {
     if (!manualOptionsModal) return;
-    const { item, selectedOptions } = manualOptionsModal;
+    const { item, selectedOptions, quantity } = manualOptionsModal;
+    const qty = Math.max(1, quantity);
     const price = item.discountedPrice ?? item.price;
     setManualCart(prev => {
       const idx = prev.findIndex(c => c.menuItemId === item.id && JSON.stringify(c.options ?? []) === JSON.stringify(selectedOptions));
       if (idx >= 0) {
         const next = [...prev];
-        next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
+        next[idx] = { ...next[idx], quantity: next[idx].quantity + qty };
         return next;
       }
-      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: 1, options: selectedOptions.length > 0 ? selectedOptions : undefined }];
+      return [...prev, { menuItemId: item.id, name: item.name, price, quantity: qty, options: selectedOptions.length > 0 ? selectedOptions : undefined }];
     });
-    setManualPicked(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 0) + 1 }));
+    setManualPicked(prev => ({ ...prev, [item.id]: (prev[item.id] ?? 0) + qty }));
     setManualOptionsModal(null);
   };
 
@@ -2733,6 +2734,39 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
               </div>
             </div>
 
+            {/* Adet gir */}
+            <div className="px-5 pb-4 pt-1 border-t border-border/60">
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Adet Gir</p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setManualOptionsModal(prev => prev ? { ...prev, quantity: Math.max(1, prev.quantity - 1) } : prev)}
+                  className="w-9 h-9 rounded-xl border border-border bg-secondary hover:bg-secondary/80 flex items-center justify-center text-lg font-bold transition-colors select-none"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={manualOptionsModal.quantity}
+                  onChange={e => {
+                    const v = parseInt(e.target.value) || 1;
+                    setManualOptionsModal(prev => prev ? { ...prev, quantity: Math.min(99, Math.max(1, v)) } : prev);
+                  }}
+                  className="w-16 h-9 text-center rounded-xl border border-border bg-background text-base font-bold focus:outline-none focus:ring-2 focus:ring-primary/30 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button
+                  onClick={() => setManualOptionsModal(prev => prev ? { ...prev, quantity: Math.min(99, prev.quantity + 1) } : prev)}
+                  className="w-9 h-9 rounded-xl border border-border bg-secondary hover:bg-secondary/80 flex items-center justify-center text-lg font-bold transition-colors select-none"
+                >
+                  +
+                </button>
+                <span className="text-sm text-muted-foreground ml-1">
+                  = {((manualOptionsModal.item.discountedPrice ?? manualOptionsModal.item.price) * manualOptionsModal.quantity).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺
+                </span>
+              </div>
+            </div>
+
             {/* Footer butonlar */}
             <div className="px-5 pb-5 flex gap-2">
               <button onClick={() => setManualOptionsModal(null)} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-secondary transition-colors">
@@ -2743,7 +2777,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                 className="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors active:scale-95 flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                Sepete Ekle
+                {manualOptionsModal.quantity > 1 ? `${manualOptionsModal.quantity}x ` : ""}Sepete Ekle
               </button>
             </div>
           </div>
