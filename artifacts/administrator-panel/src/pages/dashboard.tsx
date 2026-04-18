@@ -6,7 +6,7 @@ import {
   Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
   ExternalLink, LogOut, ShieldCheck, X,
   LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2, Settings,
-  PanelLeftClose, PanelLeftOpen, BarChart3, Archive, Hash
+  PanelLeftClose, PanelLeftOpen, BarChart3, Archive, Hash, Building2, TrendingUp, CheckCircle2, DoorOpen
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -20,6 +20,7 @@ type Restaurant = {
   name: string;
   description: string | null;
   category: string;
+  city: string | null;
   isOpen: boolean;
   isActive: boolean;
   phone1: string | null;
@@ -399,15 +400,20 @@ export default function DashboardPage() {
       <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 p-8 transition-all duration-300`}>
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-8">
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Restoran Yönetimi</h1>
-              <p className="text-muted-foreground text-sm mt-1">
-                Sistemdeki tüm restoranları tam yetki ile yönetin
-              </p>
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-md shadow-primary/20">
+                <Store className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold text-foreground">Restoran Yönetimi</h1>
+                <p className="text-muted-foreground text-sm mt-0.5">
+                  Sistemdeki tüm restoranları tam yetki ile yönetin
+                </p>
+              </div>
             </div>
             <button
               onClick={() => { setEditTarget(null); setShowModal(true); }}
-              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors shadow-sm"
+              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-primary/80 text-white rounded-xl font-semibold text-sm hover:from-primary/90 hover:to-primary/70 transition-all shadow-md shadow-primary/25 hover:shadow-lg hover:shadow-primary/20"
             >
               <Plus className="w-4 h-4" />
               Restoran Ekle
@@ -416,16 +422,56 @@ export default function DashboardPage() {
 
           <div className="grid grid-cols-4 gap-4 mb-8">
             {[
-              { label: "Toplam Restoran", value: restaurants.length, color: "bg-blue-50 border-blue-100 text-blue-700" },
-              { label: "Aktif", value: activeCount, color: "bg-green-50 border-green-100 text-green-700" },
-              { label: "Pasif", value: inactiveCount, color: "bg-orange-50 border-orange-100 text-orange-700" },
-              { label: "Açık", value: restaurants.filter(r => r.isOpen && r.isActive).length, color: "bg-emerald-50 border-emerald-100 text-emerald-700" },
-            ].map(s => (
-              <div key={s.label} className={`rounded-2xl border p-5 ${s.color}`}>
-                <p className="text-xs font-semibold uppercase tracking-wide opacity-70">{s.label}</p>
-                <p className="text-3xl font-bold mt-1">{s.value}</p>
-              </div>
-            ))}
+              {
+                label: "Toplam Restoran", value: restaurants.length,
+                icon: Building2,
+                grad: "from-blue-500 to-blue-600",
+                bg: "bg-gradient-to-br from-blue-50 to-blue-100/60 dark:from-blue-950/40 dark:to-blue-900/20",
+                border: "border-blue-200/60 dark:border-blue-800/40",
+                text: "text-blue-700 dark:text-blue-300",
+                sub: "text-blue-500/70 dark:text-blue-400/60",
+              },
+              {
+                label: "Aktif", value: activeCount,
+                icon: CheckCircle2,
+                grad: "from-emerald-500 to-emerald-600",
+                bg: "bg-gradient-to-br from-emerald-50 to-emerald-100/60 dark:from-emerald-950/40 dark:to-emerald-900/20",
+                border: "border-emerald-200/60 dark:border-emerald-800/40",
+                text: "text-emerald-700 dark:text-emerald-300",
+                sub: "text-emerald-500/70 dark:text-emerald-400/60",
+              },
+              {
+                label: "Pasif", value: inactiveCount,
+                icon: PowerOff,
+                grad: "from-rose-500 to-rose-600",
+                bg: "bg-gradient-to-br from-rose-50 to-rose-100/60 dark:from-rose-950/40 dark:to-rose-900/20",
+                border: "border-rose-200/60 dark:border-rose-800/40",
+                text: "text-rose-700 dark:text-rose-300",
+                sub: "text-rose-500/70 dark:text-rose-400/60",
+              },
+              {
+                label: "Şu An Açık", value: restaurants.filter(r => r.isOpen && r.isActive).length,
+                icon: DoorOpen,
+                grad: "from-amber-500 to-orange-500",
+                bg: "bg-gradient-to-br from-amber-50 to-orange-100/60 dark:from-amber-950/40 dark:to-orange-900/20",
+                border: "border-amber-200/60 dark:border-orange-800/40",
+                text: "text-amber-700 dark:text-amber-300",
+                sub: "text-amber-500/70 dark:text-amber-400/60",
+              },
+            ].map(s => {
+              const Icon = s.icon;
+              return (
+                <div key={s.label} className={`rounded-2xl border p-5 ${s.bg} ${s.border} flex items-center gap-4`}>
+                  <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${s.grad} flex items-center justify-center shadow-sm flex-shrink-0`}>
+                    <Icon className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <p className={`text-xs font-semibold uppercase tracking-wide ${s.sub}`}>{s.label}</p>
+                    <p className={`text-3xl font-bold leading-none mt-1 ${s.text}`}>{s.value}</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {loading ? (
@@ -444,104 +490,132 @@ export default function DashboardPage() {
               {restaurants.map(r => (
                 <div
                   key={r.id}
-                  className={`bg-card border rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow ${!r.isActive ? "border-orange-200 bg-orange-50/30 dark:bg-orange-950/10 dark:border-orange-900/40 opacity-80" : "border-border"}`}
+                  className={`bg-card border rounded-2xl shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden ${
+                    !r.isActive
+                      ? "border-rose-200/60 dark:border-rose-900/40 opacity-80"
+                      : "border-border hover:border-primary/20"
+                  }`}
                 >
-                  <div className="flex items-start gap-4">
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${r.isActive ? "bg-primary/10" : "bg-orange-100 dark:bg-orange-900/20"}`}>
-                      <Store className={`w-5 h-5 ${r.isActive ? "text-primary" : "text-orange-500"}`} />
-                    </div>
+                  {/* Accent top bar */}
+                  <div className={`h-1 w-full ${r.isActive ? (r.isOpen ? "bg-gradient-to-r from-emerald-400 to-emerald-600" : "bg-gradient-to-r from-slate-300 to-slate-400") : "bg-gradient-to-r from-rose-400 to-rose-500"}`} />
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-base">{r.name}</h3>
-                        <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">#{r.id}</span>
-                        <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">{r.category}</span>
-                        {r.uniqueCode && (
-                          <button
-                            onClick={() => navigator.clipboard.writeText(r.uniqueCode!)}
-                            title="Kodu kopyala"
-                            className="flex items-center gap-1 text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors select-none"
-                          >
-                            <Hash className="w-2.5 h-2.5" />
-                            {r.uniqueCode}
-                          </button>
-                        )}
-                        {r.isActive ? (
-                          <span className="text-xs bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-                            <Power className="w-2.5 h-2.5" /> Aktif
-                          </span>
-                        ) : (
-                          <span className="text-xs bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-                            <PowerOff className="w-2.5 h-2.5" /> Pasif
-                          </span>
-                        )}
-                        {r.isActive && (
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${r.isOpen ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
-                            {r.isOpen ? "Açık" : "Kapalı"}
-                          </span>
-                        )}
+                  <div className="p-5">
+                    <div className="flex items-start gap-4">
+                      {/* Icon avatar */}
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${
+                        r.isActive
+                          ? "bg-gradient-to-br from-primary/80 to-primary shadow-primary/20"
+                          : "bg-gradient-to-br from-rose-400 to-rose-500 shadow-rose-200/40"
+                      }`}>
+                        <Store className="w-6 h-6 text-white" />
                       </div>
 
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
-                        {r.address && (
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <MapPin className="w-3 h-3" /> {r.address}
-                          </span>
-                        )}
-                        {(r.phone1 || r.phone2) && (
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Phone className="w-3 h-3" /> {[r.phone1, r.phone2].filter(Boolean).join(" · ")}
-                          </span>
-                        )}
-                        {r.authorizedName && (
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <User className="w-3 h-3" /> {r.authorizedName}
-                          </span>
-                        )}
+                      <div className="flex-1 min-w-0">
+                        {/* Name + badges row */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-bold text-base tracking-tight">{r.name}</h3>
+                          <span className="text-[11px] bg-muted/80 px-2 py-0.5 rounded-full text-muted-foreground font-mono font-medium">#{r.id}</span>
+                          <span className="text-[11px] bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400 px-2 py-0.5 rounded-full font-semibold">{r.category}</span>
+                          {r.city && (
+                            <span className="text-[11px] bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                              <MapPin className="w-2.5 h-2.5" />{r.city}
+                            </span>
+                          )}
+                          {r.uniqueCode && (
+                            <button
+                              onClick={() => navigator.clipboard.writeText(r.uniqueCode!)}
+                              title="Kodu kopyala"
+                              className="flex items-center gap-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors select-none"
+                            >
+                              <Hash className="w-2.5 h-2.5" />
+                              {r.uniqueCode}
+                            </button>
+                          )}
+                          {r.isActive ? (
+                            <span className="text-[11px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                              <Power className="w-2.5 h-2.5" /> Aktif
+                            </span>
+                          ) : (
+                            <span className="text-[11px] bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                              <PowerOff className="w-2.5 h-2.5" /> Pasif
+                            </span>
+                          )}
+                          {r.isActive && (
+                            <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${r.isOpen ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-slate-100 text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"}`}>
+                              {r.isOpen ? "🟢 Açık" : "⚫ Kapalı"}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Info row */}
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
+                          {r.address && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <MapPin className="w-3 h-3 flex-shrink-0" />
+                              <span className="truncate max-w-[220px]">{r.address}</span>
+                            </span>
+                          )}
+                          {(r.phone1 || r.phone2) && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Phone className="w-3 h-3 flex-shrink-0" /> {[r.phone1, r.phone2].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
+                          {r.authorizedName && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <User className="w-3 h-3 flex-shrink-0" /> {r.authorizedName}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Panel links */}
+                        <div className="flex flex-wrap gap-1.5 mt-3">
+                          {panelLinks(r).map(({ label, icon, url }) => (
+                            <a
+                              key={label}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border/80 text-xs text-muted-foreground hover:border-primary/40 hover:text-primary hover:bg-primary/5 transition-all no-underline"
+                            >
+                              <span>{icon}</span>
+                              {label}
+                              <ExternalLink className="w-2.5 h-2.5 opacity-50" />
+                            </a>
+                          ))}
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5 mt-3">
-                        {panelLinks(r).map(({ label, icon, url }) => (
-                          <a
-                            key={label}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border text-xs text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors no-underline"
-                          >
-                            <span>{icon}</span>
-                            {label}
-                            <ExternalLink className="w-2.5 h-2.5 opacity-60" />
-                          </a>
-                        ))}
+                      {/* Action buttons */}
+                      <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+                        <button
+                          onClick={() => setToggleTarget(r)}
+                          title={r.isActive ? "Pasife Al" : "Aktifleştir"}
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                            r.isActive
+                              ? "hover:bg-rose-50 dark:hover:bg-rose-900/20"
+                              : "hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
+                          }`}
+                        >
+                          {r.isActive
+                            ? <PowerOff className="w-4 h-4 text-rose-400" />
+                            : <Power className="w-4 h-4 text-emerald-500" />
+                          }
+                        </button>
+                        <button
+                          onClick={() => { setEditTarget(r); setShowModal(true); }}
+                          title="Düzenle"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors"
+                        >
+                          <Pencil className="w-4 h-4 text-muted-foreground" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(r)}
+                          title="Sil"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4 text-red-400" />
+                        </button>
                       </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button
-                        onClick={() => setToggleTarget(r)}
-                        title={r.isActive ? "Pasife Al" : "Aktifleştir"}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${r.isActive ? "hover:bg-orange-50 dark:hover:bg-orange-900/20" : "hover:bg-green-50 dark:hover:bg-green-900/20"}`}
-                      >
-                        {r.isActive
-                          ? <PowerOff className="w-4 h-4 text-orange-400" />
-                          : <Power className="w-4 h-4 text-green-500" />
-                        }
-                      </button>
-                      <button
-                        onClick={() => { setEditTarget(r); setShowModal(true); }}
-                        title="Düzenle"
-                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors"
-                      >
-                        <Pencil className="w-4 h-4 text-muted-foreground" />
-                      </button>
-                      <button
-                        onClick={() => setDeleteTarget(r)}
-                        title="Sil"
-                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-red-50 transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4 text-red-400" />
-                      </button>
                     </div>
                   </div>
                 </div>
