@@ -510,8 +510,8 @@ ${rows}
                     ? "ring-4 ring-primary/50 scale-105 shadow-xl"
                     : ""}
                   ${isActive
-                    ? "bg-green-500 text-white shadow-green-200 dark:shadow-green-900"
-                    : "bg-card border border-border text-foreground hover:border-primary/40 hover:shadow-md"}
+                    ? "bg-red-500 text-white shadow-red-200 dark:shadow-red-900"
+                    : "bg-blue-500/10 border border-blue-400/40 text-blue-700 hover:border-blue-400/70 hover:bg-blue-500/15"}
                 `}
               >
                 <span className="text-2xl font-display font-bold leading-none">{num}</span>
@@ -520,7 +520,7 @@ ${rows}
                     {formatCurrencyInt(order?.totalPrice ?? 0)}
                   </span>
                 ) : (
-                  <span className="text-[11px] text-muted-foreground mt-1.5 font-normal">Boş</span>
+                  <span className="text-[11px] text-blue-500/70 mt-1.5 font-normal">Boş</span>
                 )}
                 {isActive && (
                   <span className="absolute top-2 right-2 w-2 h-2 bg-white rounded-full opacity-70" />

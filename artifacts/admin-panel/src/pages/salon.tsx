@@ -879,30 +879,28 @@ ${waiterLine}
               whileTap={{ scale: 0.97 }}
               onClick={() => openTable(num)}
               className={`relative flex flex-col items-center justify-center rounded-2xl border-2 p-4 gap-2 transition-all shadow-sm cursor-pointer text-center ${
-                isGarson
-                  ? "bg-green-500/10 border-green-500/40 shadow-green-500/10 shadow-md"
-                  : occupied
-                  ? "bg-primary/8 border-primary/30 shadow-primary/10 shadow-md"
-                  : "bg-card border-border hover:border-primary/30 hover:bg-secondary/40"
+                occupied
+                  ? "bg-red-500/10 border-red-400/50 shadow-red-500/10 shadow-md"
+                  : "bg-blue-500/10 border-blue-400/40 hover:border-blue-400/70 hover:bg-blue-500/15"
               }`}
             >
-              <UtensilsCrossed className={`w-6 h-6 ${isGarson ? "text-green-600" : occupied ? "text-primary" : "text-muted-foreground"}`} />
+              <UtensilsCrossed className={`w-6 h-6 ${occupied ? "text-red-500" : "text-blue-500"}`} />
               <div>
-                <p className={`text-base font-bold leading-tight ${isGarson ? "text-green-600" : occupied ? "text-primary" : "text-foreground"}`}>
+                <p className={`text-base font-bold leading-tight ${occupied ? "text-red-600" : "text-blue-600"}`}>
                   Masa {num}
                 </p>
                 {occupied ? (
                   <>
-                    <p className="text-xs text-muted-foreground">{itemCount} ürün</p>
-                    <p className={`text-sm font-bold mt-0.5 ${isGarson ? "text-green-600" : "text-primary"}`}>{formatCurrency(total)}</p>
-                    {isGarson && <p className="text-[10px] text-green-600 font-semibold mt-0.5">{apiData?.waiterName || "GARSON"}</p>}
+                    <p className="text-xs text-red-400/80">{itemCount} ürün</p>
+                    <p className="text-sm font-bold mt-0.5 text-red-600">{formatCurrency(total)}</p>
+                    {isGarson && <p className="text-[10px] text-red-500 font-semibold mt-0.5">{apiData?.waiterName || "GARSON"}</p>}
                   </>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Boş</p>
+                  <p className="text-xs text-blue-500/70">Boş</p>
                 )}
               </div>
               {occupied && (
-                <span className={`absolute top-2 right-2 w-2.5 h-2.5 rounded-full ${isGarson ? "bg-green-500" : "bg-primary"}`} />
+                <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-red-500" />
               )}
               {/* Garson masası aksiyon ikonları */}
               {isGarson && apiData && (
