@@ -1,13 +1,13 @@
-import { useState, useMemo } from "react";
-import { useListAdminOrders } from "@workspace/api-client-react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { formatCurrency, formatPhone } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isToday, isThisWeek, isThisMonth, isThisYear, format, startOfDay, endOfDay } from "date-fns";
 import { tr } from "date-fns/locale";
 import {
   Package, TrendingUp, Bike, ChevronDown, ChevronUp,
-  MapPin, Clock, CreditCard, Banknote, Phone, Calendar, FileDown,
+  MapPin, Clock, CreditCard, Banknote, Phone, Calendar, FileDown, RefreshCw,
 } from "lucide-react";
+import { useRestaurant } from "@/context/RestaurantContext";
 
 type Period = "today" | "week" | "month" | "year" | "custom";
 
@@ -226,7 +226,44 @@ export default function CourierStats() {
   const [customStart, setCustomStart] = useState(todayStr);
   const [customEnd, setCustomEnd] = useState(todayStr);
 
-  const { data: allOrders = [], isLoading } = useListAdminOrders();
+  const { restaurantId } = useRestaurant();
+
+  type AnyOrder = {
+    id: number;
+    courierId?: number | null;
+    courierFirstName?: string | null;
+    courierLastName?: string | null;
+    courierPhone?: string | null;
+    status: string;
+    createdAt: string;
+    totalPrice: number | string;
+    paymentMethod: string;
+    phoneNumber: string;
+    deliveryAddress?: string | null;
+    items?: unknown;
+  };
+
+  const [allOrders, setAllOrders] = useState<AnyOrder[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [lastFetched, setLastFetched] = useState<Date | null>(null);
+
+  const fetchOrders = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const r = await fetch(`/api/orders/admin?date=all&restaurantId=${restaurantId}`);
+      const data = await r.json();
+      setAllOrders(Array.isArray(data) ? data : []);
+      setLastFetched(new Date());
+    } catch {
+      // ignore
+    } finally {
+      setIsLoading(false);
+    }
+  }, [restaurantId]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const couriersData = useMemo(() => {
     const ordersWithCourier = allOrders.filter(
@@ -301,6 +338,18 @@ export default function CourierStats() {
     );
   };
 
+  const displayedDateRange = useMemo(() => {
+    const now = new Date();
+    if (period === "today") return format(now, "d MMMM yyyy", { locale: tr });
+    if (period === "week") {
+      const start = new Date(now); start.setDate(now.getDate() - now.getDay() + (now.getDay() === 0 ? -6 : 1));
+      return `${format(start, "d MMM", { locale: tr })} – ${format(now, "d MMM yyyy", { locale: tr })}`;
+    }
+    if (period === "month") return format(now, "MMMM yyyy", { locale: tr });
+    if (period === "year") return format(now, "yyyy");
+    return periodLabel("custom", customStart, customEnd);
+  }, [period, customStart, customEnd]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -312,13 +361,28 @@ export default function CourierStats() {
               Kuryeye tıklayarak sipariş detaylarını görüntüleyin
             </p>
           </div>
-          <button
-            onClick={handleExport}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors shadow-sm shadow-primary/20 self-start"
-          >
-            <FileDown className="w-4 h-4" />
-            Dışa Aktar / Yazdır
-          </button>
+          <div className="flex items-center gap-2 self-start flex-wrap">
+            <button
+              onClick={fetchOrders}
+              disabled={isLoading}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm font-semibold hover:bg-secondary/80 transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+              Güncelle
+              {lastFetched && !isLoading && (
+                <span className="text-xs text-muted-foreground font-normal">
+                  {format(lastFetched, "HH:mm")}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={handleExport}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors shadow-sm shadow-primary/20"
+            >
+              <FileDown className="w-4 h-4" />
+              Dışa Aktar / Yazdır
+            </button>
+          </div>
         </div>
 
         {/* Period selector */}
@@ -341,48 +405,44 @@ export default function CourierStats() {
           </div>
         </div>
 
-        {/* Custom date range inputs */}
-        {period === "custom" && (
-          <div className="flex flex-wrap items-center gap-3 bg-card border border-border rounded-2xl p-4">
-            <Calendar className="w-4 h-4 text-primary flex-shrink-0" />
-            <span className="text-sm font-semibold text-foreground">Tarih Aralığı:</span>
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground font-medium">Başlangıç</label>
-                <input
-                  type="date"
-                  value={customStart}
-                  max={customEnd}
-                  onChange={(e) => {
-                    setCustomStart(e.target.value);
-                    setExpandedCourier(null);
-                  }}
-                  className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-                />
+        {/* Date range display / custom inputs */}
+        <div className="flex flex-wrap items-center gap-3 bg-card border border-border rounded-2xl p-4">
+          <Calendar className="w-4 h-4 text-primary flex-shrink-0" />
+          <span className="text-sm font-semibold text-foreground">Tarih Aralığı:</span>
+          {period === "custom" ? (
+            <>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-muted-foreground font-medium">Başlangıç</label>
+                  <input
+                    type="date"
+                    value={customStart}
+                    max={customEnd}
+                    onChange={(e) => { setCustomStart(e.target.value); setExpandedCourier(null); }}
+                    className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  />
+                </div>
+                <span className="text-muted-foreground text-sm mt-5">—</span>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs text-muted-foreground font-medium">Bitiş</label>
+                  <input
+                    type="date"
+                    value={customEnd}
+                    min={customStart}
+                    max={todayStr()}
+                    onChange={(e) => { setCustomEnd(e.target.value); setExpandedCourier(null); }}
+                    className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  />
+                </div>
               </div>
-              <span className="text-muted-foreground text-sm mt-5">—</span>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground font-medium">Bitiş</label>
-                <input
-                  type="date"
-                  value={customEnd}
-                  min={customStart}
-                  max={todayStr()}
-                  onChange={(e) => {
-                    setCustomEnd(e.target.value);
-                    setExpandedCourier(null);
-                  }}
-                  className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-                />
-              </div>
-            </div>
-            {customStart && customEnd && (
               <div className="ml-auto text-xs text-muted-foreground bg-secondary px-3 py-1.5 rounded-lg font-medium">
-                {periodLabel("custom", customStart, customEnd)}
+                {displayedDateRange}
               </div>
-            )}
-          </div>
-        )}
+            </>
+          ) : (
+            <span className="text-sm text-muted-foreground font-medium">{displayedDateRange}</span>
+          )}
+        </div>
       </div>
 
       {/* Summary cards */}
