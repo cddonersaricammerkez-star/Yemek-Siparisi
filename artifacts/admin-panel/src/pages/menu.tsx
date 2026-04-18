@@ -552,7 +552,7 @@ export default function Menu() {
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-foreground">Ürün Fotoğrafı</label>
                   <div className="flex items-center gap-4">
-                    {previewSrc ? (
+                    {previewSrc && (
                       <div className="relative">
                         <img
                           src={previewSrc}
@@ -573,14 +573,6 @@ export default function Menu() {
                             <X className="w-3 h-3" />
                           </button>
                         )}
-                      </div>
-                    ) : (
-                      <div
-                        onClick={() => fileInputRef.current?.click()}
-                        className="w-20 h-20 rounded-2xl border-2 border-dashed border-border bg-secondary/40 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all"
-                      >
-                        <ImagePlus className="w-6 h-6 text-muted-foreground/50" />
-                        <span className="text-xs text-muted-foreground/50 mt-1">Ekle</span>
                       </div>
                     )}
                     <div className="flex-1">
