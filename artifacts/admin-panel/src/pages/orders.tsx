@@ -2025,6 +2025,20 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                   <X className="w-4 h-4 text-muted-foreground" />
                 </button>
               </div>
+              {/* Tarih seçici */}
+              <div className="px-5 py-3 border-b border-border/60 bg-secondary/20">
+                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Tarihe Git</label>
+                <input
+                  type="date"
+                  max={todayStr()}
+                  defaultValue={viewDate ?? todayStr()}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val) { setViewDate(val); setSelectedOrder(null); setHistoryOpen(false); }
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
+                />
+              </div>
               <div className="max-h-[60vh] overflow-y-auto">
                 {historyLoading ? (
                   <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
