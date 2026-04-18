@@ -511,10 +511,10 @@ router.patch("/orders/:id/payment-method", async (req, res) => {
     const [order] = await db
       .update(ordersTable)
       .set({ paymentMethod: parsed.data.paymentMethod })
-      .where(and(eq(ordersTable.id, id), eq(ordersTable.status, "delivered")))
+      .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {
-      res.status(404).json({ error: "Sipariş bulunamadı veya teslim edilmemiş" });
+      res.status(404).json({ error: "Sipariş bulunamadı" });
       return;
     }
     res.json(order);

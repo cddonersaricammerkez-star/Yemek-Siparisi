@@ -375,6 +375,7 @@ export default function Orders() {
   const [editAddress, setEditAddress] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editSaving, setEditSaving] = useState(false);
+  const [paymentChanging, setPaymentChanging] = useState(false);
   const [viewDate, setViewDate] = useState<string>(todayStr());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyDays, setHistoryDays] = useState<{ date: string; total: string; revenue: string }[]>([]);
@@ -733,6 +734,27 @@ export default function Orders() {
       toast({ title: "Hata", description: "Kurye atanamadı.", variant: "destructive" });
     } finally {
       setAssigningId(null);
+    }
+  };
+
+  const changePayment = async (orderId: number, method: "cash" | "card" | "online") => {
+    setPaymentChanging(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/payment-method`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-admin-role": "true" },
+        body: JSON.stringify({ paymentMethod: method }),
+      });
+      if (!res.ok) throw new Error();
+      const updated = await res.json();
+      setSelectedOrder((prev: any) => prev ? { ...prev, paymentMethod: updated.paymentMethod ?? method } : prev);
+      refetch();
+      const label = method === "cash" ? "Kapıda Nakit" : method === "card" ? "Kredi Kartı" : "Online Ödeme";
+      toast({ title: `Ödeme yöntemi güncellendi: ${label}` });
+    } catch {
+      toast({ title: "Hata", description: "Ödeme yöntemi değiştirilemedi.", variant: "destructive" });
+    } finally {
+      setPaymentChanging(false);
     }
   };
 
@@ -1612,10 +1634,35 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                       </div>
                     </div>
                     <div className="flex items-start gap-3">
-                      <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <CreditCard className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
                       <div className="flex-1">
-                        <p className="text-xs font-medium text-muted-foreground uppercase">Ödeme</p>
-                        <p className="text-sm font-semibold mt-0.5">{order.paymentMethod === 'cash' ? 'Kapıda Nakit' : order.paymentMethod === 'online' ? 'Online Ödeme' : 'Kredi Kartı'}</p>
+                        <p className="text-xs font-medium text-muted-foreground uppercase mb-1.5">Ödeme</p>
+                        {order.status !== "delivered" && order.status !== "rejected" ? (
+                          <div className="flex gap-1.5 flex-wrap">
+                            {(["cash", "card", "online"] as const).map((m) => {
+                              const labels = { cash: "Kapıda Nakit", card: "Kredi Kartı", online: "Online Ödeme" };
+                              const active = order.paymentMethod === m;
+                              return (
+                                <button
+                                  key={m}
+                                  disabled={paymentChanging}
+                                  onClick={() => !active && changePayment(order.id, m)}
+                                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
+                                    active
+                                      ? m === "cash" ? "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 border-green-300 dark:border-green-700"
+                                        : m === "card" ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700"
+                                        : "bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-700"
+                                      : "bg-secondary/50 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                                  } ${paymentChanging && !active ? "opacity-50 cursor-not-allowed" : active ? "cursor-default" : "cursor-pointer"}`}
+                                >
+                                  {paymentChanging && !active ? "..." : labels[m]}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-sm font-semibold">{order.paymentMethod === 'cash' ? 'Kapıda Nakit' : order.paymentMethod === 'online' ? 'Online Ödeme' : 'Kredi Kartı'}</p>
+                        )}
                       </div>
                     </div>
                     {order.note && (
