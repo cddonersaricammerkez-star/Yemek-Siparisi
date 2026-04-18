@@ -222,7 +222,6 @@ function NavList({
                 </motion.span>
                 )}
               </div>
-            </div>
           </Link>
         );
       })}
