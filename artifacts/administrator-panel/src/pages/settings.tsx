@@ -814,7 +814,21 @@ export default function SettingsPage() {
   useEffect(() => {
     fetch(`${API}/system/support-phone`)
       .then(r => r.json())
-      .then(d => { if (d.supportPhone) setSupportPhoneInput(d.supportPhone); })
+      .then(d => {
+        if (d.supportPhone) {
+          setSupportPhoneInput(d.supportPhone);
+        } else {
+          const fromStorage = localStorage.getItem("adm_support_phone");
+          if (fromStorage) {
+            setSupportPhoneInput(fromStorage);
+            fetch(`${API}/system/support-phone`, {
+              method: "PUT",
+              headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
+              body: JSON.stringify({ supportPhone: fromStorage }),
+            }).catch(() => {});
+          }
+        }
+      })
       .catch(() => {});
   }, []);
 

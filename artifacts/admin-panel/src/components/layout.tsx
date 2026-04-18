@@ -247,11 +247,11 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("cd_sidebar_collapsed") === "1");
-  const [supportPhone, setSupportPhone] = useState("");
+  const [supportPhone, setSupportPhone] = useState(() => localStorage.getItem("adm_support_phone") ?? "");
   useEffect(() => {
     fetch(`${API}/system/support-phone`)
       .then(r => r.json())
-      .then(d => setSupportPhone(d.supportPhone ?? ""))
+      .then(d => { if (d.supportPhone) setSupportPhone(d.supportPhone); })
       .catch(() => {});
   }, []);
   const [brandName, setBrandName] = useState(() => localStorage.getItem("cd_app_name") || "ÇD-GO");
