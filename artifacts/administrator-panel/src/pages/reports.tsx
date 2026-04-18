@@ -11,7 +11,7 @@ import {
   CalendarDays, Store, Filter, Printer, CheckCircle2,
   TrendingUp, Banknote, CreditCard, Wifi, Package,
   Users, MapPin, Table2, Activity, Receipt, Calculator,
-  Building2, Minus, BadgePercent, Search, Hash,
+  Building2, Minus, BadgePercent, Search, Hash, Map, X,
 } from "lucide-react";
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -896,6 +896,9 @@ export default function ReportsPage() {
   const [newNote, setNewNote] = useState("");
   const [newRestaurantId, setNewRestaurantId] = useState<string>("global");
 
+  const [turkeyMapOpen, setTurkeyMapOpen] = useState(false);
+  const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
+
   const { toast } = useToast();
 
   const toggleSidebar = () => {
@@ -1118,6 +1121,12 @@ export default function ReportsPage() {
               <p className="text-muted-foreground text-sm mt-0.5">Sipariş raporları ve muhasebe — yalnızca administrator erişimi</p>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => { setTurkeyMapOpen(true); setSelectedProvince(null); }}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
+              >
+                <Map className="w-4 h-4" /> Türkiye
+              </button>
               <button
                 onClick={() => window.print()}
                 disabled={activeSection === "rapor" ? (!data || loading) : (!accData || accLoading)}
@@ -1699,6 +1708,177 @@ export default function ReportsPage() {
 
         </div>
       </main>
+
+      {/* Türkiye Haritası Modalı */}
+      {turkeyMapOpen && (() => {
+        const REGIONS = [
+          {
+            name: "Marmara", color: "blue",
+            bg: "bg-blue-500", light: "bg-blue-50 dark:bg-blue-950/40", border: "border-blue-200 dark:border-blue-800",
+            text: "text-blue-700 dark:text-blue-300", badge: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
+            provinces: ["İstanbul","Tekirdağ","Edirne","Kırklareli","Kocaeli","Sakarya","Düzce","Bursa","Balıkesir","Çanakkale","Yalova","Bilecik"],
+          },
+          {
+            name: "Ege", color: "cyan",
+            bg: "bg-cyan-500", light: "bg-cyan-50 dark:bg-cyan-950/40", border: "border-cyan-200 dark:border-cyan-800",
+            text: "text-cyan-700 dark:text-cyan-300", badge: "bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300",
+            provinces: ["İzmir","Manisa","Aydın","Denizli","Muğla","Uşak","Afyonkarahisar","Kütahya"],
+          },
+          {
+            name: "Akdeniz", color: "orange",
+            bg: "bg-orange-500", light: "bg-orange-50 dark:bg-orange-950/40", border: "border-orange-200 dark:border-orange-800",
+            text: "text-orange-700 dark:text-orange-300", badge: "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300",
+            provinces: ["Antalya","Isparta","Burdur","Adana","Mersin","Hatay","Kahramanmaraş","Osmaniye"],
+          },
+          {
+            name: "İç Anadolu", color: "amber",
+            bg: "bg-amber-500", light: "bg-amber-50 dark:bg-amber-950/40", border: "border-amber-200 dark:border-amber-800",
+            text: "text-amber-700 dark:text-amber-300", badge: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
+            provinces: ["Ankara","Konya","Eskişehir","Aksaray","Karaman","Kırıkkale","Kırşehir","Nevşehir","Niğde","Sivas","Yozgat","Çankırı"],
+          },
+          {
+            name: "Karadeniz", color: "green",
+            bg: "bg-green-600", light: "bg-green-50 dark:bg-green-950/40", border: "border-green-200 dark:border-green-800",
+            text: "text-green-700 dark:text-green-300", badge: "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300",
+            provinces: ["Zonguldak","Karabük","Bartın","Kastamonu","Sinop","Samsun","Ordu","Giresun","Trabzon","Rize","Artvin","Bolu","Amasya","Tokat","Çorum","Gümüşhane","Bayburt"],
+          },
+          {
+            name: "Doğu Anadolu", color: "purple",
+            bg: "bg-purple-600", light: "bg-purple-50 dark:bg-purple-950/40", border: "border-purple-200 dark:border-purple-800",
+            text: "text-purple-700 dark:text-purple-300", badge: "bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300",
+            provinces: ["Erzurum","Erzincan","Kars","Ardahan","Iğdır","Ağrı","Van","Bitlis","Muş","Bingöl","Tunceli","Elazığ","Malatya","Adıyaman","Hakkari"],
+          },
+          {
+            name: "Güneydoğu Anadolu", color: "red",
+            bg: "bg-red-600", light: "bg-red-50 dark:bg-red-950/40", border: "border-red-200 dark:border-red-800",
+            text: "text-red-700 dark:text-red-300", badge: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300",
+            provinces: ["Gaziantep","Şanlıurfa","Diyarbakır","Mardin","Batman","Şırnak","Siirt","Kilis"],
+          },
+        ];
+
+        const provinceRestaurants = selectedProvince
+          ? allRestaurants.filter(r => r.name.toLowerCase().includes(selectedProvince.toLowerCase()))
+          : [];
+
+        return (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setTurkeyMapOpen(false)}>
+            <div
+              className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-border flex-shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center">
+                    <Map className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-foreground text-lg">Türkiye İl Haritası</h2>
+                    <p className="text-xs text-muted-foreground">İle tıklayarak restoranlarınızı görüntüleyin</p>
+                  </div>
+                </div>
+                <button onClick={() => setTurkeyMapOpen(false)} className="w-8 h-8 rounded-lg hover:bg-secondary flex items-center justify-center transition-colors">
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+
+              <div className="flex flex-1 overflow-hidden">
+                {/* Left: Map */}
+                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                  {REGIONS.map(region => (
+                    <div key={region.name} className={`rounded-2xl border ${region.border} ${region.light} p-3`}>
+                      <div className="flex items-center gap-2 mb-2.5">
+                        <span className={`w-2 h-2 rounded-full ${region.bg}`} />
+                        <span className={`text-xs font-bold uppercase tracking-wider ${region.text}`}>{region.name}</span>
+                        <span className={`ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${region.badge}`}>
+                          {region.provinces.length} il
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {region.provinces.map(province => {
+                          const hasRestaurants = allRestaurants.some(r => r.name.toLowerCase().includes(province.toLowerCase()));
+                          const isSelected = selectedProvince === province;
+                          return (
+                            <button
+                              key={province}
+                              onClick={() => setSelectedProvince(isSelected ? null : province)}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border ${
+                                isSelected
+                                  ? `${region.bg} text-white border-transparent shadow-md scale-105`
+                                  : hasRestaurants
+                                  ? `${region.badge} border-transparent hover:scale-105`
+                                  : "bg-card border-border text-muted-foreground hover:bg-secondary/60"
+                              }`}
+                            >
+                              {province}
+                              {hasRestaurants && !isSelected && (
+                                <span className={`ml-1 inline-block w-1.5 h-1.5 rounded-full ${region.bg} opacity-80`} />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Right: Restaurant list */}
+                <div className="w-72 border-l border-border flex flex-col flex-shrink-0">
+                  <div className="px-4 py-3 border-b border-border bg-secondary/30 flex-shrink-0">
+                    <p className="text-sm font-bold text-foreground">
+                      {selectedProvince ? `${selectedProvince} Restoranları` : "İl Seçin"}
+                    </p>
+                    {selectedProvince && (
+                      <p className="text-xs text-muted-foreground mt-0.5">{provinceRestaurants.length} restoran bulundu</p>
+                    )}
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                    {!selectedProvince ? (
+                      <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-10">
+                        <Map className="w-10 h-10 text-muted-foreground/30" />
+                        <p className="text-sm text-muted-foreground">Soldaki haritadan bir il seçin</p>
+                      </div>
+                    ) : provinceRestaurants.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-10">
+                        <Store className="w-10 h-10 text-muted-foreground/30" />
+                        <p className="text-sm text-muted-foreground font-medium">{selectedProvince} ilinde restoran bulunamadı</p>
+                        <p className="text-xs text-muted-foreground/70">Restoran isimleri il adını içermeli</p>
+                      </div>
+                    ) : (
+                      provinceRestaurants.map(r => (
+                        <button
+                          key={r.id}
+                          onClick={() => {
+                            setRestaurantId(String(r.id));
+                            setTurkeyMapOpen(false);
+                            setActiveSection("rapor");
+                          }}
+                          className="w-full flex items-center gap-3 px-3 py-3 rounded-xl border border-border hover:border-primary/40 hover:bg-primary/5 transition-all text-left group"
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                            <Store className="w-4 h-4 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground truncate">{r.name}</p>
+                            <p className="text-xs text-muted-foreground">#{r.id}</p>
+                          </div>
+                          <ChevronDown className="w-4 h-4 text-muted-foreground rotate-[-90deg] group-hover:text-primary transition-colors flex-shrink-0" />
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  {selectedProvince && provinceRestaurants.length > 0 && (
+                    <div className="p-3 border-t border-border flex-shrink-0">
+                      <p className="text-[10px] text-muted-foreground text-center">Restorana tıklayarak rapor görüntüleyin</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
     </div>
   );
 }
