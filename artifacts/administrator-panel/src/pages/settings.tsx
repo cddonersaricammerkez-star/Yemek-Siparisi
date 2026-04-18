@@ -8,7 +8,7 @@ import {
   ExternalLink, Settings, Download, Copy, Check, QrCode,
   Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive,
   Palette, KeyRound, Image, Lock, Eye, EyeOff, RefreshCw,
-  Bike, Save, ChevronDown, ChevronUp, Store, Vault, Unlock, Phone,
+  Bike, Save, ChevronDown, ChevronUp, Store, Vault, Unlock, Phone, Mail,
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -798,6 +798,7 @@ export default function SettingsPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<number>(0);
   const [supportPhoneInput, setSupportPhoneInput] = useState("");
+  const [supportEmailInput, setSupportEmailInput] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -829,6 +830,13 @@ export default function SettingsPage() {
           }
         }
       })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API}/system/support-email`)
+      .then(r => r.json())
+      .then(d => { if (d.supportEmail) setSupportEmailInput(d.supportEmail); })
       .catch(() => {});
   }, []);
 
@@ -900,45 +908,93 @@ export default function SettingsPage() {
           {/* ─── Panel Bilgileri ─── */}
           {activeTab === "panel" && (
             <div className="space-y-6">
-              {/* Sistem Destek Hattı */}
-              <div className="bg-card border border-border rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
-                <div className="flex items-center gap-3 flex-shrink-0">
-                  <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                    <Phone className="w-5 h-5 text-red-600 dark:text-red-400" />
+              {/* Sistem Destek Hattı + Mail */}
+              <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-4">
+                {/* Telefon */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="flex items-center gap-3 flex-shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                      <Phone className="w-5 h-5 text-red-600 dark:text-red-400" />
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-base">Sistem Destek Hattı</h2>
+                      <p className="text-xs text-muted-foreground">Sidebar altta görünecek destek telefon numarası</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="font-bold text-base">Sistem Destek Hattı</h2>
-                    <p className="text-xs text-muted-foreground">Sidebar altta görünecek destek telefon numarası</p>
+                  <div className="flex-1 flex gap-2">
+                    <input
+                      type="tel"
+                      value={supportPhoneInput}
+                      onChange={e => setSupportPhoneInput(e.target.value)}
+                      placeholder="0532 000 00 00"
+                      className="flex-1 px-3 py-2 text-sm border border-border rounded-xl bg-secondary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+                    />
+                    <button
+                      onClick={async () => {
+                        const v = supportPhoneInput.trim();
+                        try {
+                          const r = await fetch(`${API}/system/support-phone`, {
+                            method: "PUT",
+                            headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
+                            body: JSON.stringify({ supportPhone: v }),
+                          });
+                          if (r.ok) toast({ title: "Destek hattı kaydedildi" });
+                          else toast({ title: "Kaydedilemedi", variant: "destructive" });
+                        } catch {
+                          toast({ title: "Bağlantı hatası", variant: "destructive" });
+                        }
+                      }}
+                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+                    >
+                      <Save className="w-4 h-4" />
+                      Kaydet
+                    </button>
                   </div>
                 </div>
-                <div className="flex-1 flex gap-2">
-                  <input
-                    type="tel"
-                    value={supportPhoneInput}
-                    onChange={e => setSupportPhoneInput(e.target.value)}
-                    placeholder="0532 000 00 00"
-                    className="flex-1 px-3 py-2 text-sm border border-border rounded-xl bg-secondary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-                  />
-                  <button
-                    onClick={async () => {
-                      const v = supportPhoneInput.trim();
-                      try {
-                        const r = await fetch(`${API}/system/support-phone`, {
-                          method: "PUT",
-                          headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
-                          body: JSON.stringify({ supportPhone: v }),
-                        });
-                        if (r.ok) toast({ title: "Destek hattı kaydedildi" });
-                        else toast({ title: "Kaydedilemedi", variant: "destructive" });
-                      } catch {
-                        toast({ title: "Bağlantı hatası", variant: "destructive" });
-                      }
-                    }}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-                  >
-                    <Save className="w-4 h-4" />
-                    Kaydet
-                  </button>
+
+                {/* Ayırıcı */}
+                <div className="border-t border-border" />
+
+                {/* E-posta */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="flex items-center gap-3 flex-shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                      <Mail className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-base">Destek E-posta Adresi</h2>
+                      <p className="text-xs text-muted-foreground">Destek hattı altında görünecek mail adresi</p>
+                    </div>
+                  </div>
+                  <div className="flex-1 flex gap-2">
+                    <input
+                      type="email"
+                      value={supportEmailInput}
+                      onChange={e => setSupportEmailInput(e.target.value)}
+                      placeholder="destek@example.com"
+                      className="flex-1 px-3 py-2 text-sm border border-border rounded-xl bg-secondary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+                    />
+                    <button
+                      onClick={async () => {
+                        const v = supportEmailInput.trim();
+                        try {
+                          const r = await fetch(`${API}/system/support-email`, {
+                            method: "PUT",
+                            headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
+                            body: JSON.stringify({ supportEmail: v }),
+                          });
+                          if (r.ok) toast({ title: "E-posta adresi kaydedildi" });
+                          else toast({ title: "Kaydedilemedi", variant: "destructive" });
+                        } catch {
+                          toast({ title: "Bağlantı hatası", variant: "destructive" });
+                        }
+                      }}
+                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+                    >
+                      <Save className="w-4 h-4" />
+                      Kaydet
+                    </button>
+                  </div>
                 </div>
               </div>
 

@@ -237,11 +237,16 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("cd_sidebar_collapsed") === "1");
   const [supportPhone, setSupportPhone] = useState("");
+  const [supportEmail, setSupportEmail] = useState("");
   useEffect(() => {
     fetch(`${API}/system/support-phone`)
       .then(r => r.json())
       .then(d => setSupportPhone(d.supportPhone ?? ""))
       .catch(() => setSupportPhone(localStorage.getItem("adm_support_phone") ?? ""));
+    fetch(`${API}/system/support-email`)
+      .then(r => r.json())
+      .then(d => setSupportEmail(d.supportEmail ?? ""))
+      .catch(() => {});
   }, []);
   const [brandName, setBrandName] = useState(() => localStorage.getItem("cd_app_name") || "ÇD-GO");
   const [brandLogo, setBrandLogo] = useState(() => localStorage.getItem("cd_logo_url") || "");
@@ -511,14 +516,15 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             </>
           ) : (
             <>
-              {supportPhone && (
+              {(supportPhone || supportEmail) && (
                 <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-red-500/10 border border-red-500/15">
                   <div className="w-7 h-7 rounded-lg bg-red-500/15 flex items-center justify-center flex-shrink-0">
                     <Phone className="w-3.5 h-3.5 text-red-400" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-[9px] font-bold text-red-400/60 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
-                    <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
+                    {supportPhone && <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>}
+                    {supportEmail && <p className="text-[10px] text-red-300/70 truncate">{supportEmail}</p>}
                   </div>
                 </div>
               )}
