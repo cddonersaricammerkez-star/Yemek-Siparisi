@@ -2589,7 +2589,7 @@ function UygulamaTab() {
       const metaRes = await fetch(`${API}/storage/uploads/request-url`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentType: file.type || "image/jpeg" }),
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || "image/jpeg" }),
       });
       if (!metaRes.ok) throw new Error("URL alınamadı");
       const { uploadURL, objectPath } = await metaRes.json();
