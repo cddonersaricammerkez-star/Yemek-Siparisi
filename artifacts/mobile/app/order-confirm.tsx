@@ -6,6 +6,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -14,10 +15,87 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 
+let NativeWebView: any = null;
+if (Platform.OS !== "web") {
+  try { NativeWebView = require("react-native-webview").WebView; } catch {}
+}
+
 const C = Colors.light;
 const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 
 type OrderStatus = "pending" | "preparing" | "on-the-way" | "delivered" | "rejected" | "unknown";
+
+const STEPS: { key: OrderStatus; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+  { key: "pending",     label: "Bekleniyor",    icon: "clock" },
+  { key: "preparing",   label: "Hazırlanıyor",  icon: "coffee" },
+  { key: "on-the-way",  label: "Yolda",         icon: "navigation" },
+  { key: "delivered",   label: "Teslim Edildi", icon: "check-circle" },
+];
+const STEP_INDEX: Record<OrderStatus, number> = {
+  pending: 0, preparing: 1, "on-the-way": 2, delivered: 3, rejected: -1, unknown: 0,
+};
+
+function getCourierMapHtml(orderId: string, apiBase: string): string {
+  return `<!DOCTYPE html>
+<html lang="tr"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f9fafb}
+#map{width:100%;height:100vh}
+#status{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#fff;border-radius:20px;padding:10px 20px;box-shadow:0 4px 20px rgba(0,0,0,.15);font-size:13px;color:#374151;z-index:1000;display:flex;align-items:center;gap:8px;min-width:220px;justify-content:center}
+.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pulse 1.5s infinite}
+.dot.red{background:#ef4444;animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#loader{position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:2000}
+.spinner{width:40px;height:40px;border:3px solid #f3f4f6;border-top-color:#FF5722;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loader p{color:#6b7280;font-size:14px}
+#waiting{position:fixed;inset:0;background:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:2000;padding:32px;text-align:center}
+#waiting .icon{font-size:64px}
+#waiting h2{font-size:18px;color:#1a1a1a}
+#waiting p{font-size:14px;color:#6b7280;line-height:1.6}
+</style></head>
+<body>
+<div id="loader"><div class="spinner"></div><p>Harita yükleniyor...</p></div>
+<div id="waiting"><div class="icon">🛵</div><h2>Kurye Yola Çıkmadı</h2><p>Siparişiniz hazırlanıyor. Kurye yola çıktığında harita burada görünecek.</p></div>
+<div id="map"></div>
+<div id="status" style="display:none"><div class="dot" id="dot"></div><span id="status-text">Konum güncelleniyor...</span></div>
+<script>
+const orderId="${orderId}";
+const apiBase="${apiBase}";
+let map=null,marker=null,initialized=false;
+function initMap(lat,lng){
+  if(initialized)return;initialized=true;
+  document.getElementById('loader').style.display='none';
+  document.getElementById('waiting').style.display='none';
+  document.getElementById('status').style.display='flex';
+  map=L.map('map',{zoomControl:true}).setView([lat,lng],16);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).addTo(map);
+  const icon=L.divIcon({html:'<div style="width:44px;height:44px;border-radius:50%;background:#FF5722;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:22px;">🛵</div>',className:'',iconSize:[44,44],iconAnchor:[22,22]});
+  marker=L.marker([lat,lng],{icon}).addTo(map);
+}
+function timeSince(d){const diff=Math.floor((Date.now()-new Date(d).getTime())/1000);if(diff<60)return diff+'sn önce';if(diff<3600)return Math.floor(diff/60)+'dk önce';return Math.floor(diff/3600)+'sa önce';}
+async function fetchLocation(){
+  try{
+    const res=await fetch(apiBase+'/api/orders/'+orderId+'/courier-location');
+    const data=await res.json();
+    if(!data.available){if(!initialized){document.getElementById('loader').style.display='none';document.getElementById('waiting').style.display='flex';}return;}
+    initMap(data.lat,data.lng);
+    if(marker){marker.setLatLng([data.lat,data.lng]);map.setView([data.lat,data.lng],map.getZoom(),{animate:true});}
+    const dot=document.getElementById('dot'),st=document.getElementById('status-text');
+    const age=Math.floor((Date.now()-new Date(data.updatedAt).getTime())/1000);
+    const name=[data.firstName,data.lastName].filter(Boolean).join(' ')||'Kurye';
+    if(age>60){dot.className='dot red';st.textContent='Konum güncellenmedi ('+timeSince(data.updatedAt)+')';}
+    else{dot.className='dot';st.textContent=name+' · '+timeSince(data.updatedAt);}
+  }catch(e){console.error(e);}
+}
+fetchLocation();setInterval(fetchLocation,10000);
+</script></body></html>`;
+}
 
 function playAlertSound() {
   if (Platform.OS !== "web") return;
@@ -193,21 +271,45 @@ export default function OrderConfirmScreen() {
             </View>
           )}
 
-          {!isRejected && (
-            <View style={styles.infoRow}>
-              <View style={styles.infoItem}>
-                <Feather name="clock" size={20} color={C.tint} />
-                <Text style={styles.infoText}>Tahmini Teslimat</Text>
-                <Text style={styles.infoValue}>30-45 dk</Text>
+          {!isRejected && (() => {
+            const currentIdx = STEP_INDEX[orderStatus] ?? 0;
+            return (
+              <View style={styles.stepTracker}>
+                {STEPS.map((step, idx) => {
+                  const isDone = idx < currentIdx;
+                  const isActive = idx === currentIdx;
+                  return (
+                    <View key={step.key} style={styles.stepCol}>
+                      <View style={styles.stepRow}>
+                        {idx > 0 && (
+                          <View style={[styles.stepLine, (isDone || isActive) && styles.stepLineDone]} />
+                        )}
+                        <View style={[
+                          styles.stepCircle,
+                          isDone && styles.stepCircleDone,
+                          isActive && styles.stepCircleActive,
+                        ]}>
+                          <Feather
+                            name={isDone ? "check" : step.icon}
+                            size={14}
+                            color={isDone || isActive ? "#fff" : C.textMuted}
+                          />
+                        </View>
+                        {idx < STEPS.length - 1 && (
+                          <View style={[styles.stepLine, isDone && styles.stepLineDone]} />
+                        )}
+                      </View>
+                      <Text style={[
+                        styles.stepLabel,
+                        isDone && styles.stepLabelDone,
+                        isActive && styles.stepLabelActive,
+                      ]}>{step.label}</Text>
+                    </View>
+                  );
+                })}
               </View>
-              <View style={styles.infoDivider} />
-              <View style={styles.infoItem}>
-                <Feather name="activity" size={20} color={C.tint} />
-                <Text style={styles.infoText}>Durum</Text>
-                <Text style={styles.infoValue}>{STATUS_LABELS[orderStatus]}</Text>
-              </View>
-            </View>
-          )}
+            );
+          })()}
 
           {orderId && !isRejected && (
             <Pressable
@@ -269,19 +371,26 @@ export default function OrderConfirmScreen() {
             {Platform.OS === "web" && trackingUrl
               ? createElement("iframe", {
                   src: trackingUrl,
-                  style: {
-                    width: "100%",
-                    height: "100%",
-                    border: "none",
-                  },
+                  style: { width: "100%", height: "100%", border: "none" },
                   allow: "geolocation",
                 })
-              : (
-                <View style={styles.noMapContainer}>
-                  <Text style={styles.noMapIcon}>🗺️</Text>
-                  <Text style={styles.noMapText}>Harita yalnızca web tarayıcısında görüntülenebilir.</Text>
-                </View>
-              )
+              : NativeWebView
+                ? (
+                  <NativeWebView
+                    source={{ html: getCourierMapHtml(String(orderId), API_BASE) }}
+                    style={{ flex: 1 }}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    originWhitelist={["*"]}
+                    mixedContentMode="always"
+                  />
+                )
+                : (
+                  <View style={styles.noMapContainer}>
+                    <Text style={styles.noMapIcon}>🗺️</Text>
+                    <Text style={styles.noMapText}>Harita yüklenemedi.</Text>
+                  </View>
+                )
             }
           </View>
         </View>
@@ -425,6 +534,63 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
     color: C.text,
+  },
+  stepTracker: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "center",
+    width: "100%",
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  stepCol: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+  },
+  stepRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+  },
+  stepLine: {
+    flex: 1,
+    height: 2,
+    backgroundColor: C.border,
+  },
+  stepLineDone: {
+    backgroundColor: C.success,
+  },
+  stepCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: C.backgroundSecondary,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepCircleActive: {
+    backgroundColor: C.tint,
+    borderColor: C.tint,
+  },
+  stepCircleDone: {
+    backgroundColor: C.success,
+    borderColor: C.success,
+  },
+  stepLabel: {
+    fontSize: 9,
+    fontFamily: "Inter_400Regular",
+    color: C.textMuted,
+    textAlign: "center",
+  },
+  stepLabelActive: {
+    fontFamily: "Inter_700Bold",
+    color: C.tint,
+  },
+  stepLabelDone: {
+    color: C.success,
   },
   trackBtn: {
     flexDirection: "row",

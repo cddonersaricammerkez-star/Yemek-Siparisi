@@ -57,6 +57,7 @@ export default function RateRestaurantScreen() {
   const [restStars, setRestStars] = useState(0);
   const [courierStars, setCourierStars] = useState(0);
   const [comment, setComment] = useState("");
+  const [courierComment, setCourierComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -92,6 +93,7 @@ export default function RateRestaurantScreen() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               rating: courierStars,
+              comment: courierComment.trim() || null,
               courierId,
               orderId: orderId ?? undefined,
             }),
