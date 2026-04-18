@@ -3,9 +3,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
   Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck,
-  History, ChevronLeft, Globe, QrCode
+  History, ChevronLeft
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import QRCode from "qrcode";
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
@@ -241,7 +241,7 @@ export default function Paket() {
     if (!rawPhone(formatted)) setAddress("");
   };
 
-  const buildReceiptHtml = (paymentMethod: "cash" | "card" | "online") => {
+  const buildReceiptHtml = async (paymentMethod: "cash" | "card" | "online") => {
     const ps = loadPrinterSettings();
     const fs = ({ small: 11, medium: 13, large: 15 } as Record<string, number>)[ps.fontSize] ?? 13;
     const now = new Date();
@@ -256,6 +256,26 @@ export default function Paket() {
     const pmLabel = paymentMethod === "cash" ? "NAKİT" : paymentMethod === "online" ? "ONLİNE ÖDEME" : "KREDİ KARTI";
     const phoneRow = phone.trim() ? `<div class="info">Tel: ${phone.trim()}</div>` : "";
     const addrRow = address.trim() ? `<div class="info">Adres: ${address.trim()}</div>` : "";
+
+    // QR kod: telefon VE adres varsa Google Maps linki için üret
+    let qrBlock = "";
+    const phoneTrimmedForQr = rawPhone(phone);
+    const addressTrimmedForQr = address.trim();
+    if (phoneTrimmedForQr && addressTrimmedForQr) {
+      try {
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressTrimmedForQr)}`;
+        const dataUrl = await QRCode.toDataURL(mapsUrl, { width: 90, margin: 1, color: { dark: "#000000", light: "#ffffff" } });
+        qrBlock = `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;padding:5px 0;border-top:1px dashed #000;border-bottom:1px dashed #000">
+  <img src="${dataUrl}" width="72" height="72" style="flex-shrink:0;display:block" />
+  <div style="font-size:${fs - 3}px;color:#333;line-height:1.4">
+    <div style="font-weight:900;font-size:${fs - 2}px;margin-bottom:2px">📍 Teslimat Adresi</div>
+    <div>${addressTrimmedForQr}</div>
+    <div style="margin-top:2px;color:#555">QR → Google Maps</div>
+  </div>
+</div>`;
+      } catch {}
+    }
+
     return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -279,15 +299,16 @@ ${phoneRow}${addrRow}
 <tfoot><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${total.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺</td></tr></tfoot>
 </table>
 <div class="divider"></div>
+${qrBlock}
 <div class="badge">${pmLabel}</div>
 <div class="footer">${ps.footer ?? "Teşekkürler · Afiyet Olsun"}</div>
 </body></html>`;
   };
 
-  const doPrint = (paymentMethod?: "cash" | "card" | "online") => {
+  const doPrint = async (paymentMethod?: "cash" | "card" | "online") => {
     if (cart.length === 0) return;
     const pm = paymentMethod ?? "cash";
-    const html = buildReceiptHtml(pm);
+    const html = await buildReceiptHtml(pm);
     const old = document.getElementById("__cd-print-frame-paket");
     if (old) old.remove();
     const iframe = document.createElement("iframe");
@@ -591,35 +612,6 @@ ${phoneRow}${addrRow}
               />
             </div>
 
-            {/* Adres QR Kodu — yalnızca telefon VE adres doluysa göster */}
-            {rawPhone(phone) && address.trim() && (
-              <div className="flex items-center gap-3 mt-1 p-2.5 rounded-xl bg-secondary border border-border">
-                <div className="bg-white rounded-lg p-1.5 flex-shrink-0 shadow-sm">
-                  <QRCodeSVG
-                    value={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`}
-                    size={68}
-                    level="M"
-                    includeMargin={false}
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 mb-0.5">
-                    <QrCode className="w-3 h-3 text-primary flex-shrink-0" />
-                    <span className="text-[10px] font-bold text-primary uppercase tracking-wide">Adres QR</span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-tight line-clamp-2">{address.trim()}</p>
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[10px] text-primary hover:underline flex items-center gap-0.5 mt-1"
-                  >
-                    <Globe className="w-2.5 h-2.5" />
-                    Haritada Aç
-                  </a>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Cart header */}
