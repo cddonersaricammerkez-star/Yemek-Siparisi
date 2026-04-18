@@ -572,20 +572,25 @@ export default function Accounting() {
   return (
     <div className="space-y-8">
       {/* Header + Period Tabs */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Raporlar</h1>
-          <p className="text-muted-foreground mt-1">Finansal durumunuzu ve sipariş analizlerini inceleyin.</p>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-md shadow-primary/30">
+            <BarChart2 className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Raporlar</h1>
+            <p className="text-sm text-muted-foreground">Finansal durum ve sipariş analizleri</p>
+          </div>
         </div>
-        <div className="bg-secondary p-1.5 rounded-xl border border-border flex gap-1">
+        <div className="bg-secondary/80 p-1 rounded-xl border border-border flex gap-0.5 shadow-sm">
           {PERIOD_OPTIONS.map(p => (
             <button
               key={p.id}
               onClick={() => setPeriod(p.id)}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
                 period === p.id
-                  ? "bg-primary text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-gradient-to-r from-primary to-primary/85 text-white shadow-md shadow-primary/25"
+                  : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/40"
               }`}
             >
               {p.label}
@@ -624,10 +629,11 @@ export default function Accounting() {
 
       {/* Trend Chart + Payment Pie */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle lg:col-span-2">
+        <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle lg:col-span-2 overflow-hidden relative">
+          <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <TrendingUp className="w-4.5 h-4.5 text-primary" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4 text-primary" />
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">Ciro Trendi</h3>
@@ -675,10 +681,11 @@ export default function Accounting() {
         </div>
 
         {/* Payment Methods */}
-        <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle flex flex-col">
+        <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle flex flex-col overflow-hidden relative">
+          <div className="absolute top-0 right-0 w-24 h-24 rounded-full bg-blue-500/5 blur-2xl pointer-events-none" />
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center">
-              <BarChart2 className="w-4.5 h-4.5 text-blue-500" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5 border border-blue-500/20 flex items-center justify-center">
+              <BarChart2 className="w-4 h-4 text-blue-500" />
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">Ödeme Dağılımı</h3>
@@ -718,11 +725,12 @@ export default function Accounting() {
       </div>
 
       {/* ── Günlük Satış Raporu ── */}
-      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <FileText className="w-4.5 h-4.5 text-primary" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center">
+              <FileText className="w-4 h-4 text-primary" />
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">Günlük Satış Raporu</h3>
@@ -792,12 +800,13 @@ export default function Accounting() {
       </div>
 
       {/* ── Z Raporu ── */}
-      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-violet-500/5 blur-3xl pointer-events-none" />
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-violet-500/10 flex items-center justify-center">
-              <CalendarRange className="w-4.5 h-4.5 text-violet-500" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/20 to-violet-500/5 border border-violet-500/20 flex items-center justify-center">
+              <CalendarRange className="w-4 h-4 text-violet-500" />
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">Z Raporu</h3>
@@ -957,8 +966,8 @@ export default function Accounting() {
         {/* Pie Chart */}
         <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle lg:col-span-2 flex flex-col">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Package className="w-4.5 h-4.5 text-primary" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center">
+              <Package className="w-4 h-4 text-primary" />
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">En Çok Satılan Ürünler</h3>
@@ -1026,8 +1035,8 @@ export default function Accounting() {
         <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle lg:col-span-3 flex flex-col">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-orange-500/10 flex items-center justify-center">
-                <ShoppingBag className="w-4.5 h-4.5 text-orange-500" />
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500/20 to-orange-500/5 border border-orange-500/20 flex items-center justify-center">
+                <ShoppingBag className="w-4 h-4 text-orange-500" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-foreground">Ürün Sıralama</h3>
@@ -1360,11 +1369,12 @@ export default function Accounting() {
       )}
 
       {/* ── Salon Siparişleri ── */}
-      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-36 h-36 rounded-full bg-emerald-500/5 blur-3xl pointer-events-none" />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center">
-              <UtensilsCrossed className="w-4.5 h-4.5 text-emerald-500" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/20 flex items-center justify-center">
+              <UtensilsCrossed className="w-4 h-4 text-emerald-500" />
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">Salon Siparişleri</h3>
@@ -1487,11 +1497,12 @@ export default function Accounting() {
       </div>
 
       {/* ── Paket Siparişleri ── */}
-      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle">
+      <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-subtle relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-36 h-36 rounded-full bg-blue-500/5 blur-3xl pointer-events-none" />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center">
-              <Package className="w-4.5 h-4.5 text-blue-500" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5 border border-blue-500/20 flex items-center justify-center">
+              <Package className="w-4 h-4 text-blue-500" />
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">Paket Siparişleri</h3>
@@ -1586,8 +1597,8 @@ export default function Accounting() {
       {/* ── Birleşik Günlük Özet ── */}
       <div className="bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-3xl p-6 shadow-subtle">
         <div className="flex items-center gap-3 mb-5">
-          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-            <TrendingUp className="w-4.5 h-4.5 text-primary" />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/25 to-primary/10 border border-primary/25 flex items-center justify-center">
+            <TrendingUp className="w-4 h-4 text-primary" />
           </div>
           <div>
             <h3 className="text-base font-bold text-foreground">Günlük Toplam Özet</h3>
@@ -1627,13 +1638,15 @@ export default function Accounting() {
       </div>
 
       {/* ── Müşteri Sipariş Sıklığı (Accordion) ── */}
-      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-card rounded-3xl border border-border/50 shadow-subtle overflow-hidden">
         <button
           onClick={() => setStatsOpen(v => !v)}
           className="w-full flex items-center justify-between px-6 py-4 hover:bg-secondary/30 transition-colors"
         >
           <div className="flex items-center gap-3">
-            <Users className="w-5 h-5 text-primary" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center flex-shrink-0">
+              <Users className="w-4 h-4 text-primary" />
+            </div>
             <div className="text-left">
               <h2 className="font-bold text-foreground">Müşteri Sipariş Sıklığı</h2>
               <p className="text-xs text-muted-foreground mt-0.5">En çok sipariş veren müşterileri görüntüle</p>
@@ -1723,19 +1736,19 @@ function StatCard({ title, value, subtitle, accent }: {
   subtitle: string;
   accent: "orange" | "blue" | "purple" | "green";
 }) {
-  const accentClasses = {
-    orange: "bg-orange-500/10 text-orange-500",
-    blue: "bg-blue-500/10 text-blue-500",
-    purple: "bg-purple-500/10 text-purple-500",
-    green: "bg-green-500/10 text-green-500",
-  };
+  const styles = {
+    orange: { gradient: "from-orange-500 to-amber-500", glow: "shadow-orange-500/25", ring: "ring-orange-400/25", blob: "bg-orange-300/20" },
+    blue:   { gradient: "from-blue-500 to-blue-600",    glow: "shadow-blue-500/25",   ring: "ring-blue-400/25",   blob: "bg-blue-300/20" },
+    purple: { gradient: "from-violet-500 to-purple-600",glow: "shadow-violet-500/25", ring: "ring-violet-400/25", blob: "bg-purple-300/20" },
+    green:  { gradient: "from-emerald-500 to-teal-500", glow: "shadow-emerald-500/25",ring: "ring-emerald-400/25",blob: "bg-emerald-300/20" },
+  }[accent];
   return (
-    <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-subtle">
-      <div className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold mb-3 ${accentClasses[accent]}`}>
-        {title}
-      </div>
-      <h3 className="text-3xl font-display font-bold text-foreground leading-none">{value}</h3>
-      <p className="text-xs text-muted-foreground mt-2 font-medium">{subtitle}</p>
+    <div className={`relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br ${styles.gradient} shadow-lg ${styles.glow} ring-1 ${styles.ring} group hover:-translate-y-0.5 hover:shadow-xl transition-all duration-300`}>
+      <div className={`absolute -top-4 -right-4 w-20 h-20 rounded-full ${styles.blob} blur-2xl`} />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none rounded-2xl" />
+      <p className="relative text-[10px] font-bold text-white/65 uppercase tracking-widest mb-2">{title}</p>
+      <h3 className="relative text-3xl font-bold text-white leading-none mb-2">{value}</h3>
+      <p className="relative text-[11px] text-white/60 font-medium">{subtitle}</p>
     </div>
   );
 }
