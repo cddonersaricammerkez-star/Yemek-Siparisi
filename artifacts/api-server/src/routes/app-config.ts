@@ -1,8 +1,7 @@
 import { Router, type IRouter } from "express";
-import { db, appConfigsTable, restaurantsTable, adminUsersTable } from "@workspace/db";
-import { eq, and, isNull, sql } from "drizzle-orm";
+import { db, appConfigsTable, restaurantsTable } from "@workspace/db";
+import { eq, and, isNull } from "drizzle-orm";
 import { z } from "zod";
-import bcrypt from "bcryptjs";
 
 const router: IRouter = Router();
 
@@ -91,62 +90,6 @@ router.put("/app-config/bulk", async (req, res) => {
       await upsertConfig(restaurantId ?? null, scope, configKey, configValue ?? null);
     }
     res.json({ ok: true, count: Object.keys(configs).length });
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
-  }
-});
-
-/* ─── GET /api/admin/restaurant-users ─── */
-router.get("/admin/restaurant-users", async (req, res) => {
-  if (req.headers["x-administrator-role"] !== "true") {
-    res.status(403).json({ error: "Erişim reddedildi" });
-    return;
-  }
-  try {
-    const users = await db
-      .select({
-        id: adminUsersTable.id,
-        username: adminUsersTable.username,
-        restaurantId: adminUsersTable.restaurantId,
-        restaurantName: restaurantsTable.name,
-      })
-      .from(adminUsersTable)
-      .leftJoin(restaurantsTable, eq(adminUsersTable.restaurantId, restaurantsTable.id))
-      .orderBy(restaurantsTable.name);
-    res.json(users);
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
-  }
-});
-
-/* ─── PUT /api/admin/change-password ─── */
-router.put("/admin/change-password", async (req, res) => {
-  if (req.headers["x-administrator-role"] !== "true") {
-    res.status(403).json({ error: "Erişim reddedildi" });
-    return;
-  }
-  try {
-    const schema = z.object({
-      restaurantId: z.number().int(),
-      newUsername: z.string().min(3).optional(),
-      newPassword: z.string().min(6),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: "Geçersiz veri: " + parsed.error.message }); return; }
-    const { restaurantId, newUsername, newPassword } = parsed.data;
-    const hash = await bcrypt.hash(newPassword, 10);
-    const updateData: Record<string, string> = { passwordHash: hash };
-    if (newUsername) updateData.username = newUsername;
-    const result = await db
-      .update(adminUsersTable)
-      .set(updateData)
-      .where(eq(adminUsersTable.restaurantId, restaurantId))
-      .returning({ id: adminUsersTable.id, username: adminUsersTable.username });
-    if (result.length === 0) {
-      res.status(404).json({ error: "Bu restorana ait kullanıcı bulunamadı" });
-      return;
-    }
-    res.json({ ok: true, username: result[0].username });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
   }

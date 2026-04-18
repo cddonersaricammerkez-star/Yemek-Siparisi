@@ -1052,7 +1052,7 @@ function OtomasyonTab() {
     }
   };
 
-  const handleBrandSave = () => {
+  const handleBrandSave = async () => {
     setBrandSaving(true);
     const name = brandNameInput.trim();
     if (name) localStorage.setItem("cd_app_name", name);
@@ -1060,9 +1060,21 @@ function OtomasyonTab() {
     if (brandLogoPreview) localStorage.setItem("cd_logo_url", brandLogoPreview);
     else localStorage.removeItem("cd_logo_url");
     window.dispatchEvent(new Event("cd_brand_changed"));
+    // Also persist to DB so login page can load on any device
+    try {
+      await fetch(`${API}/app-config/bulk`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-role": "true" },
+        body: JSON.stringify({
+          restaurantId,
+          scope: "admin-panel",
+          configs: { appName: name || null, logoUrl: brandLogoPreview || null },
+        }),
+      });
+    } catch {}
     setBrandSaving(false);
     setBrandUnlocked(false);
-    toast({ title: "Görünüm güncellendi", description: "Sayfa yenilendikten sonra her yerde yansıyacak." });
+    toast({ title: "Görünüm güncellendi", description: "Tüm cihazlarda yansıyacak." });
   };
 
   const handleBrandReset = () => {
