@@ -871,7 +871,7 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<Period>("today");
   const [restaurantId, setRestaurantId] = useState<string>("all");
   const [restIdSearch, setRestIdSearch] = useState<string>("");
-  const [allRestaurants, setAllRestaurants] = useState<{ id: number; name: string }[]>([]);
+  const [allRestaurants, setAllRestaurants] = useState<{ id: number; name: string; city: string | null; address: string | null; phone1: string | null; authorizedName: string | null; taxNumber: string | null; tcNumber: string | null }[]>([]);
   const [dateFrom, setDateFrom] = useState(todayStr());
   const [dateTo, setDateTo] = useState(todayStr());
   const [activeTab, setActiveTab] = useState<Tab | null>(null);
@@ -1757,7 +1757,7 @@ export default function ReportsPage() {
         ];
 
         const provinceRestaurants = selectedProvince
-          ? allRestaurants.filter(r => r.name.toLowerCase().includes(selectedProvince.toLowerCase()))
+          ? allRestaurants.filter(r => r.city === selectedProvince)
           : [];
 
         return (
@@ -1796,7 +1796,7 @@ export default function ReportsPage() {
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {region.provinces.map(province => {
-                          const hasRestaurants = allRestaurants.some(r => r.name.toLowerCase().includes(province.toLowerCase()));
+                          const hasRestaurants = allRestaurants.some(r => r.city === province);
                           const isSelected = selectedProvince === province;
                           return (
                             <button
@@ -1842,7 +1842,7 @@ export default function ReportsPage() {
                       <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-10">
                         <Store className="w-10 h-10 text-muted-foreground/30" />
                         <p className="text-sm text-muted-foreground font-medium">{selectedProvince} ilinde restoran bulunamadı</p>
-                        <p className="text-xs text-muted-foreground/70">Restoran isimleri il adını içermeli</p>
+                        <p className="text-xs text-muted-foreground/70">Restoran eklerken il seçilmemiş olabilir</p>
                       </div>
                     ) : (
                       provinceRestaurants.map(r => (
@@ -1853,16 +1853,37 @@ export default function ReportsPage() {
                             setTurkeyMapOpen(false);
                             setActiveSection("rapor");
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-3 rounded-xl border border-border hover:border-primary/40 hover:bg-primary/5 transition-all text-left group"
+                          className="w-full flex flex-col gap-1.5 px-3 py-3 rounded-xl border border-border hover:border-primary/40 hover:bg-primary/5 transition-all text-left group"
                         >
-                          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                            <Store className="w-4 h-4 text-primary" />
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                              <Store className="w-3.5 h-3.5 text-primary" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-foreground truncate">{r.name}</p>
+                              <p className="text-[10px] text-muted-foreground">ID: {r.id}</p>
+                            </div>
+                            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground rotate-[-90deg] group-hover:text-primary transition-colors flex-shrink-0" />
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">{r.name}</p>
-                            <p className="text-xs text-muted-foreground">#{r.id}</p>
-                          </div>
-                          <ChevronDown className="w-4 h-4 text-muted-foreground rotate-[-90deg] group-hover:text-primary transition-colors flex-shrink-0" />
+                          {(r.authorizedName || r.phone1 || r.address) && (
+                            <div className="pl-9 space-y-0.5">
+                              {r.authorizedName && (
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  <span className="font-medium">Yetkili:</span> {r.authorizedName}
+                                </p>
+                              )}
+                              {r.phone1 && (
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  <span className="font-medium">Tel:</span> {r.phone1}
+                                </p>
+                              )}
+                              {r.address && (
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  <span className="font-medium">Adres:</span> {r.address}
+                                </p>
+                              )}
+                            </div>
+                          )}
                         </button>
                       ))
                     )}

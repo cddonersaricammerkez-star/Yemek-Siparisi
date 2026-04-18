@@ -6,17 +6,29 @@ import { useToast } from "@/hooks/use-toast";
 
 const PRODUCTION_DOMAIN = "yemek-siparisi--cddonersaricamm.replit.app";
 
+const TR_CITIES = [
+  "Adana","Adıyaman","Afyonkarahisar","Ağrı","Aksaray","Amasya","Ankara","Antalya","Ardahan","Artvin",
+  "Aydın","Balıkesir","Bartın","Batman","Bayburt","Bilecik","Bingöl","Bitlis","Bolu","Burdur",
+  "Bursa","Çanakkale","Çankırı","Çorum","Denizli","Diyarbakır","Düzce","Edirne","Elazığ","Erzincan",
+  "Erzurum","Eskişehir","Gaziantep","Giresun","Gümüşhane","Hakkari","Hatay","Iğdır","Isparta","İstanbul",
+  "İzmir","Kahramanmaraş","Karabük","Karaman","Kars","Kastamonu","Kayseri","Kilis","Kırıkkale","Kırklareli",
+  "Kırşehir","Kocaeli","Konya","Kütahya","Malatya","Manisa","Mardin","Mersin","Muğla","Muş",
+  "Nevşehir","Niğde","Ordu","Osmaniye","Rize","Sakarya","Samsun","Şanlıurfa","Şırnak","Siirt",
+  "Sinop","Sivas","Tekirdağ","Tokat","Trabzon","Tunceli","Uşak","Van","Yalova","Yozgat","Zonguldak",
+];
+
 type FormData = {
   name: string;
   category: string;
   description: string;
   address: string;
+  city: string;
   phone1: string;
   phone2: string;
   authorizedName: string;
 };
 
-const EMPTY: FormData = { name: "", category: "Döner", description: "", address: "", phone1: "", phone2: "", authorizedName: "" };
+const EMPTY: FormData = { name: "", category: "Döner", description: "", address: "", city: "", phone1: "", phone2: "", authorizedName: "" };
 
 function RestaurantModal({
   mode,
@@ -31,7 +43,7 @@ function RestaurantModal({
 }) {
   const [form, setForm] = useState<FormData>(
     initial
-      ? { name: initial.name, category: initial.category, description: initial.description ?? "", address: initial.address ?? "", phone1: initial.phone1 ?? "", phone2: initial.phone2 ?? "", authorizedName: initial.authorizedName ?? "" }
+      ? { name: initial.name, category: initial.category, description: initial.description ?? "", address: initial.address ?? "", city: (initial as any).city ?? "", phone1: initial.phone1 ?? "", phone2: initial.phone2 ?? "", authorizedName: initial.authorizedName ?? "" }
       : { ...EMPTY }
   );
   const [saving, setSaving] = useState(false);
@@ -96,6 +108,17 @@ function RestaurantModal({
           <div>
             <label className={labelCls}><MapPin className="w-3 h-3 inline mr-1" />Adres</label>
             <input className={inputCls} placeholder="Mahalle, Cadde No, İlçe / İl" {...field("address")} />
+          </div>
+          <div>
+            <label className={labelCls}><MapPin className="w-3 h-3 inline mr-1" />İl (Şehir)</label>
+            <select
+              value={form.city}
+              onChange={e => setForm(prev => ({ ...prev, city: e.target.value }))}
+              className={inputCls}
+            >
+              <option value="">-- İl Seçin --</option>
+              {TR_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
