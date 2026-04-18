@@ -152,22 +152,20 @@ export default function AddressBook() {
       )}
 
       {/* Customer cards */}
-      <div className="space-y-3">
+      <div className="space-y-2">
         <AnimatePresence initial={false}>
           {filtered.map(customer => (
             <motion.div
               key={customer.id}
-              initial={{ opacity: 0, y: -12 }}
+              initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-              transition={{ duration: 0.18 }}
-              className="bg-card border border-border/60 rounded-2xl shadow-subtle overflow-hidden"
+              transition={{ duration: 0.15 }}
+              className="bg-card border border-border/60 rounded-xl shadow-subtle overflow-hidden"
             >
               {/* Card header row */}
-              <div className="flex items-center gap-3 px-4 py-3 border-b border-border/40 bg-secondary/20">
-                <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <Phone className="w-4 h-4 text-primary" />
-                </div>
+              <div className="flex items-center gap-2 px-3 py-2 border-b border-border/40 bg-secondary/20">
+                <Phone className="w-3.5 h-3.5 text-primary flex-shrink-0" />
                 <input
                   type="tel"
                   inputMode="numeric"
@@ -181,31 +179,29 @@ export default function AddressBook() {
                   placeholder="İsim (opsiyonel)"
                   value={customer.name ?? ""}
                   onChange={e => update(customer.id, "name", e.target.value)}
-                  className="w-40 bg-transparent border-none outline-none text-sm text-muted-foreground placeholder:text-muted-foreground/50"
+                  className="w-32 bg-transparent border-none outline-none text-xs text-muted-foreground placeholder:text-muted-foreground/50"
                 />
                 <button
                   onClick={() => remove(customer.id)}
-                  className="w-7 h-7 rounded-lg hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors flex-shrink-0"
+                  className="w-6 h-6 rounded-lg hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors flex-shrink-0"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3 h-3" />
                 </button>
               </div>
 
               {/* Address rows */}
-              <div className="divide-y divide-border/30">
-                {/* Ev Adresi */}
+              <div className="divide-y divide-border/20">
                 <AddressRow
-                  icon={<Home className="w-3.5 h-3.5 text-blue-500" />}
-                  label="Ev Adresi"
+                  icon={<Home className="w-3 h-3 text-blue-500" />}
+                  label="Ev"
                   value={customer.homeAddress}
                   onChange={v => update(customer.id, "homeAddress", v)}
                   onAssign={() => assignOrder(customer, "home")}
                   colorClass="text-blue-600 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 border-blue-200 dark:border-blue-800/40"
                 />
-                {/* İş Adresi */}
                 <AddressRow
-                  icon={<Briefcase className="w-3.5 h-3.5 text-amber-500" />}
-                  label="İş Adresi"
+                  icon={<Briefcase className="w-3 h-3 text-amber-500" />}
+                  label="İş"
                   value={customer.workAddress}
                   onChange={v => update(customer.id, "workAddress", v)}
                   onAssign={() => assignOrder(customer, "work")}
@@ -239,24 +235,24 @@ function AddressRow({
   colorClass: string;
 }) {
   return (
-    <div className="flex items-start gap-3 px-4 py-3">
-      <div className="flex items-center gap-1.5 w-24 flex-shrink-0 pt-1.5">
+    <div className="flex items-center gap-2 px-3 py-1.5">
+      <div className="flex items-center gap-1 w-8 flex-shrink-0">
         {icon}
-        <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+        <span className="text-[10px] font-semibold text-muted-foreground">{label}</span>
       </div>
-      <textarea
-        rows={2}
-        placeholder={`${label} girin…`}
+      <input
+        type="text"
+        placeholder={`${label} adresi…`}
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="flex-1 text-sm bg-secondary border border-border rounded-xl px-3 py-1.5 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all resize-none text-foreground placeholder:text-muted-foreground/50"
+        className="flex-1 text-xs bg-secondary border border-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all text-foreground placeholder:text-muted-foreground/50"
       />
       <button
         onClick={onAssign}
         title="Bu adrese sipariş ata"
-        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all active:scale-95 flex-shrink-0 mt-0.5 ${colorClass}`}
+        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all active:scale-95 flex-shrink-0 ${colorClass}`}
       >
-        <ShoppingBag className="w-3.5 h-3.5" />
+        <ShoppingBag className="w-3 h-3" />
         <span>Sipariş Ata</span>
       </button>
     </div>
