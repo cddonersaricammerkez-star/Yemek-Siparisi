@@ -9,6 +9,7 @@ import {
   Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive,
   Palette, KeyRound, Image, Lock, Eye, EyeOff, RefreshCw,
   Bike, Save, ChevronDown, ChevronUp, Store, Vault, Unlock, Phone, Mail,
+  Sparkles, Building2, Shield, Layers,
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
@@ -30,10 +31,22 @@ const SCOPE_LABELS: Record<string, string> = {
   "admin-panel": "Admin Paneli",
 };
 
-const SCOPE_COLORS: Record<string, string> = {
-  mobile: "emerald",
-  "courier-panel": "sky",
-  "admin-panel": "violet",
+const SCOPE_GRADIENT: Record<string, string> = {
+  mobile: "from-emerald-500 to-teal-600",
+  "courier-panel": "from-sky-500 to-blue-600",
+  "admin-panel": "from-violet-500 to-purple-600",
+};
+
+const SCOPE_BG: Record<string, string> = {
+  mobile: "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800",
+  "courier-panel": "bg-sky-50 dark:bg-sky-950/20 border-sky-200 dark:border-sky-800",
+  "admin-panel": "bg-violet-50 dark:bg-violet-950/20 border-violet-200 dark:border-violet-800",
+};
+
+const SCOPE_TEXT: Record<string, string> = {
+  mobile: "text-emerald-700 dark:text-emerald-400",
+  "courier-panel": "text-sky-700 dark:text-sky-400",
+  "admin-panel": "text-violet-700 dark:text-violet-400",
 };
 
 const SCOPE_ICON_EL: Record<string, React.ReactNode> = {
@@ -152,32 +165,34 @@ function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
 
 /* ─── Config field renderer ─── */
 function ConfigField({
-  configKey, label, hint, type = "url",
+  label, hint, type = "url",
   value, onChange,
 }: {
-  configKey: string; label: string; hint?: string; type?: "color" | "url" | "text";
+  label: string; hint?: string; type?: "color" | "url" | "text";
   value: string; onChange: (val: string) => void;
 }) {
   if (type === "color") {
     return (
-      <div>
-        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{label}</label>
+      <div className="space-y-2">
+        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</label>
         <div className="flex items-center gap-3">
-          <input
-            type="color"
-            value={value || "#FF5722"}
-            onChange={e => onChange(e.target.value)}
-            className="w-10 h-10 rounded-lg border border-border cursor-pointer p-0.5"
-          />
+          <div className="relative">
+            <input
+              type="color"
+              value={value || "#FF5722"}
+              onChange={e => onChange(e.target.value)}
+              className="w-12 h-12 rounded-xl border-2 border-border cursor-pointer p-1 bg-background"
+            />
+          </div>
           <input
             type="text"
             value={value || ""}
             onChange={e => onChange(e.target.value)}
             placeholder="#FF5722"
-            className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-background font-mono"
+            className="flex-1 px-3 py-2.5 text-sm border border-border rounded-xl bg-background font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
           />
           <div
-            className="w-10 h-10 rounded-lg border border-border flex-shrink-0"
+            className="w-12 h-12 rounded-xl border-2 border-border flex-shrink-0 shadow-inner"
             style={{ backgroundColor: value || "#FF5722" }}
           />
         </div>
@@ -186,38 +201,48 @@ function ConfigField({
   }
   if (type === "text") {
     return (
-      <div>
-        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">{label}</label>
-        {hint && <p className="text-xs text-muted-foreground mb-2">{hint}</p>}
+      <div className="space-y-2">
+        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</label>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         <input
           type="text"
           value={value || ""}
           onChange={e => onChange(e.target.value)}
           placeholder={label}
-          className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
+          className="w-full px-4 py-2.5 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
         />
       </div>
     );
   }
   return (
-    <div>
-      <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">{label}</label>
-      {hint && <p className="text-xs text-muted-foreground mb-2">{hint}</p>}
-      <input
-        type="url"
-        value={value || ""}
-        onChange={e => onChange(e.target.value)}
-        placeholder="https://..."
-        className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
-      />
-      {value && (
-        <div className="mt-2 rounded-lg overflow-hidden border border-border bg-muted/30 flex items-center justify-center h-20">
+    <div className="space-y-2">
+      <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</label>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      <div className="flex gap-2">
+        <input
+          type="url"
+          value={value || ""}
+          onChange={e => onChange(e.target.value)}
+          placeholder="https://..."
+          className="flex-1 px-4 py-2.5 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+        />
+      </div>
+      {value ? (
+        <div className="mt-2 rounded-2xl overflow-hidden border border-border bg-gradient-to-br from-muted/50 to-muted/30 flex items-center justify-center h-28 relative group">
           <img
             src={value}
             alt={label}
-            className="max-h-20 max-w-full object-contain"
+            className="max-h-28 max-w-full object-contain drop-shadow-sm"
             onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
           />
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/5 rounded-2xl">
+            <span className="text-xs text-muted-foreground bg-background/80 px-2 py-1 rounded-lg">Önizleme</span>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2 rounded-2xl border-2 border-dashed border-border bg-muted/20 flex flex-col items-center justify-center h-20 gap-1">
+          <Image className="w-5 h-5 text-muted-foreground/50" />
+          <span className="text-xs text-muted-foreground/50">Görsel URL girin</span>
         </div>
       )}
     </div>
@@ -236,13 +261,6 @@ function ScopeAccordion({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const loadedFor = useRef<string>("");
-
-  const colorMap: Record<string, string> = {
-    emerald: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400",
-    sky: "bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400",
-    violet: "bg-violet-100 dark:bg-violet-900/30 text-violet-600 dark:text-violet-400",
-  };
-  const color = colorMap[SCOPE_COLORS[scope]] ?? colorMap.violet;
 
   const fetchConfigs = useCallback(async () => {
     const key = `${restaurantId}-${scope}`;
@@ -290,14 +308,18 @@ function ScopeAccordion({
     }
   };
 
+  const gradient = SCOPE_GRADIENT[scope] ?? "from-slate-500 to-slate-600";
+  const bgCls = SCOPE_BG[scope] ?? "";
+  const textCls = SCOPE_TEXT[scope] ?? "";
+
   return (
-    <div className="border border-border rounded-xl overflow-hidden">
+    <div className={`rounded-2xl border overflow-hidden transition-all duration-200 ${open ? "shadow-md" : "shadow-sm hover:shadow-md"}`}>
       <button
         onClick={() => setOpen(p => !p)}
-        className="w-full flex items-center justify-between px-5 py-4 bg-card hover:bg-muted/40 transition-colors"
+        className="w-full flex items-center justify-between px-5 py-4 bg-card hover:bg-muted/30 transition-colors"
       >
-        <div className="flex items-center gap-3">
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${color}`}>
+        <div className="flex items-center gap-4">
+          <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center flex-shrink-0 text-white shadow-sm`}>
             {SCOPE_ICON_EL[scope]}
           </div>
           <div className="text-left">
@@ -305,37 +327,49 @@ function ScopeAccordion({
             <p className="text-xs text-muted-foreground">Renk, logo ve görsel özelleştirme</p>
           </div>
         </div>
-        {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+        <div className="flex items-center gap-2">
+          {open && (
+            <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${bgCls} ${textCls}`}>
+              Düzenleniyor
+            </span>
+          )}
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${open ? "bg-muted" : "hover:bg-muted"}`}>
+            {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+          </div>
+        </div>
       </button>
 
       {open && (
-        <div className="border-t border-border px-5 py-5 bg-card space-y-5">
+        <div className="border-t border-border px-5 py-6 bg-gradient-to-b from-muted/10 to-transparent space-y-6">
           {loading ? (
-            <div className="flex items-center justify-center py-6 text-muted-foreground text-sm gap-2">
+            <div className="flex items-center justify-center py-8 text-muted-foreground text-sm gap-2">
               <RefreshCw className="w-4 h-4 animate-spin" />
               Yükleniyor...
             </div>
           ) : (
             <>
-              {(SCOPE_FIELDS[scope] ?? []).map(f => (
-                <ConfigField
-                  key={f.key}
-                  configKey={f.key}
-                  label={f.label}
-                  hint={f.hint}
-                  type={f.type}
-                  value={configs[f.key] ?? ""}
-                  onChange={val => setConfigs(p => ({ ...p, [f.key]: val }))}
-                />
-              ))}
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                {saving ? "Kaydediliyor..." : `${SCOPE_LABELS[scope]} Ayarlarını Kaydet`}
-              </button>
+              <div className="space-y-5">
+                {(SCOPE_FIELDS[scope] ?? []).map(f => (
+                  <ConfigField
+                    key={f.key}
+                    label={f.label}
+                    hint={f.hint}
+                    type={f.type}
+                    value={configs[f.key] ?? ""}
+                    onChange={val => setConfigs(p => ({ ...p, [f.key]: val }))}
+                  />
+                ))}
+              </div>
+              <div className="pt-2 border-t border-border">
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r ${gradient} text-white text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 shadow-sm`}
+                >
+                  {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  {saving ? "Kaydediliyor..." : `${SCOPE_LABELS[scope]} Ayarlarını Kaydet`}
+                </button>
+              </div>
             </>
           )}
         </div>
@@ -422,13 +456,13 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
     : "Admin panel kullanıcı adı & şifre";
 
   return (
-    <div className="border border-border rounded-xl overflow-hidden">
+    <div className="rounded-2xl border overflow-hidden shadow-sm hover:shadow-md transition-all duration-200">
       <button
         onClick={() => setOpen(p => !p)}
-        className="w-full flex items-center justify-between px-5 py-4 bg-card hover:bg-muted/40 transition-colors"
+        className="w-full flex items-center justify-between px-5 py-4 bg-card hover:bg-muted/30 transition-colors"
       >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+        <div className="flex items-center gap-4">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0 text-white shadow-sm">
             <KeyRound className="w-5 h-5" />
           </div>
           <div className="text-left">
@@ -436,25 +470,33 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
             <p className="text-xs text-muted-foreground">{headerSubtitle}</p>
           </div>
         </div>
-        {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+        <div className="flex items-center gap-2">
+          {open && (
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full border bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400">
+              Düzenleniyor
+            </span>
+          )}
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${open ? "bg-muted" : "hover:bg-muted"}`}>
+            {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+          </div>
+        </div>
       </button>
 
       {open && (
-        <div className="border-t border-border px-5 py-5 bg-card space-y-4">
+        <div className="border-t border-border px-5 py-6 bg-gradient-to-b from-muted/10 to-transparent space-y-4">
 
-          {/* ─── Kayıtlı Bilgiler Kartı ─── */}
           {savedCreds ? (
-            <div className="rounded-xl border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/30 p-4 space-y-3">
+            <div className="rounded-2xl border border-green-200 dark:border-green-900 bg-gradient-to-br from-green-50 to-emerald-50/50 dark:from-green-950/30 dark:to-emerald-950/20 p-4 space-y-3">
               <div className="flex items-center gap-2 mb-1">
                 <ShieldCheck className="w-4 h-4 text-green-600 dark:text-green-400" />
-                <p className="text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide">Kayıtlı Giriş Bilgileri</p>
+                <p className="text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wider">Kayıtlı Giriş Bilgileri</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg bg-white dark:bg-muted/30 border border-border px-3 py-2.5">
+                <div className="rounded-xl bg-white dark:bg-muted/30 border border-border px-3 py-2.5">
                   <p className="text-xs text-muted-foreground mb-1">Kullanıcı Adı</p>
                   <p className="font-mono font-semibold text-sm">{savedCreds.username}</p>
                 </div>
-                <div className="rounded-lg bg-white dark:bg-muted/30 border border-border px-3 py-2.5">
+                <div className="rounded-xl bg-white dark:bg-muted/30 border border-border px-3 py-2.5">
                   <div className="flex items-center justify-between mb-1">
                     <p className="text-xs text-muted-foreground">Şifre</p>
                     <button
@@ -472,8 +514,8 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
               </div>
             </div>
           ) : currentUser ? (
-            <div className="rounded-xl bg-muted/40 px-4 py-3 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+            <div className="rounded-2xl bg-muted/40 px-4 py-3 flex items-center gap-3 border border-border">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4 text-primary" />
               </div>
               <div>
@@ -483,67 +525,66 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
               </div>
             </div>
           ) : (
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
               Bu restorana ait admin kullanıcısı bulunamadı.
             </div>
           )}
 
-          {/* ─── Düzenleme Formu ─── */}
           <div className="pt-2 border-t border-border space-y-4">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               {currentUser ? "Bilgileri Güncelle" : "Yeni Kullanıcı Oluştur"}
             </p>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-              Kullanıcı Adı{" "}
-              {currentUser
-                ? <span className="font-normal normal-case">(opsiyonel — değiştirmek için girin)</span>
-                : <span className="text-red-500">*</span>
-              }
-            </label>
-            <input
-              type="text"
-              value={newUsername}
-              onChange={e => setNewUsername(e.target.value)}
-              placeholder={currentUser ? (savedCreds?.username || currentUser?.username || "Değiştirmek için girin") : "Kullanıcı adı girin"}
-              className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-              {currentUser ? "Yeni Şifre" : "Şifre"} <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                Kullanıcı Adı{" "}
+                {currentUser
+                  ? <span className="font-normal normal-case">(opsiyonel — değiştirmek için girin)</span>
+                  : <span className="text-red-500">*</span>
+                }
+              </label>
+              <input
+                type="text"
+                value={newUsername}
+                onChange={e => setNewUsername(e.target.value)}
+                placeholder={currentUser ? (savedCreds?.username || currentUser?.username || "Değiştirmek için girin") : "Kullanıcı adı girin"}
+                className="w-full px-4 py-2.5 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                {currentUser ? "Yeni Şifre" : "Şifre"} <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showPass ? "text" : "password"}
+                  value={newPassword}
+                  onChange={e => setNewPassword(e.target.value)}
+                  placeholder="En az 4 karakter"
+                  className="w-full px-4 py-2.5 pr-10 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                />
+                <button type="button" onClick={() => setShowPass(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Şifre Tekrar <span className="text-red-500">*</span></label>
               <input
                 type={showPass ? "text" : "password"}
-                value={newPassword}
-                onChange={e => setNewPassword(e.target.value)}
-                placeholder="En az 4 karakter"
-                className="w-full px-3 py-2 pr-10 text-sm border border-border rounded-lg bg-background"
+                value={confirmPass}
+                onChange={e => setConfirmPass(e.target.value)}
+                placeholder="Şifreyi tekrar girin"
+                className={`w-full px-4 py-2.5 text-sm border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all ${confirmPass && newPassword !== confirmPass ? "border-red-400 focus:border-red-400" : "border-border focus:border-primary"}`}
               />
-              <button type="button" onClick={() => setShowPass(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+              {confirmPass && newPassword !== confirmPass && (
+                <p className="text-xs text-red-500 mt-1">Şifreler eşleşmiyor</p>
+              )}
             </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Şifre Tekrar <span className="text-red-500">*</span></label>
-            <input
-              type={showPass ? "text" : "password"}
-              value={confirmPass}
-              onChange={e => setConfirmPass(e.target.value)}
-              placeholder="Şifreyi tekrar girin"
-              className={`w-full px-3 py-2 text-sm border rounded-lg bg-background ${confirmPass && newPassword !== confirmPass ? "border-red-400" : "border-border"}`}
-            />
-            {confirmPass && newPassword !== confirmPass && (
-              <p className="text-xs text-red-500 mt-1">Şifreler eşleşmiyor</p>
-            )}
-          </div>
           </div>
           <button
             onClick={handleSave}
             disabled={saving || !newPassword || newPassword !== confirmPass || (!currentUser && !newUsername.trim())}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-white text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 shadow-sm"
           >
             {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
             {saving ? "Kaydediliyor..." : currentUser ? "Bilgileri Güncelle" : "Kullanıcı Oluştur"}
@@ -645,70 +686,78 @@ function CredentialVault({ restaurants }: { restaurants: Restaurant[] }) {
     const isChange = mode === "change";
     return (
       <div className="max-w-sm mx-auto mt-4">
-        <div className="bg-card border border-border rounded-2xl p-8 shadow-sm text-center">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-            <Vault className="w-8 h-8 text-primary" />
-          </div>
-          <h2 className="font-bold text-lg mb-1">
-            {isSet ? "Kasa PIN'i Oluştur" : isChange ? "PIN'i Değiştir" : "Kimlik Kasası"}
-          </h2>
-          <p className="text-xs text-muted-foreground mb-6">
-            {isSet
-              ? "Kasayı korumak için bir PIN belirleyin"
-              : isChange
-              ? "Yeni PIN'inizi girin"
-              : "Tüm giriş bilgilerine erişmek için PIN'inizi girin"}
-          </p>
-
-          <div className="space-y-3 text-left">
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-                {isSet || isChange ? "Yeni PIN" : "PIN"}
-              </label>
-              <input
-                type="password"
-                value={pin}
-                onChange={e => { setPin(e.target.value); setError(""); }}
-                onKeyDown={e => {
-                  if (e.key === "Enter") {
-                    if (isSet || isChange) { if (confirmPin) handleSetPin(); }
-                    else handleUnlock();
-                  }
-                }}
-                placeholder="••••"
-                autoFocus
-                className="w-full px-4 py-3 text-center text-lg tracking-widest border border-border rounded-xl bg-background font-mono"
-              />
+        <div className="relative bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-950 dark:to-slate-900 border border-slate-700 rounded-3xl p-8 shadow-2xl text-center overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-violet-500/10 pointer-events-none" />
+          <div className="relative">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center mx-auto mb-5 shadow-lg shadow-primary/30">
+              <Vault className="w-10 h-10 text-white" />
             </div>
-            {(isSet || isChange) && (
+            <h2 className="font-bold text-xl text-white mb-1">
+              {isSet ? "Kasa PIN'i Oluştur" : isChange ? "PIN'i Değiştir" : "Kimlik Kasası"}
+            </h2>
+            <p className="text-sm text-slate-400 mb-6">
+              {isSet
+                ? "Kasayı korumak için bir PIN belirleyin"
+                : isChange
+                ? "Yeni PIN'inizi girin"
+                : "Tüm giriş bilgilerine erişmek için PIN'inizi girin"}
+            </p>
+
+            <div className="space-y-3 text-left">
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">PIN Tekrar</label>
+                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                  {isSet || isChange ? "Yeni PIN" : "PIN"}
+                </label>
                 <input
                   type="password"
-                  value={confirmPin}
-                  onChange={e => { setConfirmPin(e.target.value); setError(""); }}
-                  onKeyDown={e => { if (e.key === "Enter") handleSetPin(); }}
+                  value={pin}
+                  onChange={e => { setPin(e.target.value); setError(""); }}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") {
+                      if (isSet || isChange) { if (confirmPin) handleSetPin(); }
+                      else handleUnlock();
+                    }
+                  }}
                   placeholder="••••"
-                  className="w-full px-4 py-3 text-center text-lg tracking-widest border border-border rounded-xl bg-background font-mono"
+                  autoFocus
+                  className="w-full px-4 py-3.5 text-center text-xl tracking-widest border border-slate-600 rounded-2xl bg-slate-800/80 text-white font-mono focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all placeholder-slate-600"
                 />
               </div>
-            )}
-            {error && <p className="text-xs text-red-500 text-center">{error}</p>}
-            <button
-              onClick={isSet || isChange ? handleSetPin : handleUnlock}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-            >
-              <Unlock className="w-4 h-4" />
-              {isSet ? "PIN Oluştur & Aç" : isChange ? "PIN'i Güncelle" : "Kasayı Aç"}
-            </button>
-            {storedPin && !isChange && (
+              {(isSet || isChange) && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">PIN Tekrar</label>
+                  <input
+                    type="password"
+                    value={confirmPin}
+                    onChange={e => { setConfirmPin(e.target.value); setError(""); }}
+                    onKeyDown={e => { if (e.key === "Enter") handleSetPin(); }}
+                    placeholder="••••"
+                    className="w-full px-4 py-3.5 text-center text-xl tracking-widest border border-slate-600 rounded-2xl bg-slate-800/80 text-white font-mono focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all placeholder-slate-600"
+                  />
+                </div>
+              )}
+              {error && (
+                <div className="flex items-center justify-center gap-1.5 py-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                  <p className="text-sm text-red-400">{error}</p>
+                </div>
+              )}
               <button
-                onClick={() => { setMode("change"); setPin(""); setConfirmPin(""); setError(""); }}
-                className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-2"
+                onClick={isSet || isChange ? handleSetPin : handleUnlock}
+                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-primary to-violet-500 text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-primary/20"
               >
-                PIN'i Değiştir
+                <Unlock className="w-4 h-4" />
+                {isSet ? "PIN Oluştur & Aç" : isChange ? "PIN'i Güncelle" : "Kasayı Aç"}
               </button>
-            )}
+              {storedPin && !isChange && (
+                <button
+                  onClick={() => { setMode("change"); setPin(""); setConfirmPin(""); setError(""); }}
+                  className="w-full text-xs text-slate-500 hover:text-slate-300 transition-colors py-2"
+                >
+                  PIN'i Değiştir
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -717,27 +766,27 @@ function CredentialVault({ restaurants }: { restaurants: Restaurant[] }) {
 
   return (
     <div className="space-y-4" onClick={resetLockTimer}>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between bg-card border border-border rounded-2xl px-5 py-4 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Vault className="w-5 h-5 text-primary" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center shadow-sm">
+            <Vault className="w-5 h-5 text-white" />
           </div>
           <div>
             <h2 className="font-bold text-base">Kimlik Kasası</h2>
-            <p className="text-xs text-muted-foreground">Tüm restoran admin giriş bilgileri — 5 dk sonra otomatik kilitlenir</p>
+            <p className="text-xs text-muted-foreground">5 dk hareketsizlik sonrası otomatik kilitlenir</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => { setMode("change"); setUnlocked(false); setPin(""); setConfirmPin(""); setError(""); }}
-            className="px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-muted transition-colors flex items-center gap-1.5"
+            className="px-3 py-1.5 text-xs border border-border rounded-xl hover:bg-muted transition-colors flex items-center gap-1.5 font-medium"
           >
             <KeyRound className="w-3.5 h-3.5" />
             PIN Değiştir
           </button>
           <button
             onClick={handleLock}
-            className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex items-center gap-1.5"
+            className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex items-center gap-1.5 font-medium"
           >
             <Lock className="w-3.5 h-3.5" />
             Kilitle
@@ -747,9 +796,9 @@ function CredentialVault({ restaurants }: { restaurants: Restaurant[] }) {
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
         <div className="grid grid-cols-[1fr_1.2fr_1.4fr_40px] gap-0 border-b border-border bg-muted/50 px-5 py-3">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Restoran</span>
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Kullanıcı Adı</span>
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Şifre</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Restoran</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Kullanıcı Adı</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Şifre</span>
           <span />
         </div>
         {restaurants.map((r, i) => {
@@ -787,7 +836,7 @@ function CredentialVault({ restaurants }: { restaurants: Restaurant[] }) {
                 {password && (
                   <button
                     onClick={() => togglePassVisible(r.id)}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                    className="w-8 h-8 flex items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   >
                     {visible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -803,7 +852,7 @@ function CredentialVault({ restaurants }: { restaurants: Restaurant[] }) {
         )}
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
         <Lock className="w-4 h-4 mt-0.5 flex-shrink-0" />
         <span>
           Şifreler yalnızca bu tarayıcıda kayıtlıdır. "Restoran Ayarları" bölümünden şifre güncellendiğinde
@@ -894,9 +943,9 @@ export default function SettingsPage() {
   };
 
   const TABS = [
-    { key: "panel", label: "Panel Bilgileri", icon: <QrCode className="w-4 h-4" /> },
-    { key: "restaurant", label: "Restoran Ayarları", icon: <Store className="w-4 h-4" /> },
-    { key: "vault", label: "Kimlik Kasası", icon: <Vault className="w-4 h-4" /> },
+    { key: "panel", label: "Panel Bilgileri", icon: <QrCode className="w-4 h-4" />, desc: "Destek hattı ve QR kod" },
+    { key: "restaurant", label: "Restoran Ayarları", icon: <Store className="w-4 h-4" />, desc: "Logo, renk ve görseller" },
+    { key: "vault", label: "Kimlik Kasası", icon: <Vault className="w-4 h-4" />, desc: "Giriş bilgileri yönetimi" },
   ] as const;
 
   const selectedRestaurant = restaurants.find(r => r.id === selectedRestaurantId);
@@ -905,198 +954,239 @@ export default function SettingsPage() {
     <div className="flex min-h-screen bg-background">
       <SidebarNav collapsed={collapsed} onToggle={toggleSidebar} />
 
-      <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 p-8 transition-all duration-300`}>
-        <div className="max-w-3xl mx-auto">
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold text-foreground">Ayarlar</h1>
-            <p className="text-muted-foreground text-sm mt-1">Panel yapılandırması ve restoran uygulama yönetimi</p>
-          </div>
+      <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 transition-all duration-300`}>
 
-          {/* Tab Bar */}
-          <div className="flex gap-1 bg-muted/50 rounded-xl p-1 mb-8 w-fit">
-            {TABS.map(t => (
-              <button
-                key={t.key}
-                onClick={() => setActiveTab(t.key)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                  activeTab === t.key
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {t.icon}
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {/* ─── Panel Bilgileri ─── */}
-          {activeTab === "panel" && (
-            <div className="space-y-6">
-              {/* Sistem Destek Hattı + Mail */}
-              <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-4">
-                {/* Telefon */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                  <div className="flex items-center gap-3 flex-shrink-0">
-                    <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                      <Phone className="w-5 h-5 text-red-600 dark:text-red-400" />
-                    </div>
-                    <div>
-                      <h2 className="font-bold text-base">Sistem Destek Hattı</h2>
-                      <p className="text-xs text-muted-foreground">Sidebar altta görünecek destek telefon numarası</p>
-                    </div>
-                  </div>
-                  <div className="flex-1 flex gap-2">
-                    <input
-                      type="tel"
-                      value={supportPhoneInput}
-                      onChange={e => setSupportPhoneInput(e.target.value)}
-                      placeholder="0532 000 00 00"
-                      className="flex-1 px-3 py-2 text-sm border border-border rounded-xl bg-secondary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-                    />
-                    <button
-                      onClick={async () => {
-                        const v = supportPhoneInput.trim();
-                        try {
-                          const r = await fetch(`${API}/system/support-phone`, {
-                            method: "PUT",
-                            headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
-                            body: JSON.stringify({ supportPhone: v }),
-                          });
-                          if (r.ok) toast({ title: "Destek hattı kaydedildi" });
-                          else toast({ title: "Kaydedilemedi", variant: "destructive" });
-                        } catch {
-                          toast({ title: "Bağlantı hatası", variant: "destructive" });
-                        }
-                      }}
-                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-                    >
-                      <Save className="w-4 h-4" />
-                      Kaydet
-                    </button>
-                  </div>
-                </div>
-
-                {/* Ayırıcı */}
-                <div className="border-t border-border" />
-
-                {/* E-posta */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                  <div className="flex items-center gap-3 flex-shrink-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                      <Mail className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <div>
-                      <h2 className="font-bold text-base">Destek E-posta Adresi</h2>
-                      <p className="text-xs text-muted-foreground">Destek hattı altında görünecek mail adresi</p>
-                    </div>
-                  </div>
-                  <div className="flex-1 flex gap-2">
-                    <input
-                      type="email"
-                      value={supportEmailInput}
-                      onChange={e => setSupportEmailInput(e.target.value)}
-                      placeholder="destek@example.com"
-                      className="flex-1 px-3 py-2 text-sm border border-border rounded-xl bg-secondary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-                    />
-                    <button
-                      onClick={async () => {
-                        const v = supportEmailInput.trim();
-                        try {
-                          const r = await fetch(`${API}/system/support-email`, {
-                            method: "PUT",
-                            headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
-                            body: JSON.stringify({ supportEmail: v }),
-                          });
-                          if (r.ok) toast({ title: "E-posta adresi kaydedildi" });
-                          else toast({ title: "Kaydedilemedi", variant: "destructive" });
-                        } catch {
-                          toast({ title: "Bağlantı hatası", variant: "destructive" });
-                        }
-                      }}
-                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-                    >
-                      <Save className="w-4 h-4" />
-                      Kaydet
-                    </button>
-                  </div>
-                </div>
+        {/* ─── Hero Header ─── */}
+        <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/20 via-transparent to-violet-500/20 pointer-events-none" />
+          <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+          <div className="relative px-8 py-8">
+            <div className="flex items-start gap-5 max-w-3xl">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary/30">
+                <Settings className="w-7 h-7 text-white" />
               </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-                <div className="flex items-center gap-3 mb-5">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <QrCode className="w-5 h-5 text-primary" />
-                  </div>
-                  <div>
-                    <h2 className="font-bold text-base">Hızlı Erişim QR Kodu</h2>
-                    <p className="text-xs text-muted-foreground">Telefon ile okutarak panele girin</p>
-                  </div>
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <h1 className="text-2xl font-bold text-white">Ayarlar</h1>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/20 border border-primary/30 text-primary text-xs font-semibold">
+                    <Sparkles className="w-3 h-3" />
+                    Tam Yetki
+                  </span>
                 </div>
-                <div className="flex justify-center mb-5">
-                  <div className="p-4 bg-white rounded-2xl shadow-inner border border-border">
-                    <QRCodeSVG value={PANEL_URL} size={200} level="H" includeMargin={false} />
+                <p className="text-slate-400 text-sm">Panel yapılandırması ve restoran uygulama yönetimi</p>
+                <div className="flex items-center gap-4 mt-3">
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>{restaurants.length} Restoran</span>
                   </div>
-                </div>
-                <div className="hidden">
-                  <QRCodeCanvas id="qr-canvas" value={PANEL_URL} size={512} level="H" includeMargin={true} />
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={downloadQR}
-                    className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-                  >
-                    <Download className="w-4 h-4" />
-                    PNG İndir
-                  </button>
-                  <button
-                    onClick={copyUrl}
-                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors"
-                  >
-                    {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
-                    {copied ? "Kopyalandı!" : "URL"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-                <div className="flex items-center gap-3 mb-5">
-                  <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center">
-                    <Smartphone className="w-5 h-5 text-violet-600 dark:text-violet-400" />
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>3 Uygulama Kapsamı</span>
                   </div>
-                  <div>
-                    <h2 className="font-bold text-base">Panel Erişim Bilgileri</h2>
-                    <p className="text-xs text-muted-foreground">Giriş yapma talimatları</p>
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div className="rounded-xl bg-muted/50 p-4 text-sm space-y-2">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Panel Adresi</p>
-                    <p className="font-mono text-xs break-all text-foreground">{PANEL_URL}</p>
-                  </div>
-                  <div className="rounded-xl bg-muted/50 p-4 text-sm space-y-3">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Giriş Bilgileri</p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground text-xs">Kullanıcı</span>
-                      <span className="font-semibold text-sm font-mono">muratsen</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground text-xs">Şifre</span>
-                      <span className="font-semibold text-sm font-mono">••••••••••</span>
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs text-primary/80 space-y-1">
-                    <p className="font-semibold">Nasıl kullanılır?</p>
-                    <ol className="list-decimal list-inside space-y-1 text-xs">
-                      <li>QR kodu telefon kameranızla okutun</li>
-                      <li>Açılan sayfada kullanıcı adı ve şifrenizi girin</li>
-                      <li>Tüm restoranları yönetebilirsiniz</li>
-                    </ol>
+                  <div className="flex items-center gap-1.5 text-xs text-emerald-400">
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Sistem Aktif</span>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Tab Bar inside header */}
+          <div className="px-8 pb-0 flex gap-1">
+            {TABS.map(t => (
+              <button
+                key={t.key}
+                onClick={() => setActiveTab(t.key)}
+                className={`relative flex items-center gap-2 px-5 py-3 text-sm font-medium transition-all rounded-t-xl border-b-2 ${
+                  activeTab === t.key
+                    ? "text-white bg-background/10 border-primary"
+                    : "text-slate-400 hover:text-slate-200 border-transparent hover:bg-white/5"
+                }`}
+              >
+                {t.icon}
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ─── Content ─── */}
+        <div className="px-8 py-8 max-w-3xl">
+
+          {/* ─── Panel Bilgileri ─── */}
+          {activeTab === "panel" && (
+            <div className="space-y-6">
+
+              {/* Destek Hattı Kartı */}
+              <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-border bg-gradient-to-r from-muted/30 to-transparent flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-400 to-red-500 flex items-center justify-center">
+                    <Phone className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="font-semibold text-sm">İletişim Bilgileri</h2>
+                    <p className="text-xs text-muted-foreground">Tüm panellerin sidebar altında görünen destek bilgileri</p>
+                  </div>
+                </div>
+
+                <div className="p-6 space-y-4">
+                  {/* Telefon */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5" />
+                      Destek Telefonu
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="tel"
+                        value={supportPhoneInput}
+                        onChange={e => setSupportPhoneInput(e.target.value)}
+                        placeholder="0532 000 00 00"
+                        className="flex-1 px-4 py-2.5 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                      />
+                      <button
+                        onClick={async () => {
+                          const v = supportPhoneInput.trim();
+                          try {
+                            const r = await fetch(`${API}/system/support-phone`, {
+                              method: "PUT",
+                              headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
+                              body: JSON.stringify({ supportPhone: v }),
+                            });
+                            if (r.ok) toast({ title: "Destek hattı kaydedildi ✓" });
+                            else toast({ title: "Kaydedilemedi", variant: "destructive" });
+                          } catch {
+                            toast({ title: "Bağlantı hatası", variant: "destructive" });
+                          }
+                        }}
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+                      >
+                        <Save className="w-4 h-4" />
+                        Kaydet
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border" />
+
+                  {/* E-posta */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5" />
+                      Destek E-postası
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        value={supportEmailInput}
+                        onChange={e => setSupportEmailInput(e.target.value)}
+                        placeholder="destek@example.com"
+                        className="flex-1 px-4 py-2.5 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                      />
+                      <button
+                        onClick={async () => {
+                          const v = supportEmailInput.trim();
+                          try {
+                            const r = await fetch(`${API}/system/support-email`, {
+                              method: "PUT",
+                              headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
+                              body: JSON.stringify({ supportEmail: v }),
+                            });
+                            if (r.ok) toast({ title: "E-posta adresi kaydedildi ✓" });
+                            else toast({ title: "Kaydedilemedi", variant: "destructive" });
+                          } catch {
+                            toast({ title: "Bağlantı hatası", variant: "destructive" });
+                          }
+                        }}
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+                      >
+                        <Save className="w-4 h-4" />
+                        Kaydet
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* QR ve Erişim bilgileri */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-400 to-blue-500 flex items-center justify-center">
+                      <QrCode className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-base">QR Kod</h2>
+                      <p className="text-xs text-muted-foreground">Telefon ile okutarak panele girin</p>
+                    </div>
+                  </div>
+                  <div className="flex justify-center mb-5">
+                    <div className="p-4 bg-white rounded-2xl shadow-inner border border-border">
+                      <QRCodeSVG value={PANEL_URL} size={180} level="H" includeMargin={false} />
+                    </div>
+                  </div>
+                  <div className="hidden">
+                    <QRCodeCanvas id="qr-canvas" value={PANEL_URL} size={512} level="H" includeMargin={true} />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={downloadQR}
+                      className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-indigo-400 to-blue-500 text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+                    >
+                      <Download className="w-4 h-4" />
+                      PNG İndir
+                    </button>
+                    <button
+                      onClick={copyUrl}
+                      className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors"
+                    >
+                      {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                      {copied ? "Kopyalandı!" : "URL"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center">
+                      <Shield className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-base">Erişim Bilgileri</h2>
+                      <p className="text-xs text-muted-foreground">Giriş yapma talimatları</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="rounded-xl bg-muted/50 p-4 space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Panel Adresi</p>
+                      <p className="font-mono text-xs break-all text-foreground">{PANEL_URL}</p>
+                    </div>
+                    <div className="rounded-xl bg-muted/50 p-4 space-y-3">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Giriş Bilgileri</p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground text-xs">Kullanıcı</span>
+                        <span className="font-semibold text-sm font-mono">muratsen</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground text-xs">Şifre</span>
+                        <span className="font-semibold text-sm font-mono">••••••••••</span>
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs text-primary/80 space-y-2">
+                      <p className="font-semibold flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Nasıl kullanılır?
+                      </p>
+                      <ol className="list-decimal list-inside space-y-1 text-xs">
+                        <li>QR kodu telefon kameranızla okutun</li>
+                        <li>Açılan sayfada kullanıcı adı ve şifrenizi girin</li>
+                        <li>Tüm restoranları yönetebilirsiniz</li>
+                      </ol>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -1105,46 +1195,57 @@ export default function SettingsPage() {
             <div className="space-y-6">
 
               {/* Restoran Seçici */}
-              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <Store className="w-5 h-5 text-primary" />
+              <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-border bg-gradient-to-r from-muted/30 to-transparent flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400 to-primary flex items-center justify-center">
+                    <Building2 className="w-4 h-4 text-white" />
                   </div>
                   <div>
-                    <h2 className="font-bold text-base">Restoran Seçin</h2>
-                    <p className="text-xs text-muted-foreground">
-                      Seçili restoran için tüm uygulama ve panel ayarlarını aşağıdan yönetin
+                    <h2 className="font-semibold text-sm">Restoran Seçin</h2>
+                    <p className="text-xs text-muted-foreground">Seçili restoran için tüm uygulama ve panel ayarlarını yönetin</p>
+                  </div>
+                </div>
+                <div className="p-5">
+                  {restaurants.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {restaurants.map(r => (
+                        <button
+                          key={r.id}
+                          onClick={() => setSelectedRestaurantId(r.id)}
+                          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                            selectedRestaurantId === r.id
+                              ? "bg-primary text-white border-primary shadow-sm shadow-primary/20"
+                              : "border-border hover:border-primary/50 hover:bg-muted/50 text-foreground"
+                          }`}
+                        >
+                          <Store className="w-4 h-4 flex-shrink-0" />
+                          {r.name}
+                          {selectedRestaurantId === r.id && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">Restoran bulunamadı</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Bilgi Kutusu */}
+              {selectedRestaurant && (
+                <div className="rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 to-violet-500/5 px-5 py-3.5 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <Palette className="w-4 h-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      <span className="text-primary">{selectedRestaurant.name}</span> seçili
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Her bölümü ayrı ayrı açarak düzenleyebilirsiniz. Değişiklikler kaydedildiğinde ilgili uygulama bir sonraki açılışta yeni ayarları yükler.
                     </p>
                   </div>
                 </div>
-                <select
-                  value={selectedRestaurantId}
-                  onChange={e => setSelectedRestaurantId(Number(e.target.value))}
-                  className="w-full px-4 py-3 text-sm border border-border rounded-xl bg-background font-medium"
-                >
-                  {restaurants.map(r => (
-                    <option key={r.id} value={r.id}>{r.name}</option>
-                  ))}
-                </select>
-                {selectedRestaurant && (
-                  <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                    <div className="w-2 h-2 rounded-full bg-green-500" />
-                    <span>
-                      <span className="font-semibold text-foreground">{selectedRestaurant.name}</span> seçili —
-                      aşağıdaki bölümleri açarak istediğiniz ayarı düzenleyin
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Bilgi kutusu */}
-              <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
-                <Palette className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                <span>
-                  Her bölümü ayrı ayrı açarak düzenleyebilirsiniz. Değişiklikler kaydedildiğinde
-                  ilgili uygulama veya panel bir sonraki açılışta yeni ayarları yükler.
-                </span>
-              </div>
+              )}
 
               {/* Accordion bölümleri */}
               {selectedRestaurantId > 0 && (
