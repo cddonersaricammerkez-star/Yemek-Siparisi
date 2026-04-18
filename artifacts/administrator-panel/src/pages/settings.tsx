@@ -56,13 +56,14 @@ const DEFAULT_CONFIG: Record<string, Record<string, string>> = {
     bannerUrl: "",
   },
   "admin-panel": {
+    appName: "",
     brandColor: "#FF5722",
     logoUrl: "",
     bannerUrl: "",
   },
 };
 
-const SCOPE_FIELDS: Record<string, Array<{ key: string; label: string; hint?: string; type?: "color" | "url" }>> = {
+const SCOPE_FIELDS: Record<string, Array<{ key: string; label: string; hint?: string; type?: "color" | "url" | "text" }>> = {
   mobile: [
     { key: "brandColor", label: "Ana Renk", type: "color" },
     { key: "iconUrl", label: "Uygulama İkonu", hint: "Kare, en az 512×512 px önerilir" },
@@ -76,8 +77,9 @@ const SCOPE_FIELDS: Record<string, Array<{ key: string; label: string; hint?: st
     { key: "bannerUrl", label: "Panel Banner'ı", hint: "Üst alan görseli" },
   ],
   "admin-panel": [
+    { key: "appName", label: "Uygulama Adı", hint: "Giriş ekranında logorun altında görünen yazı (örn: ÇD Döner GO)", type: "text" },
+    { key: "logoUrl", label: "Logo Görseli", hint: "Giriş ekranındaki logo (URL). Şeffaf arka planlı PNG önerilir." },
     { key: "brandColor", label: "Ana Renk", type: "color" },
-    { key: "logoUrl", label: "Logo Görseli", hint: "Admin paneli logosu" },
     { key: "bannerUrl", label: "Panel Banner'ı", hint: "Üst alan görseli" },
   ],
 };
@@ -153,7 +155,7 @@ function ConfigField({
   configKey, label, hint, type = "url",
   value, onChange,
 }: {
-  configKey: string; label: string; hint?: string; type?: "color" | "url";
+  configKey: string; label: string; hint?: string; type?: "color" | "url" | "text";
   value: string; onChange: (val: string) => void;
 }) {
   if (type === "color") {
@@ -179,6 +181,21 @@ function ConfigField({
             style={{ backgroundColor: value || "#FF5722" }}
           />
         </div>
+      </div>
+    );
+  }
+  if (type === "text") {
+    return (
+      <div>
+        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">{label}</label>
+        {hint && <p className="text-xs text-muted-foreground mb-2">{hint}</p>}
+        <input
+          type="text"
+          value={value || ""}
+          onChange={e => onChange(e.target.value)}
+          placeholder={label}
+          className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
+        />
       </div>
     );
   }
