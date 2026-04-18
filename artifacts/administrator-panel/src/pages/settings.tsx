@@ -327,6 +327,20 @@ function ScopeAccordion({
   );
 }
 
+/* ─── LocalStorage helpers for saved credentials ─── */
+const CREDS_KEY = (rid: number) => `adm_creds_${rid}`;
+
+function loadSavedCreds(rid: number): { username: string; password: string } | null {
+  try {
+    const raw = localStorage.getItem(CREDS_KEY(rid));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveCreds(rid: number, username: string, password: string) {
+  localStorage.setItem(CREDS_KEY(rid), JSON.stringify({ username, password }));
+}
+
 /* ─── Credentials accordion ─── */
 function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Restaurant[]; restaurantId: number }) {
   const { toast } = useToast();
@@ -336,7 +350,9 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
   const [newPassword, setNewPassword] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
   const [showPass, setShowPass] = useState(false);
+  const [showSavedPass, setShowSavedPass] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedCreds, setSavedCreds] = useState<{ username: string; password: string } | null>(null);
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -346,8 +362,17 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
     } catch {}
   }, []);
 
-  useEffect(() => { if (open) fetchUsers(); }, [open, fetchUsers]);
-  useEffect(() => { setNewUsername(""); setNewPassword(""); setConfirmPass(""); }, [restaurantId]);
+  useEffect(() => {
+    if (open) fetchUsers();
+  }, [open, fetchUsers]);
+
+  useEffect(() => {
+    setNewUsername("");
+    setNewPassword("");
+    setConfirmPass("");
+    setShowSavedPass(false);
+    setSavedCreds(loadSavedCreds(restaurantId));
+  }, [restaurantId]);
 
   const currentUser = users.find(u => u.restaurantId === restaurantId);
 
@@ -360,7 +385,10 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
       if (newUsername.trim()) body.newUsername = newUsername.trim();
       const res = await fetch(`${API}/admin/change-password`, { method: "PUT", headers: ADM_HEADERS, body: JSON.stringify(body) });
       if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      toast({ title: "Giriş bilgileri güncellendi ✓" });
+      const savedUsername = newUsername.trim() || currentUser?.username || "";
+      saveCreds(restaurantId, savedUsername, newPassword);
+      setSavedCreds({ username: savedUsername, password: newPassword });
+      toast({ title: "Giriş bilgileri güncellendi ve kaydedildi ✓" });
       setNewPassword(""); setConfirmPass(""); setNewUsername("");
       fetchUsers();
     } catch (e: any) {
@@ -369,6 +397,12 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
       setSaving(false);
     }
   };
+
+  const headerSubtitle = savedCreds
+    ? `Kullanıcı: ${savedCreds.username}`
+    : currentUser
+    ? `Kullanıcı: ${currentUser.username}`
+    : "Admin panel kullanıcı adı & şifre";
 
   return (
     <div className="border border-border rounded-xl overflow-hidden">
@@ -382,7 +416,7 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
           </div>
           <div className="text-left">
             <p className="font-semibold text-sm">Giriş Bilgileri</p>
-            <p className="text-xs text-muted-foreground">Admin panel kullanıcı adı & şifre</p>
+            <p className="text-xs text-muted-foreground">{headerSubtitle}</p>
           </div>
         </div>
         {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
@@ -390,7 +424,37 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
 
       {open && (
         <div className="border-t border-border px-5 py-5 bg-card space-y-4">
-          {currentUser && (
+
+          {/* ─── Kayıtlı Bilgiler Kartı ─── */}
+          {savedCreds ? (
+            <div className="rounded-xl border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/30 p-4 space-y-3">
+              <div className="flex items-center gap-2 mb-1">
+                <ShieldCheck className="w-4 h-4 text-green-600 dark:text-green-400" />
+                <p className="text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide">Kayıtlı Giriş Bilgileri</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg bg-white dark:bg-muted/30 border border-border px-3 py-2.5">
+                  <p className="text-xs text-muted-foreground mb-1">Kullanıcı Adı</p>
+                  <p className="font-mono font-semibold text-sm">{savedCreds.username}</p>
+                </div>
+                <div className="rounded-lg bg-white dark:bg-muted/30 border border-border px-3 py-2.5">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs text-muted-foreground">Şifre</p>
+                    <button
+                      type="button"
+                      onClick={() => setShowSavedPass(p => !p)}
+                      className="text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showSavedPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <p className="font-mono font-semibold text-sm tracking-widest">
+                    {showSavedPass ? savedCreds.password : "•".repeat(Math.min(savedCreds.password.length, 10))}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : currentUser ? (
             <div className="rounded-xl bg-muted/40 px-4 py-3 flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4 text-primary" />
@@ -398,14 +462,18 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
               <div>
                 <p className="text-xs text-muted-foreground">Mevcut kullanıcı adı</p>
                 <p className="font-mono font-semibold text-sm">{currentUser.username}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Şifreyi görmek için aşağıdan güncelleyin</p>
               </div>
             </div>
-          )}
-          {!currentUser && (
+          ) : (
             <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
               Bu restorana ait admin kullanıcısı bulunamadı.
             </div>
           )}
+
+          {/* ─── Düzenleme Formu ─── */}
+          <div className="pt-2 border-t border-border space-y-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Bilgileri Güncelle</p>
           <div>
             <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
               Yeni Kullanıcı Adı <span className="font-normal normal-case">(opsiyonel)</span>
@@ -414,7 +482,7 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
               type="text"
               value={newUsername}
               onChange={e => setNewUsername(e.target.value)}
-              placeholder={currentUser?.username || "Değiştirmek için girin"}
+              placeholder={savedCreds?.username || currentUser?.username || "Değiştirmek için girin"}
               className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
             />
           </div>
@@ -445,6 +513,7 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
             {confirmPass && newPassword !== confirmPass && (
               <p className="text-xs text-red-500 mt-1">Şifreler eşleşmiyor</p>
             )}
+          </div>
           </div>
           <button
             onClick={handleSave}
