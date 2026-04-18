@@ -375,6 +375,7 @@ export default function Orders() {
   const [editAddress, setEditAddress] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editSaving, setEditSaving] = useState(false);
+  const [editBookAddresses, setEditBookAddresses] = useState<{ label: string; address: string }[]>([]);
   const [paymentChanging, setPaymentChanging] = useState(false);
   const [viewDate, setViewDate] = useState<string>(todayStr());
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -761,6 +762,14 @@ export default function Orders() {
   const startEdit = (order: any) => {
     setEditAddress((order as any).deliveryAddress ?? "");
     setEditPrice(String(order.totalPrice ?? ""));
+    // Müşterinin kayıtlı adreslerini bul
+    const phone = rawPhone(order.phoneNumber ?? "");
+    const book = loadAddressBook();
+    const customer = book.find(c => rawPhone(c.phone) === phone);
+    const addrs: { label: string; address: string }[] = [];
+    if (customer?.homeAddress?.trim()) addrs.push({ label: "🏠 Ev", address: customer.homeAddress.trim() });
+    if (customer?.workAddress?.trim()) addrs.push({ label: "🏢 İş", address: customer.workAddress.trim() });
+    setEditBookAddresses(addrs);
     setEditMode(true);
   };
 
@@ -781,6 +790,7 @@ export default function Orders() {
       setSelectedOrder((prev: any) => prev ? { ...prev, ...updated } : prev);
       refetch();
       setEditMode(false);
+      setEditBookAddresses([]);
       toast({ title: "Sipariş güncellendi" });
     } catch {
       toast({ title: "Hata", description: "Sipariş güncellenemedi.", variant: "destructive" });
@@ -1622,12 +1632,40 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                       <div className="flex-1">
                         <p className="text-xs font-medium text-muted-foreground uppercase">Adres</p>
                         {editMode ? (
-                          <textarea
-                            value={editAddress}
-                            onChange={e => setEditAddress(e.target.value)}
-                            rows={3}
-                            className="w-full mt-1 text-sm border border-primary/50 rounded-lg px-3 py-2 bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
-                          />
+                          <div className="mt-1 space-y-2">
+                            {editBookAddresses.length > 0 && (
+                              <div className="space-y-1.5">
+                                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">Kayıtlı Adresler</p>
+                                <div className="flex flex-wrap gap-2">
+                                  {editBookAddresses.map((a, i) => (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => setEditAddress(a.address)}
+                                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                                        editAddress === a.address
+                                          ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                          : "bg-secondary/60 text-foreground border-border hover:border-primary/50 hover:bg-primary/5"
+                                      }`}
+                                    >
+                                      <span>{a.label}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                                {editBookAddresses.some(a => a.address === editAddress) && (
+                                  <p className="text-[11px] text-muted-foreground leading-snug px-1">{editAddress}</p>
+                                )}
+                                <p className="text-[10px] text-muted-foreground">Farklı adres için aşağıya yazın</p>
+                              </div>
+                            )}
+                            <textarea
+                              value={editAddress}
+                              onChange={e => setEditAddress(e.target.value)}
+                              rows={3}
+                              placeholder="Teslimat adresi..."
+                              className="w-full text-sm border border-primary/50 rounded-lg px-3 py-2 bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
+                            />
+                          </div>
                         ) : (
                           <p className="text-sm font-medium mt-0.5 leading-snug">{(order as any).deliveryAddress}</p>
                         )}
