@@ -3,8 +3,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
   Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck,
-  History, ChevronLeft, Globe
+  History, ChevronLeft, Globe, QrCode
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
@@ -589,6 +590,36 @@ ${phoneRow}${addrRow}
                 className="w-full pl-8 pr-3 py-2 text-sm bg-secondary border border-border rounded-xl focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all resize-none"
               />
             </div>
+
+            {/* Adres QR Kodu — yalnızca telefon VE adres doluysa göster */}
+            {rawPhone(phone) && address.trim() && (
+              <div className="flex items-center gap-3 mt-1 p-2.5 rounded-xl bg-secondary border border-border">
+                <div className="bg-white rounded-lg p-1.5 flex-shrink-0 shadow-sm">
+                  <QRCodeSVG
+                    value={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`}
+                    size={68}
+                    level="M"
+                    includeMargin={false}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <QrCode className="w-3 h-3 text-primary flex-shrink-0" />
+                    <span className="text-[10px] font-bold text-primary uppercase tracking-wide">Adres QR</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-tight line-clamp-2">{address.trim()}</p>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-primary hover:underline flex items-center gap-0.5 mt-1"
+                  >
+                    <Globe className="w-2.5 h-2.5" />
+                    Haritada Aç
+                  </a>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Cart header */}
