@@ -73,6 +73,84 @@ router.delete("/admin/users/:id", async (req, res) => {
   }
 });
 
+// GET /admin/restaurant-users — users with restaurant name joined
+router.get("/admin/restaurant-users", async (_req, res) => {
+  try {
+    const users = await db
+      .select({
+        id: adminUsersTable.id,
+        username: adminUsersTable.username,
+        restaurantId: adminUsersTable.restaurantId,
+        restaurantName: restaurantsTable.name,
+        createdAt: adminUsersTable.createdAt,
+      })
+      .from(adminUsersTable)
+      .leftJoin(restaurantsTable, eq(adminUsersTable.restaurantId, restaurantsTable.id))
+      .orderBy(adminUsersTable.createdAt);
+    res.json(users);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// PUT /admin/change-password — update or create admin user for a restaurant
+router.put("/admin/change-password", async (req, res) => {
+  try {
+    const parsed = z.object({
+      restaurantId: z.number().int(),
+      newPassword: z.string().min(4),
+      newUsername: z.string().min(3).optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Şifre min 4, kullanıcı adı min 3 karakter olmalı" });
+      return;
+    }
+    const { restaurantId, newPassword, newUsername } = parsed.data;
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    // Find existing user for this restaurant
+    const [existing] = await db
+      .select()
+      .from(adminUsersTable)
+      .where(eq(adminUsersTable.restaurantId, restaurantId));
+
+    if (existing) {
+      // Update existing user
+      const updateData: Record<string, any> = { passwordHash };
+      if (newUsername) {
+        // Check username not taken by another user
+        const [taken] = await db.select().from(adminUsersTable).where(eq(adminUsersTable.username, newUsername));
+        if (taken && taken.id !== existing.id) {
+          res.status(409).json({ error: "Bu kullanıcı adı zaten kullanılıyor" });
+          return;
+        }
+        updateData.username = newUsername;
+      }
+      const [updated] = await db
+        .update(adminUsersTable)
+        .set(updateData)
+        .where(eq(adminUsersTable.id, existing.id))
+        .returning({ id: adminUsersTable.id, username: adminUsersTable.username, restaurantId: adminUsersTable.restaurantId });
+      res.json(updated);
+    } else {
+      // Create new user for this restaurant
+      if (!newUsername) {
+        res.status(400).json({ error: "Yeni kullanıcı için kullanıcı adı zorunludur" });
+        return;
+      }
+      const [taken] = await db.select().from(adminUsersTable).where(eq(adminUsersTable.username, newUsername));
+      if (taken) { res.status(409).json({ error: "Bu kullanıcı adı zaten kullanılıyor" }); return; }
+      const [created] = await db
+        .insert(adminUsersTable)
+        .values({ username: newUsername, passwordHash, restaurantId })
+        .returning({ id: adminUsersTable.id, username: adminUsersTable.username, restaurantId: adminUsersTable.restaurantId });
+      res.status(201).json(created);
+    }
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.get("/admin/cost-pin", async (_req, res) => {
   try {
     const [r] = await db.select({ costTablePin: restaurantsTable.costTablePin }).from(restaurantsTable).where(eq(restaurantsTable.id, RESTAURANT_ID));

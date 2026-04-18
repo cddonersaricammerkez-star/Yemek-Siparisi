@@ -473,27 +473,35 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
 
           {/* ─── Düzenleme Formu ─── */}
           <div className="pt-2 border-t border-border space-y-4">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Bilgileri Güncelle</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+              {currentUser ? "Bilgileri Güncelle" : "Yeni Kullanıcı Oluştur"}
+            </p>
           <div>
             <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-              Yeni Kullanıcı Adı <span className="font-normal normal-case">(opsiyonel)</span>
+              Kullanıcı Adı{" "}
+              {currentUser
+                ? <span className="font-normal normal-case">(opsiyonel — değiştirmek için girin)</span>
+                : <span className="text-red-500">*</span>
+              }
             </label>
             <input
               type="text"
               value={newUsername}
               onChange={e => setNewUsername(e.target.value)}
-              placeholder={savedCreds?.username || currentUser?.username || "Değiştirmek için girin"}
+              placeholder={currentUser ? (savedCreds?.username || currentUser?.username || "Değiştirmek için girin") : "Kullanıcı adı girin"}
               className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Yeni Şifre</label>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+              {currentUser ? "Yeni Şifre" : "Şifre"} <span className="text-red-500">*</span>
+            </label>
             <div className="relative">
               <input
                 type={showPass ? "text" : "password"}
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
-                placeholder="En az 6 karakter"
+                placeholder="En az 4 karakter"
                 className="w-full px-3 py-2 pr-10 text-sm border border-border rounded-lg bg-background"
               />
               <button type="button" onClick={() => setShowPass(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
@@ -502,7 +510,7 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Şifre Tekrar</label>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Şifre Tekrar <span className="text-red-500">*</span></label>
             <input
               type={showPass ? "text" : "password"}
               value={confirmPass}
@@ -517,11 +525,11 @@ function CredentialsAccordion({ restaurants, restaurantId }: { restaurants: Rest
           </div>
           <button
             onClick={handleSave}
-            disabled={saving || !newPassword || newPassword !== confirmPass}
+            disabled={saving || !newPassword || newPassword !== confirmPass || (!currentUser && !newUsername.trim())}
             className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-            {saving ? "Kaydediliyor..." : "Şifreyi Güncelle"}
+            {saving ? "Kaydediliyor..." : currentUser ? "Bilgileri Güncelle" : "Kullanıcı Oluştur"}
           </button>
         </div>
       )}
