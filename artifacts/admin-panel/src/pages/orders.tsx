@@ -2535,7 +2535,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Menü — Tıklayarak ekle</p>
                       {/* Kategori filtreleri */}
                       {manualMenuItems.length > 0 && (
-                        <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+                        <div className="flex flex-wrap gap-1.5">
                           {["Tümü", ...Array.from(new Set(manualMenuItems.map((m: any) => m.category).filter(Boolean)))].map((cat) => {
                             const isAll = cat === "Tümü";
                             const active = isAll ? menuCategoryFilter === "" : menuCategoryFilter === cat;
@@ -2543,7 +2543,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                               <button
                                 key={cat}
                                 onClick={() => { setMenuCategoryFilter(isAll ? "" : (cat as string)); setMenuSearch(""); }}
-                                className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
+                                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
                                   active
                                     ? "bg-primary text-primary-foreground border-primary shadow-sm"
                                     : "bg-secondary/60 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
