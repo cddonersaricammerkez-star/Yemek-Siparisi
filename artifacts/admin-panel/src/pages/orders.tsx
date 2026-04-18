@@ -409,6 +409,7 @@ export default function Orders() {
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
+  const [menuCategoryFilter, setMenuCategoryFilter] = useState("");
   const [addrSuggestions, setAddrSuggestions] = useState<any[]>([]);
   const [addrDropdownOpen, setAddrDropdownOpen] = useState(false);
   const scheduledPrintTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -963,6 +964,7 @@ export default function Orders() {
         }
       } catch {}
       setMenuSearch("");
+      setMenuCategoryFilter("");
       setManualOrderOpen(false);
       refetch();
       const orderLabel = `#${created.monthlyNumber ?? created.id}`;
@@ -2170,7 +2172,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => { if (!manualSubmitting) { setManualOrderOpen(false); setMenuSearch(""); } }}
+              onClick={() => { if (!manualSubmitting) { setManualOrderOpen(false); setMenuSearch(""); setMenuCategoryFilter(""); } }}
               className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm"
             />
             <motion.div
@@ -2192,7 +2194,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                     <h3 className="font-bold text-foreground">Yeni Sipariş</h3>
                   </div>
                   <button
-                    onClick={() => { if (!manualSubmitting) { setManualOrderOpen(false); setMenuSearch(""); } }}
+                    onClick={() => { if (!manualSubmitting) { setManualOrderOpen(false); setMenuSearch(""); setMenuCategoryFilter(""); } }}
                     className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors"
                   >
                     <X className="w-4 h-4 text-muted-foreground" />
@@ -2441,12 +2443,35 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                   <div className="flex-1 flex flex-col min-h-0">
                     <div className="px-4 pt-3 pb-2 flex-shrink-0 space-y-2">
                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Menü — Tıklayarak ekle</p>
+                      {/* Kategori filtreleri */}
+                      {manualMenuItems.length > 0 && (
+                        <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+                          {["Tümü", ...Array.from(new Set(manualMenuItems.map((m: any) => m.category).filter(Boolean)))].map((cat) => {
+                            const isAll = cat === "Tümü";
+                            const active = isAll ? menuCategoryFilter === "" : menuCategoryFilter === cat;
+                            return (
+                              <button
+                                key={cat}
+                                onClick={() => { setMenuCategoryFilter(isAll ? "" : (cat as string)); setMenuSearch(""); }}
+                                className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
+                                  active
+                                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                    : "bg-secondary/60 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                                }`}
+                              >
+                                {cat}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {/* Arama */}
                       <div className="relative">
                         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                         <input
                           type="text"
                           value={menuSearch}
-                          onChange={e => setMenuSearch(e.target.value)}
+                          onChange={e => { setMenuSearch(e.target.value); if (e.target.value) setMenuCategoryFilter(""); }}
                           placeholder="Ürün ara..."
                           className="w-full pl-8 pr-8 py-1.5 text-sm rounded-lg border border-border bg-secondary/40 focus:outline-none focus:ring-1 focus:ring-primary/40 placeholder:text-muted-foreground/60"
                         />
@@ -2476,20 +2501,22 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                           const q = menuSearch.toLowerCase().trim();
                           const filtered = manualMenuItems.filter((m: any) =>
                             m.isAvailable !== false &&
-                            (q === "" || m.name.toLowerCase().includes(q) || (m.category ?? "").toLowerCase().includes(q))
+                            (q === "" || m.name.toLowerCase().includes(q) || (m.category ?? "").toLowerCase().includes(q)) &&
+                            (menuCategoryFilter === "" || m.category === menuCategoryFilter)
                           );
                           if (filtered.length === 0) return (
                             <div className="flex flex-col items-center justify-center py-12 gap-2">
                               <AlertCircle className="w-6 h-6 text-muted-foreground opacity-40" />
-                              <p className="text-sm text-muted-foreground">"{menuSearch}" için sonuç yok</p>
+                              <p className="text-sm text-muted-foreground">{menuSearch ? `"${menuSearch}" için sonuç yok` : "Bu kategoride ürün yok"}</p>
                             </div>
                           );
-                          const categories = q !== "" ? ["Sonuçlar"] : [...new Set(filtered.map((m: any) => m.category))];
+                          const showFlat = q !== "" || menuCategoryFilter !== "";
+                          const categories = showFlat ? ["Sonuçlar"] : [...new Set(filtered.map((m: any) => m.category))];
                           return categories.map(cat => (
                             <div key={cat} className="mb-4">
                               <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-1 mb-1.5 sticky top-0 bg-card py-1">{cat}</p>
                               <div className="grid grid-cols-2 gap-1.5">
-                                {(q !== "" ? filtered : filtered.filter((m: any) => m.category === cat)).map((item: any) => {
+                                {(showFlat ? filtered : filtered.filter((m: any) => m.category === cat)).map((item: any) => {
                                   const qty = manualPicked[item.id] ?? 0;
                                   const price = item.discountedPrice ?? item.price;
                                   return (
