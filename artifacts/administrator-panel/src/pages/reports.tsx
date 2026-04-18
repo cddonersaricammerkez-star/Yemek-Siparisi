@@ -871,6 +871,7 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<Period>("today");
   const [restaurantId, setRestaurantId] = useState<string>("all");
   const [restIdSearch, setRestIdSearch] = useState<string>("");
+  const [allRestaurants, setAllRestaurants] = useState<{ id: number; name: string }[]>([]);
   const [dateFrom, setDateFrom] = useState(todayStr());
   const [dateTo, setDateTo] = useState(todayStr());
   const [activeTab, setActiveTab] = useState<Tab | null>(null);
@@ -957,6 +958,14 @@ export default function ReportsPage() {
     } finally {
       setAccLoading(false);
     }
+  }, []);
+
+  // Tüm restoranları bir kere çek (aramanın rapor verisine bağımlı olmaması için)
+  useEffect(() => {
+    fetch(`${API}/restaurants`, { headers: SUPER_HEADER })
+      .then(r => r.ok ? r.json() : [])
+      .then((list: { id: number; name: string }[]) => setAllRestaurants(list))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -1183,13 +1192,13 @@ export default function ReportsPage() {
                     if (val === "") {
                       setRestaurantId("all");
                     } else {
-                      const match = data?.restaurants.find(r => String(r.id) === val);
+                      const match = allRestaurants.find(r => String(r.id) === val);
                       if (match) setRestaurantId(String(match.id));
                     }
                   }}
                   onKeyDown={e => {
                     if (e.key === "Enter" && restIdSearch) {
-                      const match = data?.restaurants.find(r => String(r.id) === restIdSearch);
+                      const match = allRestaurants.find(r => String(r.id) === restIdSearch);
                       if (match) setRestaurantId(String(match.id));
                     }
                     if (e.key === "Escape") { setRestIdSearch(""); setRestaurantId("all"); }
@@ -1199,7 +1208,7 @@ export default function ReportsPage() {
               </div>
               {restIdSearch && (
                 (() => {
-                  const match = data?.restaurants.find(r => String(r.id) === restIdSearch);
+                  const match = allRestaurants.find(r => String(r.id) === restIdSearch);
                   return match ? (
                     <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg flex items-center gap-1">
                       <Store className="w-3 h-3" />{match.name}
