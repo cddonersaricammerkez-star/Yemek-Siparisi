@@ -272,6 +272,17 @@ export const menuCategoriesTable = pgTable("menu_categories", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const commissionRatesTable = pgTable("commission_rates", {
+  id: serial("id").primaryKey(),
+  dailyFee: real("daily_fee").notNull(),
+  commissionPerOrder: real("commission_per_order").notNull(),
+  effectiveFrom: text("effective_from").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type CommissionRate = typeof commissionRatesTable.$inferSelect;
+
 export type Restaurant = typeof restaurantsTable.$inferSelect;
 export type OrderMessage = typeof orderMessagesTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;

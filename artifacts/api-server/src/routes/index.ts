@@ -20,6 +20,7 @@ import courierTransfersRouter from "./courier-transfers";
 import menuOptionsRouter from "./menu-options";
 import menuCategoriesRouter from "./menu-categories";
 import backupRouter from "./backup";
+import commissionRatesRouter from "./commission-rates";
 
 const router: IRouter = Router();
 
@@ -44,5 +45,6 @@ router.use(courierTransfersRouter);
 router.use(menuOptionsRouter);
 router.use(menuCategoriesRouter);
 router.use(backupRouter);
+router.use(commissionRatesRouter);
 
 export default router;

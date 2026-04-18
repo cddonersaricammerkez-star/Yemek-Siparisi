@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, ordersTable, restaurantsTable, couriersTable, courierLocationsTable } from "@workspace/db";
-import { eq, desc, and, gte, lt, sql } from "drizzle-orm";
+import { db, ordersTable, restaurantsTable, couriersTable, courierLocationsTable, commissionRatesTable } from "@workspace/db";
+import { eq, desc, and, gte, lt, lte, asc, sql } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -432,11 +432,24 @@ router.get("/orders/accounting", async (req, res) => {
     const dateFromStr = (req.query.dateFrom as string) || todayIstanbul();
     const dateToStr   = (req.query.dateTo   as string) || todayIstanbul();
 
-    const DAILY_FEE   = 50;
-    const COMMISSION  = 5;
-
     const { start } = dayRange(dateFromStr);
     const { end }   = dayRange(dateToStr);
+
+    // Tüm komisyon tarihçesini yükle (eskiden yeniye)
+    const rateHistory = await db
+      .select()
+      .from(commissionRatesTable)
+      .orderBy(asc(commissionRatesTable.effectiveFrom));
+
+    // Bir gün için geçerli tarifeyi bul
+    function rateForDay(date: string): { dailyFee: number; commissionPerOrder: number } {
+      let rate = rateHistory[0] ?? { dailyFee: 50, commissionPerOrder: 5 };
+      for (const r of rateHistory) {
+        if (r.effectiveFrom <= date) rate = r;
+        else break;
+      }
+      return { dailyFee: rate.dailyFee, commissionPerOrder: rate.commissionPerOrder };
+    }
 
     const conditions: any[] = [gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)];
     if (restaurantId) conditions.push(eq(ordersTable.restaurantId, restaurantId));
@@ -505,19 +518,24 @@ router.get("/orders/accounting", async (req, res) => {
       const rm = restaurantMap[rId];
       const name = rm?.name ?? allRestaurants.find(r => r.id === rId)?.name ?? String(rId);
       const rows = days.map(date => {
+        const { dailyFee, commissionPerOrder } = rateForDay(date);
         const dm = rm?.dayMap[date];
         const active = !!(dm && dm.allOrders > 0);
         const deliveredApp = dm?.deliveredApp ?? 0;
-        const systemFee = active ? DAILY_FEE : 0;
-        const commission = deliveredApp * COMMISSION;
-        return { date, active, allOrders: dm?.allOrders ?? 0, deliveredApp, systemFee, commission, dayTotal: systemFee + commission };
+        const systemFee = active ? dailyFee : 0;
+        const commission = deliveredApp * commissionPerOrder;
+        return { date, active, allOrders: dm?.allOrders ?? 0, deliveredApp, systemFee, commission, dayTotal: systemFee + commission, dailyFee, commissionPerOrder };
       });
       const totalSystemFee  = rows.reduce((s, r) => s + r.systemFee, 0);
       const totalCommission = rows.reduce((s, r) => s + r.commission, 0);
       result.push({ restaurantId: rId, restaurantName: name, rows, totalSystemFee, totalCommission, grandTotal: totalSystemFee + totalCommission, activeDays: rows.filter(r => r.active).length });
     }
 
-    res.json({ dateFrom: dateFromStr, dateTo: dateToStr, dailyFee: DAILY_FEE, commissionPerOrder: COMMISSION, restaurants: result });
+    // Aktif tarife (bugün için geçerli)
+    const todayStr2 = todayIstanbul();
+    const activeRate = rateForDay(todayStr2);
+
+    res.json({ dateFrom: dateFromStr, dateTo: dateToStr, dailyFee: activeRate.dailyFee, commissionPerOrder: activeRate.commissionPerOrder, restaurants: result });
   } catch (e: any) {
     console.error("[accounting]", e?.message, e?.stack);
     res.status(500).json({ error: "Sunucu hatası" });

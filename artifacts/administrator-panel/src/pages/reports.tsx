@@ -49,10 +49,16 @@ type SalonTable = {
   items: OrderItem[]; totalPrice: string | number; createdAt: string; status: string;
 };
 
+type CommissionRate = {
+  id: number; dailyFee: number; commissionPerOrder: number;
+  effectiveFrom: string; note: string | null; createdAt: string;
+};
+
 type DayRow = {
   date: string; active: boolean;
   allOrders: number; deliveredApp: number;
   systemFee: number; commission: number; dayTotal: number;
+  dailyFee?: number; commissionPerOrder?: number;
 };
 type RestaurantAccounting = {
   restaurantId: number; restaurantName: string;
@@ -853,7 +859,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
 // ─── Ana Sayfa ────────────────────────────────────────────────────────────────
 export default function ReportsPage() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
-  const [activeSection, setActiveSection] = useState<"rapor" | "muhasebe">("rapor");
+  const [activeSection, setActiveSection] = useState<"rapor" | "muhasebe" | "komisyon">("rapor");
 
   // Rapor state
   const [period, setPeriod] = useState<Period>("today");
@@ -871,6 +877,15 @@ export default function ReportsPage() {
   const [accDateTo, setAccDateTo] = useState(todayStr());
   const [accData, setAccData] = useState<AccountingData | null>(null);
   const [accLoading, setAccLoading] = useState(false);
+
+  // Komisyon state
+  const [commRates, setCommRates] = useState<CommissionRate[]>([]);
+  const [commLoading, setCommLoading] = useState(false);
+  const [commSaving, setCommSaving] = useState(false);
+  const [newDailyFee, setNewDailyFee] = useState("");
+  const [newCommission, setNewCommission] = useState("");
+  const [newEffectiveFrom, setNewEffectiveFrom] = useState(todayStr());
+  const [newNote, setNewNote] = useState("");
 
   const { toast } = useToast();
 
@@ -942,12 +957,58 @@ export default function ReportsPage() {
     fetchTables(restaurantId);
   }, [period, restaurantId, fetchReport, fetchTables]);
 
+  const fetchCommissionRates = useCallback(async () => {
+    setCommLoading(true);
+    try {
+      const res = await fetch(`${API}/commission-rates`, { headers: SUPER_HEADER });
+      if (!res.ok) throw new Error();
+      setCommRates(await res.json());
+    } catch {
+      toast({ title: "Komisyon tarifeleri yüklenemedi", variant: "destructive" });
+    } finally {
+      setCommLoading(false);
+    }
+  }, []);
+
+  const saveCommissionRate = async () => {
+    const df = parseFloat(newDailyFee);
+    const cp = parseFloat(newCommission);
+    if (isNaN(df) || isNaN(cp) || df < 0 || cp < 0 || !newEffectiveFrom) {
+      toast({ title: "Lütfen tüm alanları doldurun", variant: "destructive" });
+      return;
+    }
+    setCommSaving(true);
+    try {
+      const res = await fetch(`${API}/commission-rates`, {
+        method: "POST",
+        headers: { ...SUPER_HEADER, "Content-Type": "application/json" },
+        body: JSON.stringify({ dailyFee: df, commissionPerOrder: cp, effectiveFrom: newEffectiveFrom, note: newNote || null }),
+      });
+      if (!res.ok) throw new Error();
+      toast({ title: "Tarife kaydedildi" });
+      setNewDailyFee(""); setNewCommission(""); setNewNote("");
+      await fetchCommissionRates();
+      setAccData(null); // muhasebe yeniden yüklensin
+    } catch {
+      toast({ title: "Kayıt başarısız", variant: "destructive" });
+    } finally {
+      setCommSaving(false);
+    }
+  };
+
   // Muhasebe: sayfa açıldığında otomatik yükle (bu ayın başından bugüne)
   useEffect(() => {
     if (activeSection === "muhasebe" && !accData && !accLoading) {
       fetchAccounting(accRestId, accDateFrom, accDateTo);
     }
   }, [activeSection, accData, accLoading, accRestId, accDateFrom, accDateTo, fetchAccounting]);
+
+  // Komisyon: sekme açıldığında yükle
+  useEffect(() => {
+    if (activeSection === "komisyon" && commRates.length === 0 && !commLoading) {
+      fetchCommissionRates();
+    }
+  }, [activeSection, commRates.length, commLoading, fetchCommissionRates]);
 
   const applyCustom = () => {
     if (!dateFrom || !dateTo) return;
@@ -1075,7 +1136,12 @@ export default function ReportsPage() {
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeSection === "muhasebe" ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"}`}
             >
               <Calculator className="w-4 h-4" />Muhasebe
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground font-bold">YENİ</span>
+            </button>
+            <button
+              onClick={() => setActiveSection("komisyon")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeSection === "komisyon" ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <BadgePercent className="w-4 h-4" />Komisyon
             </button>
           </div>
 
@@ -1340,7 +1406,7 @@ export default function ReportsPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
                     <KpiCard label="Restoran Sayısı" value={accData.restaurants.length} icon={<Building2 className="w-5 h-5" />} gradient="bg-gradient-to-br from-slate-500 to-slate-700" textColor="text-white" />
                     <KpiCard label="Toplam Aktif Gün" value={totalActive} icon={<Activity className="w-5 h-5" />} gradient="bg-gradient-to-br from-teal-500 to-teal-700" textColor="text-white" />
-                    <KpiCard label="Uygulama Teslim" value={totalDel} sub={`${totalDel} × 5 ₺ komisyon`} icon={<Smartphone className="w-5 h-5" />} gradient="bg-gradient-to-br from-purple-500 to-purple-700" textColor="text-white" />
+                    <KpiCard label="Uygulama Teslim" value={totalDel} sub={`${totalDel} × ${accData.commissionPerOrder} ₺ komisyon`} icon={<Smartphone className="w-5 h-5" />} gradient="bg-gradient-to-br from-purple-500 to-purple-700" textColor="text-white" />
                     <KpiCard label="Sistem Bedeli" value={fmtPrice(gs)} icon={<Banknote className="w-5 h-5" />} gradient="bg-gradient-to-br from-blue-500 to-blue-700" textColor="text-white" />
                     <KpiCard label="Toplam Tahsilat" value={fmtPrice(gt)} sub={`${fmtPrice(gs)} sistem + ${fmtPrice(gc)} komisyon`} icon={<Receipt className="w-5 h-5" />} gradient="bg-gradient-to-br from-orange-500 to-rose-600" textColor="text-white" />
                   </div>
@@ -1368,6 +1434,156 @@ export default function ReportsPage() {
                   <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ─── KOMİSYON BÖLÜMÜ ─── */}
+          {activeSection === "komisyon" && (
+            <div className="space-y-6">
+
+              {/* Aktif Tarife */}
+              {commRates.length > 0 && (() => {
+                const active = commRates[0];
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl p-6 text-white">
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+                          <Banknote className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm opacity-80">Günlük Sistem Bedeli</p>
+                          <p className="text-3xl font-bold">{active.dailyFee} ₺</p>
+                        </div>
+                      </div>
+                      <p className="text-xs opacity-70">Her sipariş olan gün uygulanır</p>
+                      <p className="text-xs opacity-60 mt-1">{active.effectiveFrom} tarihinden itibaren geçerli</p>
+                    </div>
+                    <div className="bg-gradient-to-br from-purple-500 to-purple-700 rounded-2xl p-6 text-white">
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+                          <Smartphone className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm opacity-80">Uygulama Sipariş Komisyonu</p>
+                          <p className="text-3xl font-bold">{active.commissionPerOrder} ₺</p>
+                        </div>
+                      </div>
+                      <p className="text-xs opacity-70">Teslim edilen her uygulama siparişi için</p>
+                      <p className="text-xs opacity-60 mt-1">{active.effectiveFrom} tarihinden itibaren geçerli</p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Yeni Tarife Formu */}
+              <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                <div className="flex items-center gap-2 font-semibold text-sm">
+                  <BadgePercent className="w-4 h-4 text-primary" />Yeni Tarife Ekle
+                  <span className="text-xs text-muted-foreground font-normal ml-1">— Belirlenen tarihten itibaren geçerli olur, önceki veriler değişmez</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Günlük Sistem Bedeli (₺)</label>
+                    <input
+                      type="number" min="0" step="0.01"
+                      value={newDailyFee}
+                      onChange={e => setNewDailyFee(e.target.value)}
+                      placeholder="50"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Uygulama Komisyonu (₺/sipariş)</label>
+                    <input
+                      type="number" min="0" step="0.01"
+                      value={newCommission}
+                      onChange={e => setNewCommission(e.target.value)}
+                      placeholder="5"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Geçerlilik Başlangıcı</label>
+                    <input
+                      type="date"
+                      value={newEffectiveFrom}
+                      onChange={e => setNewEffectiveFrom(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Not (opsiyonel)</label>
+                    <input
+                      type="text"
+                      value={newNote}
+                      onChange={e => setNewNote(e.target.value)}
+                      placeholder="Güncelleme nedeni..."
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <button
+                  onClick={saveCommissionRate}
+                  disabled={commSaving || !newDailyFee || !newCommission}
+                  className="flex items-center gap-2 px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-60"
+                >
+                  {commSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <BadgePercent className="w-4 h-4" />}
+                  Tarifeyi Kaydet
+                </button>
+              </div>
+
+              {/* Tarife Geçmişi */}
+              <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+                  <div className="flex items-center gap-2 font-semibold text-sm">
+                    <CalendarDays className="w-4 h-4 text-primary" />Tarife Geçmişi
+                  </div>
+                  <button onClick={fetchCommissionRates} disabled={commLoading} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors">
+                    {commLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}Yenile
+                  </button>
+                </div>
+                {commLoading ? (
+                  <div className="flex items-center justify-center py-10">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : commRates.length === 0 ? (
+                  <div className="py-10 text-center text-muted-foreground text-sm">Henüz tarife eklenmemiş</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/40">
+                        <tr>
+                          <th className="px-4 py-3 text-left font-semibold text-muted-foreground">#</th>
+                          <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Geçerlilik Başlangıcı</th>
+                          <th className="px-4 py-3 text-right font-semibold text-muted-foreground">Günlük Sistem Bedeli</th>
+                          <th className="px-4 py-3 text-right font-semibold text-muted-foreground">Uygulama Komisyonu</th>
+                          <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Not</th>
+                          <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Eklenme</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {commRates.map((r, i) => (
+                          <tr key={r.id} className={`border-t border-border ${i === 0 ? "bg-primary/5" : ""}`}>
+                            <td className="px-4 py-3 text-muted-foreground">{r.id}</td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                {i === 0 && <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary text-primary-foreground font-bold">AKTİF</span>}
+                                <span className="font-medium">{r.effectiveFrom}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-right font-bold text-blue-600 dark:text-blue-400">{r.dailyFee} ₺</td>
+                            <td className="px-4 py-3 text-right font-bold text-purple-600 dark:text-purple-400">{r.commissionPerOrder} ₺</td>
+                            <td className="px-4 py-3 text-muted-foreground">{r.note ?? "—"}</td>
+                            <td className="px-4 py-3 text-muted-foreground text-xs">{new Date(r.createdAt).toLocaleDateString("tr-TR")}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
             </div>
           )}
 
