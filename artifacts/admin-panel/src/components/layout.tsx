@@ -435,17 +435,35 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         }`}
       >
         {/* Header */}
-        <div className={`border-b border-sidebar-border/50 flex-shrink-0 flex items-center ${sidebarCollapsed ? "p-2 flex-col gap-2 justify-center" : "px-3 py-2 justify-end"}`}>
+        <div className={`border-b border-sidebar-border/50 flex-shrink-0 ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-2" : "p-5"}`}>
           {sidebarCollapsed ? (
-            <button
-              onClick={toggleSidebar}
-              title="Menüyü Genişlet"
-              className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors"
-            >
-              <PanelLeftOpen className="w-5 h-5" />
-            </button>
-          ) : (
             <>
+              <img
+                src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
+                alt={brandName}
+                className="w-9 h-9 object-contain"
+                onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+              />
+              <button
+                onClick={toggleSidebar}
+                title="Menüyü Genişlet"
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors"
+              >
+                <PanelLeftOpen className="w-5 h-5" />
+              </button>
+            </>
+          ) : (
+            <div className="flex items-center gap-3">
+              <img
+                src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
+                alt={brandName}
+                className="w-9 h-9 object-contain flex-shrink-0"
+                onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+              />
+              <div className="flex-1 min-w-0">
+                <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">{brandName}</h1>
+                <p className="text-[11px] text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
+              </div>
               <button
                 onClick={toggleSidebar}
                 title="Menüyü Gizle"
@@ -453,59 +471,7 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>
-              {restaurants.length > 0 && (
-                <div ref={restaurantPickerRef} className="relative">
-                  {/* Süper admin (restaurantId=null): tüm restoranlar arasında geçiş yapabilir */}
-                  {user.restaurantId == null ? (
-                    <>
-                      <button
-                        onClick={() => setShowRestaurantPicker(v => !v)}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-foreground transition-colors text-xs font-medium"
-                      >
-                        <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-                        <span className="flex-1 text-left truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
-                        <ChevronDown className={`w-3 h-3 text-sidebar-foreground/50 transition-transform ${showRestaurantPicker ? "rotate-180" : ""}`} />
-                      </button>
-                      <AnimatePresence>
-                        {showRestaurantPicker && (
-                          <motion.div
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.12 }}
-                            className="absolute left-0 right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden"
-                          >
-                            {restaurants.map(r => (
-                              <button
-                                key={r.id}
-                                onClick={() => { setRestaurantId(r.id); setShowRestaurantPicker(false); }}
-                                className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-left hover:bg-muted transition-colors ${r.id === restaurantId ? "bg-primary/10 text-primary font-semibold" : "text-foreground"}`}
-                              >
-                                <Store className={`w-3.5 h-3.5 flex-shrink-0 ${r.id === restaurantId ? "text-primary" : "text-muted-foreground"}`} />
-                                <span className="truncate">{r.name}</span>
-                                {r.id === restaurantId && <CheckCircle className="w-3.5 h-3.5 ml-auto flex-shrink-0 text-primary" />}
-                              </button>
-                            ))}
-                            <Link href="/restaurants" onClick={() => setShowRestaurantPicker(false)}>
-                              <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground hover:bg-muted border-t border-border/50 transition-colors">
-                                <Plus className="w-3.5 h-3.5" />
-                                Tüm Restoranları Yönet
-                              </div>
-                            </Link>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </>
-                  ) : (
-                    /* Restoran bazlı kullanıcı: sadece kendi restoranını görür, değiştiremez */
-                    <div className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-sidebar-accent/60 text-sidebar-foreground text-xs font-medium">
-                      <Store className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-                      <span className="flex-1 truncate">{restaurant?.name ?? `Restoran #${restaurantId}`}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
+            </div>
           )}
         </div>
 
