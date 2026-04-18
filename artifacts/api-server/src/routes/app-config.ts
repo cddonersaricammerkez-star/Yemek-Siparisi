@@ -152,4 +152,32 @@ router.put("/admin/change-password", async (req, res) => {
   }
 });
 
+/* ─── GET /api/system/support-phone (public) ─── */
+router.get("/system/support-phone", async (_req, res) => {
+  try {
+    const rows = await db.select().from(appConfigsTable).where(
+      and(isNull(appConfigsTable.restaurantId), eq(appConfigsTable.scope, "system"), eq(appConfigsTable.configKey, "supportPhone"))
+    ).limit(1);
+    res.json({ supportPhone: rows[0]?.configValue ?? null });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+/* ─── PUT /api/system/support-phone (x-administrator-role) ─── */
+router.put("/system/support-phone", async (req, res) => {
+  if (req.headers["x-administrator-role"] !== "true") {
+    res.status(403).json({ error: "Erişim reddedildi" }); return;
+  }
+  try {
+    const parsed = z.object({ supportPhone: z.string().max(30) }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Geçersiz veri" }); return; }
+    const val = parsed.data.supportPhone.trim() || null;
+    await upsertConfig(null, "system", "supportPhone", val);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 export default router;

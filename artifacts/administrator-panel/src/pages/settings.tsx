@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 
 const SIDEBAR_KEY = "administrator_sidebar_collapsed";
-const SUPPORT_PHONE_KEY = "adm_support_phone";
 const PROD = "yemek-siparisi--cddonersaricamm.replit.app";
 const PANEL_URL = `https://${PROD}/administrator-panel/`;
 const API = "/api";
@@ -798,7 +797,7 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<"panel" | "restaurant" | "vault">("panel");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<number>(0);
-  const [supportPhoneInput, setSupportPhoneInput] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
+  const [supportPhoneInput, setSupportPhoneInput] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -809,6 +808,13 @@ export default function SettingsPage() {
         setRestaurants(active);
         if (active.length > 0) setSelectedRestaurantId(active[0].id);
       })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API}/system/support-phone`)
+      .then(r => r.json())
+      .then(d => { if (d.supportPhone) setSupportPhoneInput(d.supportPhone); })
       .catch(() => {});
   }, []);
 
@@ -900,10 +906,19 @@ export default function SettingsPage() {
                     className="flex-1 px-3 py-2 text-sm border border-border rounded-xl bg-secondary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                   />
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       const v = supportPhoneInput.trim();
-                      localStorage.setItem(SUPPORT_PHONE_KEY, v);
-                      toast({ title: "Destek hattı kaydedildi" });
+                      try {
+                        const r = await fetch(`${API}/system/support-phone`, {
+                          method: "PUT",
+                          headers: { ...ADM_HEADERS, "Content-Type": "application/json" },
+                          body: JSON.stringify({ supportPhone: v }),
+                        });
+                        if (r.ok) toast({ title: "Destek hattı kaydedildi" });
+                        else toast({ title: "Kaydedilemedi", variant: "destructive" });
+                      } catch {
+                        toast({ title: "Bağlantı hatası", variant: "destructive" });
+                      }
                     }}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
                   >
