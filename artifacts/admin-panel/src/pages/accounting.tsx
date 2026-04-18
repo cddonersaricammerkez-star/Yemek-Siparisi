@@ -3,7 +3,7 @@ import { useListAdminOrders } from "@workspace/api-client-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from "recharts";
 import { subDays, subMonths, format, isToday, isThisWeek, isThisMonth, isThisYear, getHours, parseISO, startOfDay, endOfDay } from "date-fns";
@@ -647,11 +647,11 @@ export default function Accounting() {
           </div>
           <div className="h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barCategoryGap="30%">
                 <defs>
-                  <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#FF5722" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#FF5722" stopOpacity={0} />
+                  <linearGradient id="barGradRev" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#FF5722" stopOpacity={0.9} />
+                    <stop offset="100%" stopColor="#FF8A65" stopOpacity={0.6} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
@@ -673,9 +673,10 @@ export default function Accounting() {
                   contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 8px 24px rgba(0,0,0,0.12)" }}
                   formatter={(value: number) => [formatCurrency(value), "Ciro"]}
                   labelStyle={{ fontWeight: "bold", color: "hsl(var(--foreground))", marginBottom: "4px" }}
+                  cursor={{ fill: "hsl(var(--muted))", radius: 6 }}
                 />
-                <Area type="monotone" dataKey="revenue" stroke="#FF5722" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRev)" dot={false} />
-              </AreaChart>
+                <Bar dataKey="revenue" fill="url(#barGradRev)" radius={[6, 6, 0, 0]} maxBarSize={48} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
