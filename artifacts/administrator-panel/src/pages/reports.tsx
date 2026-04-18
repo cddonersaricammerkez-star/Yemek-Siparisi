@@ -8,8 +8,14 @@ import {
   BarChart3, RefreshCw, Loader2, Archive,
   Truck, Utensils, Smartphone, AlertTriangle,
   Clock, XCircle, ChevronDown, ChevronUp, ShoppingBag,
-  CalendarDays, Store, Filter, Printer, CheckCircle2
+  CalendarDays, Store, Filter, Printer, CheckCircle2,
+  TrendingUp, Banknote, CreditCard, Wifi, Package,
+  Users, MapPin, Table2, Activity,
 } from "lucide-react";
+import {
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend,
+} from "recharts";
 
 const API = "/api";
 const PROD = "yemek-siparisi--cddonersaricamm.replit.app";
@@ -37,19 +43,25 @@ type ReportData = {
   restaurants: { id: number; name: string; authorizedName: string | null; tcNumber: string | null; taxNumber: string | null }[];
   masa: CategoryData; salonPaket: CategoryData; musteriApp: CategoryData; kurye: CategoryData;
 };
+type SalonTable = {
+  id: number; tableNumber: number | null; waiterName: string | null;
+  items: OrderItem[]; totalPrice: string | number; createdAt: string; status: string;
+};
 
 const PERIOD_LABELS: Record<Period, string> = {
   today: "Bugün", week: "Son 7 Gün", month: "Bu Ay", year: "Bu Yıl", custom: "Özel Tarih", all: "Tüm Zamanlar",
 };
 const STATUS_MAP: Record<string, { label: string; cls: string; pCls: string }> = {
-  pending:      { label: "Bekliyor",      cls: "bg-yellow-100 text-yellow-700",  pCls: "color:#92400e;background:#fef3c7" },
-  preparing:    { label: "Hazırlanıyor",  cls: "bg-blue-100 text-blue-700",      pCls: "color:#1e40af;background:#dbeafe" },
-  salon_open:   { label: "Masa Açık",     cls: "bg-teal-100 text-teal-700",      pCls: "color:#0f766e;background:#ccfbf1" },
-  "on-the-way": { label: "Yolda",         cls: "bg-orange-100 text-orange-700",  pCls: "color:#c2410c;background:#ffedd5" },
-  delivered:    { label: "Teslim Edildi", cls: "bg-emerald-100 text-emerald-700",pCls: "color:#065f46;background:#d1fae5" },
-  rejected:     { label: "İptal/Red",     cls: "bg-red-100 text-red-700",        pCls: "color:#991b1b;background:#fee2e2" },
+  pending:      { label: "Bekliyor",      cls: "bg-yellow-100 text-yellow-700",   pCls: "color:#92400e;background:#fef3c7" },
+  preparing:    { label: "Hazırlanıyor",  cls: "bg-blue-100 text-blue-700",       pCls: "color:#1e40af;background:#dbeafe" },
+  salon_open:   { label: "Masa Açık",     cls: "bg-teal-100 text-teal-700",       pCls: "color:#0f766e;background:#ccfbf1" },
+  "on-the-way": { label: "Yolda",         cls: "bg-orange-100 text-orange-700",   pCls: "color:#c2410c;background:#ffedd5" },
+  delivered:    { label: "Teslim Edildi", cls: "bg-emerald-100 text-emerald-700", pCls: "color:#065f46;background:#d1fae5" },
+  rejected:     { label: "İptal/Red",     cls: "bg-red-100 text-red-700",         pCls: "color:#991b1b;background:#fee2e2" },
 };
 const PAY_MAP: Record<string, string> = { cash: "Nakit", card: "Kart", online: "Online" };
+const PAY_COLORS: Record<string, string> = { cash: "#10b981", card: "#3b82f6", online: "#a855f7" };
+const TYPE_COLORS = { masa: "#14b8a6", salonPaket: "#3b82f6", musteriApp: "#a855f7", kurye: "#f97316" };
 
 function fmtPrice(v: string | number) {
   return Number(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
@@ -58,19 +70,151 @@ function fmtDate(d: string | null) {
   if (!d) return "—";
   return new Date(d).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
+function fmtTime(d: string | null) {
+  if (!d) return "—";
+  return new Date(d).toLocaleString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+}
 function todayStr() { return new Date().toISOString().slice(0, 10); }
 
-// ─── Mini stat card ──────────────────────────────────────────────────────────
-function MiniStat({ label, value, cls }: { label: string; value: string | number; cls: string }) {
+// ─── KPI Card ───────────────────────────────────────────────────────────────
+function KpiCard({ label, value, sub, icon, gradient, textColor }: {
+  label: string; value: string | number; sub?: string;
+  icon: React.ReactNode; gradient: string; textColor: string;
+}) {
   return (
-    <div className={`rounded-xl px-3 py-2 text-center min-w-0 ${cls}`}>
-      <p className="text-lg font-bold leading-tight">{value}</p>
-      <p className="text-xs font-medium opacity-80 leading-tight mt-0.5">{label}</p>
+    <div className={`relative overflow-hidden rounded-2xl p-5 ${gradient} border border-white/10 shadow-sm`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 min-w-0">
+          <p className={`text-xs font-semibold uppercase tracking-wider opacity-75 ${textColor}`}>{label}</p>
+          <p className={`text-2xl font-extrabold mt-1 leading-none ${textColor}`}>{value}</p>
+          {sub && <p className={`text-xs mt-1.5 opacity-70 ${textColor}`}>{sub}</p>}
+        </div>
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center bg-white/20 flex-shrink-0 ${textColor}`}>
+          {icon}
+        </div>
+      </div>
     </div>
   );
 }
 
-// ─── Interactive order row ───────────────────────────────────────────────────
+// ─── Mini stat pill ─────────────────────────────────────────────────────────
+function Pill({ label, value, cls }: { label: string; value: string | number; cls: string }) {
+  return (
+    <div className={`rounded-xl px-3 py-2 text-center ${cls}`}>
+      <p className="text-base font-bold leading-tight">{value}</p>
+      <p className="text-[10px] font-medium opacity-80 mt-0.5 leading-tight">{label}</p>
+    </div>
+  );
+}
+
+// ─── Category card ──────────────────────────────────────────────────────────
+function CategoryCard({ title, icon, stats, color, onView }: {
+  title: string; icon: React.ReactNode; stats: Stats; color: string; onView: () => void;
+}) {
+  const delivPct = stats.total > 0 ? Math.round((stats.delivered / stats.total) * 100) : 0;
+  return (
+    <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <span className={`${color}`}>{icon}</span>
+        <p className="font-bold text-sm text-foreground flex-1">{title}</p>
+        <button onClick={onView} className="text-xs text-primary hover:underline font-medium">Detay →</button>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Pill label="Toplam" value={stats.total} cls="bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300" />
+        <Pill label="Teslim" value={stats.delivered} cls="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300" />
+        <Pill label="İptal" value={stats.rejected} cls="bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400" />
+      </div>
+      <div>
+        <div className="flex justify-between text-xs mb-1">
+          <span className="text-muted-foreground">Teslim oranı</span>
+          <span className="font-semibold text-foreground">{delivPct}%</span>
+        </div>
+        <div className="h-2 rounded-full bg-muted overflow-hidden">
+          <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${delivPct}%` }} />
+        </div>
+      </div>
+      <div className="flex justify-between items-center pt-1 border-t border-border">
+        <span className="text-xs text-muted-foreground">Ciro</span>
+        <span className="text-sm font-bold text-foreground">{fmtPrice(stats.revenue)}</span>
+      </div>
+    </div>
+  );
+}
+
+// ─── Active table card ───────────────────────────────────────────────────────
+function TableCard({ table }: { table: SalonTable }) {
+  const [open, setOpen] = useState(false);
+  const elapsed = Math.round((Date.now() - new Date(table.createdAt).getTime()) / 60000);
+  const hours = Math.floor(elapsed / 60);
+  const mins = elapsed % 60;
+  const elapsedStr = hours > 0 ? `${hours}sa ${mins}dk` : `${mins}dk`;
+  return (
+    <div className="bg-card border border-teal-200 dark:border-teal-800 rounded-2xl overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-3 bg-teal-50 dark:bg-teal-950/30 cursor-pointer" onClick={() => setOpen(o => !o)}>
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-teal-500 text-white font-bold text-sm flex items-center justify-center">{table.tableNumber}</div>
+          <div>
+            <p className="text-sm font-bold text-foreground">Masa {table.tableNumber}</p>
+            {table.waiterName && <p className="text-xs text-muted-foreground">{table.waiterName}</p>}
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <p className="text-sm font-bold text-teal-700 dark:text-teal-400">{fmtPrice(table.totalPrice)}</p>
+            <p className="text-xs text-muted-foreground flex items-center gap-1 justify-end"><Clock className="w-3 h-3" />{elapsedStr}</p>
+          </div>
+          {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+        </div>
+      </div>
+      {open && (
+        <div className="px-4 py-3 space-y-1.5">
+          {(table.items || []).map((it, i) => (
+            <div key={i} className="flex justify-between text-xs">
+              <span className="text-muted-foreground">{it.quantity}× {it.name}</span>
+              <span className="font-semibold text-foreground">{fmtPrice(it.price * it.quantity)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Courier performance row ─────────────────────────────────────────────────
+function CourierRow({ name, orders }: { name: string; orders: Order[] }) {
+  const delivered = orders.filter(o => o.status === "delivered").length;
+  const rejected = orders.filter(o => o.status === "rejected").length;
+  const active = orders.filter(o => o.status !== "delivered" && o.status !== "rejected").length;
+  const revenue = orders.filter(o => o.status === "delivered").reduce((s, o) => s + Number(o.totalPrice), 0);
+  const rate = orders.length > 0 ? Math.round((delivered / orders.length) * 100) : 0;
+  return (
+    <tr className="border-b border-border hover:bg-muted/20 transition-colors">
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 text-xs font-bold flex items-center justify-center flex-shrink-0">
+            {name.charAt(0).toUpperCase()}
+          </div>
+          <span className="text-sm font-semibold text-foreground">{name}</span>
+        </div>
+      </td>
+      <td className="px-4 py-3 text-right text-sm font-bold text-foreground">{orders.length}</td>
+      <td className="px-4 py-3 text-right text-sm text-emerald-600 font-semibold">{delivered}</td>
+      <td className="px-4 py-3 text-right text-sm text-red-500 font-semibold">{rejected}</td>
+      <td className="px-4 py-3 text-right text-sm text-yellow-600 font-semibold">{active}</td>
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-2">
+          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+            <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${rate}%` }} />
+          </div>
+          <span className="text-xs text-muted-foreground w-8 text-right">{rate}%</span>
+        </div>
+      </td>
+      <td className="px-4 py-3 text-right text-sm font-semibold text-foreground">{fmtPrice(revenue)}</td>
+    </tr>
+  );
+}
+
+// ─── Interactive order row ────────────────────────────────────────────────────
 function OrderRow({ order }: { order: Order }) {
   const [open, setOpen] = useState(false);
   const st = STATUS_MAP[order.status] ?? { label: order.status, cls: "bg-muted text-muted-foreground", pCls: "" };
@@ -120,21 +264,20 @@ function OrderRow({ order }: { order: Order }) {
   );
 }
 
-// ─── Interactive category section ────────────────────────────────────────────
+// ─── Category detail section ─────────────────────────────────────────────────
 function CategorySection({ data }: { data: CategoryData }) {
   const [showAll, setShowAll] = useState(false);
   const { stats, orders } = data;
   const visible = showAll ? orders : orders.slice(0, 50);
-  const delivRate = stats.total > 0 ? Math.round((stats.delivered / stats.total) * 100) : 0;
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <MiniStat label="Toplam"        value={stats.total}           cls="bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300" />
-        <MiniStat label="Teslim"        value={stats.delivered}       cls="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300" />
-        <MiniStat label="İptal / Red"   value={stats.rejected}        cls="bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300" />
-        <MiniStat label="Aktif"         value={stats.active}          cls="bg-yellow-50 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300" />
-        <MiniStat label={`Teslim Cirosu (${delivRate}%)`} value={fmtPrice(stats.revenue)} cls="bg-purple-50 text-purple-700 dark:bg-purple-900/20 dark:text-purple-300" />
-        <MiniStat label="Tüm Ciro"      value={fmtPrice(stats.totalRevenue)} cls="bg-orange-50 text-orange-700 dark:bg-orange-900/20 dark:text-orange-300" />
+        <Pill label="Toplam"       value={stats.total}           cls="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300" />
+        <Pill label="Teslim"       value={stats.delivered}       cls="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300" />
+        <Pill label="İptal/Red"    value={stats.rejected}        cls="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300" />
+        <Pill label="Aktif"        value={stats.active}          cls="bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300" />
+        <Pill label="Teslim Cirosu" value={fmtPrice(stats.revenue)} cls="bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300" />
+        <Pill label="Tüm Ciro"    value={fmtPrice(stats.totalRevenue)} cls="bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300" />
       </div>
       {orders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
@@ -173,77 +316,11 @@ function CategorySection({ data }: { data: CategoryData }) {
   );
 }
 
-// ─── Genel Özet Tablosu ──────────────────────────────────────────────────────
-function SummaryTable({ data, onTabClick }: { data: ReportData; onTabClick?: (t: Tab) => void }) {
-  const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
-    { key: "masa",       label: "Masa Müşterileri",  icon: <Utensils className="w-4 h-4" /> },
-    { key: "salonPaket", label: "Salon Paket",        icon: <ShoppingBag className="w-4 h-4" /> },
-    { key: "musteriApp", label: "Müşteri Uygulaması", icon: <Smartphone className="w-4 h-4" /> },
-    { key: "kurye",      label: "Kurye Teslimatı",    icon: <Truck className="w-4 h-4" /> },
-  ];
-  const grandTotal    = data.masa.stats.total    + data.salonPaket.stats.total    + data.musteriApp.stats.total;
-  const grandDel      = data.masa.stats.delivered + data.salonPaket.stats.delivered + data.musteriApp.stats.delivered;
-  const grandRej      = data.masa.stats.rejected  + data.salonPaket.stats.rejected  + data.musteriApp.stats.rejected;
-  const grandAct      = data.masa.stats.active    + data.salonPaket.stats.active    + data.musteriApp.stats.active;
-  const grandRev      = data.masa.stats.revenue   + data.salonPaket.stats.revenue   + data.musteriApp.stats.revenue;
-  const grandTotalRev = data.masa.stats.totalRevenue + data.salonPaket.stats.totalRevenue + data.musteriApp.stats.totalRevenue;
-  return (
-    <div className="bg-card border border-border rounded-2xl overflow-hidden mb-6">
-      <div className="px-4 py-3 border-b border-border bg-muted/30">
-        <p className="text-sm font-bold text-foreground">Genel Özet</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-muted/40 text-muted-foreground text-xs border-b border-border">
-              <th className="px-4 py-2.5 text-left font-semibold">Kategori</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Toplam</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Teslim</th>
-              <th className="px-4 py-2.5 text-right font-semibold">İptal/Red</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Aktif</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Teslim Cirosu</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Tüm Ciro</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tabs.map(t => {
-              const s = data[t.key].stats;
-              return (
-                <tr key={t.key} onClick={() => onTabClick?.(t.key)} className={`border-b border-border transition-colors ${onTabClick ? "hover:bg-muted/20 cursor-pointer" : ""}`}>
-                  <td className="px-4 py-3"><span className="flex items-center gap-2 font-medium text-foreground"><span className="text-muted-foreground">{t.icon}</span>{t.label}</span></td>
-                  <td className="px-4 py-3 text-right font-bold text-foreground">{s.total}</td>
-                  <td className="px-4 py-3 text-right text-emerald-600 font-semibold">{s.delivered}</td>
-                  <td className="px-4 py-3 text-right text-red-500 font-semibold">{s.rejected}</td>
-                  <td className="px-4 py-3 text-right text-yellow-600 font-semibold">{s.active}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-foreground">{fmtPrice(s.revenue)}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-muted-foreground">{fmtPrice(s.totalRevenue)}</td>
-                </tr>
-              );
-            })}
-            <tr className="bg-muted/30 font-bold border-t-2 border-border">
-              <td className="px-4 py-3 text-foreground text-sm">TOPLAM</td>
-              <td className="px-4 py-3 text-right text-foreground">{grandTotal}</td>
-              <td className="px-4 py-3 text-right text-emerald-600">{grandDel}</td>
-              <td className="px-4 py-3 text-right text-red-500">{grandRej}</td>
-              <td className="px-4 py-3 text-right text-yellow-600">{grandAct}</td>
-              <td className="px-4 py-3 text-right text-foreground">{fmtPrice(grandRev)}</td>
-              <td className="px-4 py-3 text-right text-muted-foreground">{fmtPrice(grandTotalRev)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-// ─── Print-only report (all orders, no 50 limit) ─────────────────────────────
-function PrintReport({ data, restaurantLabel, authorizedLabel, tcNumber, taxNumber, periodLabel }: {
-  data: ReportData;
-  restaurantLabel: string;
-  authorizedLabel: string;
-  tcNumber: string;
-  taxNumber: string;
-  periodLabel: string;
+// ─── Print-only report ────────────────────────────────────────────────────────
+function PrintReport({ data, tables, restaurantLabel, authorizedLabel, tcNumber, taxNumber, periodLabel }: {
+  data: ReportData; tables: SalonTable[];
+  restaurantLabel: string; authorizedLabel: string;
+  tcNumber: string; taxNumber: string; periodLabel: string;
 }) {
   const categories: { key: Tab; label: string }[] = [
     { key: "masa",       label: "Masa Müşterileri" },
@@ -252,45 +329,80 @@ function PrintReport({ data, restaurantLabel, authorizedLabel, tcNumber, taxNumb
     { key: "kurye",      label: "Kurye Teslimatları" },
   ];
 
+  const grandTotal    = data.masa.stats.total    + data.salonPaket.stats.total    + data.musteriApp.stats.total;
+  const grandDel      = data.masa.stats.delivered + data.salonPaket.stats.delivered + data.musteriApp.stats.delivered;
+  const grandRej      = data.masa.stats.rejected  + data.salonPaket.stats.rejected  + data.musteriApp.stats.rejected;
+  const grandRev      = data.masa.stats.revenue   + data.salonPaket.stats.revenue   + data.musteriApp.stats.revenue;
+  const grandTotalRev = data.masa.stats.totalRevenue + data.salonPaket.stats.totalRevenue + data.musteriApp.stats.totalRevenue;
+
+  // Kurye özeti
+  const courierMap: Record<string, Order[]> = {};
+  [...data.kurye.orders].forEach(o => {
+    if (o.courierName) {
+      courierMap[o.courierName] = courierMap[o.courierName] || [];
+      courierMap[o.courierName].push(o);
+    }
+  });
+
+  // Ödeme dağılımı (tüm kategoriler)
+  const allDelivered = [
+    ...data.masa.orders, ...data.salonPaket.orders, ...data.musteriApp.orders
+  ].filter(o => o.status === "delivered");
+  const payCounts: Record<string, { count: number; total: number }> = {};
+  allDelivered.forEach(o => {
+    const k = o.paymentMethod;
+    payCounts[k] = payCounts[k] || { count: 0, total: 0 };
+    payCounts[k].count++;
+    payCounts[k].total += Number(o.totalPrice);
+  });
+
   return (
-    <div style={{ fontFamily: "Arial, sans-serif", color: "#111", fontSize: 12 }}>
+    <div style={{ fontFamily: "Arial, sans-serif", color: "#111", fontSize: 11 }}>
       {/* Başlık */}
-      <div style={{ borderBottom: "2px solid #FF5722", paddingBottom: 10, marginBottom: 16 }}>
+      <div style={{ borderBottom: "2px solid #FF5722", paddingBottom: 10, marginBottom: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             {authorizedLabel && (
-              <div style={{ fontSize: 18, fontWeight: 700, color: "#FF5722", lineHeight: 1.2 }}>{authorizedLabel}</div>
+              <div style={{ fontSize: 17, fontWeight: 700, color: "#FF5722" }}>{authorizedLabel}</div>
             )}
             {authorizedLabel && (tcNumber || taxNumber) && (
-              <div style={{ fontSize: 11, color: "#555", marginTop: 2, lineHeight: 1.6 }}>
+              <div style={{ fontSize: 10, color: "#555", marginTop: 2 }}>
                 {tcNumber && <span>TC: <strong>{tcNumber}</strong></span>}
                 {tcNumber && taxNumber && <span style={{ margin: "0 6px" }}>·</span>}
                 {taxNumber && <span>Vergi No: <strong>{taxNumber}</strong></span>}
               </div>
             )}
-            <div style={{ fontSize: authorizedLabel ? 13 : 18, fontWeight: authorizedLabel ? 600 : 700, color: authorizedLabel ? "#333" : "#FF5722", marginTop: authorizedLabel ? 4 : 0 }}>{restaurantLabel}</div>
-            <div style={{ fontSize: 11, color: "#777", marginTop: 5 }}>
-              <strong>Dönem:</strong> {periodLabel} &nbsp;|&nbsp;
+            <div style={{ fontSize: authorizedLabel ? 12 : 17, fontWeight: authorizedLabel ? 600 : 700, color: authorizedLabel ? "#333" : "#FF5722", marginTop: 2 }}>{restaurantLabel}</div>
+            <div style={{ fontSize: 10, color: "#777", marginTop: 4 }}>
+              <strong>Dönem:</strong> {periodLabel} &nbsp;·&nbsp;
               <strong>Oluşturulma:</strong> {new Date().toLocaleString("tr-TR")}
             </div>
           </div>
-          <div style={{ fontSize: 10, color: "#aaa", textAlign: "right", marginTop: 2 }}>Sipariş Raporu</div>
+          <div style={{ fontSize: 9, color: "#aaa", textAlign: "right" }}>ÇD Döner GO — Yönetici Raporu</div>
         </div>
       </div>
 
+      {/* KPI Özet */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+        {[
+          { label: "Toplam Sipariş", value: grandTotal, color: "#3b82f6" },
+          { label: "Teslim Edilen", value: grandDel, color: "#10b981" },
+          { label: "İptal/Red", value: grandRej, color: "#ef4444" },
+          { label: "Teslim Cirosu", value: fmtPrice(grandRev), color: "#8b5cf6" },
+          { label: "Toplam Ciro", value: fmtPrice(grandTotalRev), color: "#f97316" },
+        ].map(k => (
+          <div key={k.label} style={{ flex: 1, border: `1px solid ${k.color}30`, borderRadius: 8, padding: "6px 8px", background: `${k.color}08`, textAlign: "center" }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: k.color }}>{k.value}</div>
+            <div style={{ fontSize: 9, color: "#555", marginTop: 2 }}>{k.label}</div>
+          </div>
+        ))}
+      </div>
+
       {/* Genel özet tablosu */}
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: "#333" }}>Genel Özet</div>
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 5, color: "#333", borderBottom: "1px solid #fce7d9", paddingBottom: 3 }}>GENEL ÖZET</div>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10, tableLayout: "fixed" }}>
-          <colgroup>
-            <col style={{ width: "28%" }} />
-            <col style={{ width: "10%" }} />
-            <col style={{ width: "10%" }} />
-            <col style={{ width: "11%" }} />
-            <col style={{ width: "10%" }} />
-            <col style={{ width: "15%" }} />
-            <col style={{ width: "16%" }} />
-          </colgroup>
+          <colgroup><col style={{ width: "28%" }} /><col style={{ width: "10%" }} /><col style={{ width: "10%" }} /><col style={{ width: "11%" }} /><col style={{ width: "10%" }} /><col style={{ width: "15%" }} /><col style={{ width: "16%" }} /></colgroup>
           <thead>
             <tr style={{ background: "#f3f4f6" }}>
               {["Kategori","Toplam","Teslim","İptal/Red","Aktif","Teslim Cirosu","Tüm Ciro"].map(h => (
@@ -303,74 +415,134 @@ function PrintReport({ data, restaurantLabel, authorizedLabel, tcNumber, taxNumb
               const s = data[c.key].stats;
               return (
                 <tr key={c.key}>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", fontWeight: 600 }}>{c.label}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", fontWeight: 700 }}>{s.total}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#059669" }}>{s.delivered}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#dc2626" }}>{s.rejected}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#d97706" }}>{s.active}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right" }}>{fmtPrice(s.revenue)}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#555" }}>{fmtPrice(s.totalRevenue)}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", fontWeight: 600 }}>{c.label}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", fontWeight: 700 }}>{s.total}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#059669" }}>{s.delivered}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#dc2626" }}>{s.rejected}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#d97706" }}>{s.active}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right" }}>{fmtPrice(s.revenue)}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#555" }}>{fmtPrice(s.totalRevenue)}</td>
                 </tr>
               );
             })}
-            {/* Genel toplam */}
-            {(() => {
-              const g = {
-                total: data.masa.stats.total + data.salonPaket.stats.total + data.musteriApp.stats.total,
-                del: data.masa.stats.delivered + data.salonPaket.stats.delivered + data.musteriApp.stats.delivered,
-                rej: data.masa.stats.rejected + data.salonPaket.stats.rejected + data.musteriApp.stats.rejected,
-                act: data.masa.stats.active + data.salonPaket.stats.active + data.musteriApp.stats.active,
-                rev: data.masa.stats.revenue + data.salonPaket.stats.revenue + data.musteriApp.stats.revenue,
-                tot: data.masa.stats.totalRevenue + data.salonPaket.stats.totalRevenue + data.musteriApp.stats.totalRevenue,
-              };
-              return (
-                <tr style={{ background: "#f9fafb", fontWeight: 700 }}>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px" }}>TOPLAM</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right" }}>{g.total}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#059669" }}>{g.del}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#dc2626" }}>{g.rej}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#d97706" }}>{g.act}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right" }}>{fmtPrice(g.rev)}</td>
-                  <td style={{ border: "1px solid #ddd", padding: "5px 8px", textAlign: "right", color: "#555" }}>{fmtPrice(g.tot)}</td>
-                </tr>
-              );
-            })()}
+            <tr style={{ background: "#f9fafb", fontWeight: 700 }}>
+              <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>TOPLAM</td>
+              <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right" }}>{grandTotal}</td>
+              <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#059669" }}>{grandDel}</td>
+              <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#dc2626" }}>{grandRej}</td>
+              <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#d97706" }}>{grandTotal - grandDel - grandRej}</td>
+              <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right" }}>{fmtPrice(grandRev)}</td>
+              <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#555" }}>{fmtPrice(grandTotalRev)}</td>
+            </tr>
           </tbody>
         </table>
       </div>
 
-      {/* Kategori detayları */}
+      {/* Ödeme Dağılımı */}
+      {Object.keys(payCounts).length > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 5, color: "#333", borderBottom: "1px solid #fce7d9", paddingBottom: 3 }}>ÖDEME DAĞILIMI (Teslim Edilen)</div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10 }}>
+            <thead><tr style={{ background: "#f3f4f6" }}>
+              {["Ödeme Yöntemi","Adet","Toplam"].map(h => <th key={h} style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: h === "Ödeme Yöntemi" ? "left" : "right", fontWeight: 700 }}>{h}</th>)}
+            </tr></thead>
+            <tbody>
+              {Object.entries(payCounts).map(([k, v]) => (
+                <tr key={k}>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>{PAY_MAP[k] ?? k}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right" }}>{v.count}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", fontWeight: 700 }}>{fmtPrice(v.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Kurye Performansı */}
+      {Object.keys(courierMap).length > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 5, color: "#333", borderBottom: "1px solid #fce7d9", paddingBottom: 3 }}>KURYE PERFORMANSI</div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10, tableLayout: "fixed" }}>
+            <colgroup><col style={{ width: "28%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /></colgroup>
+            <thead><tr style={{ background: "#f3f4f6" }}>
+              {["Kurye","Sipariş","Teslim","İptal","Aktif","Oran","Ciro"].map(h => (
+                <th key={h} style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: h === "Kurye" ? "left" : "right", fontWeight: 700 }}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {Object.entries(courierMap).map(([name, ords]) => {
+                const del = ords.filter(o => o.status === "delivered").length;
+                const rej = ords.filter(o => o.status === "rejected").length;
+                const act = ords.length - del - rej;
+                const rev = ords.filter(o => o.status === "delivered").reduce((s, o) => s + Number(o.totalPrice), 0);
+                const rate = ords.length > 0 ? Math.round((del / ords.length) * 100) : 0;
+                return (
+                  <tr key={name}>
+                    <td style={{ border: "1px solid #ddd", padding: "4px 6px", fontWeight: 600 }}>{name}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", fontWeight: 700 }}>{ords.length}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#059669" }}>{del}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#dc2626" }}>{rej}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", color: "#d97706" }}>{act}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right" }}>{rate}%</td>
+                    <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", fontWeight: 700 }}>{fmtPrice(rev)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Aktif Masalar */}
+      {tables.length > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 5, color: "#333", borderBottom: "1px solid #fce7d9", paddingBottom: 3 }}>AKTİF MASALAR ({tables.length})</div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10, tableLayout: "fixed" }}>
+            <colgroup><col style={{ width: "10%" }} /><col style={{ width: "20%" }} /><col style={{ width: "45%" }} /><col style={{ width: "25%" }} /></colgroup>
+            <thead><tr style={{ background: "#f3f4f6" }}>
+              {["Masa","Garson","Sipariş İçeriği","Tutar"].map(h => (
+                <th key={h} style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: h === "Tutar" ? "right" : "left", fontWeight: 700 }}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {tables.map((t, i) => (
+                <tr key={t.id} style={{ background: i % 2 === 0 ? "#fff" : "#fafafa" }}>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", fontWeight: 700 }}>#{t.tableNumber}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>{t.waiterName ?? "—"}</td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px" }}>
+                    {(t.items || []).map((it, j) => <span key={j}>{j > 0 ? ", " : ""}{it.quantity}× {it.name}</span>)}
+                  </td>
+                  <td style={{ border: "1px solid #ddd", padding: "4px 6px", textAlign: "right", fontWeight: 700 }}>{fmtPrice(t.totalPrice)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Kategori Detayları */}
       {categories.map(c => {
         const { stats, orders } = data[c.key];
         const delivRate = stats.total > 0 ? Math.round((stats.delivered / stats.total) * 100) : 0;
         return (
-          <div key={c.key} style={{ marginBottom: 18, pageBreakBefore: "auto" }}>
+          <div key={c.key} style={{ marginBottom: 16, pageBreakBefore: "auto" }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#FF5722", marginBottom: 5, borderBottom: "1px solid #fce7d9", paddingBottom: 3 }}>
               {c.label}
-              <span style={{ fontSize: 10, fontWeight: 400, color: "#555", marginLeft: 10 }}>
-                {stats.total} sipariş · {stats.delivered} teslim · {stats.rejected} iptal · {delivRate}% teslim · Ciro: {fmtPrice(stats.revenue)}
+              <span style={{ fontSize: 9, fontWeight: 400, color: "#555", marginLeft: 8 }}>
+                {stats.total} sipariş · {stats.delivered} teslim · {stats.rejected} iptal · {delivRate}% teslim oranı · Ciro: {fmtPrice(stats.revenue)}
               </span>
             </div>
             {orders.length === 0 ? (
               <p style={{ color: "#999", fontSize: 10, fontStyle: "italic" }}>Bu kategoride sipariş bulunmuyor.</p>
             ) : (
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 9, tableLayout: "fixed" }}>
-                <colgroup>
-                  <col style={{ width: "8%" }} />
-                  <col style={{ width: "18%" }} />
-                  <col style={{ width: "16%" }} />
-                  <col style={{ width: "14%" }} />
-                  <col style={{ width: "8%" }} />
-                  <col style={{ width: "13%" }} />
-                  <col style={{ width: "23%" }} />
-                </colgroup>
-                <thead>
-                  <tr style={{ background: "#f3f4f6" }}>
-                    {["No","Restoran","Müşteri/Masa","Durum","Ödeme","Tutar","Tarih"].map(h => (
-                      <th key={h} style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: h === "Tutar" ? "right" : "left", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
+                <colgroup><col style={{ width: "8%" }} /><col style={{ width: "18%" }} /><col style={{ width: "16%" }} /><col style={{ width: "14%" }} /><col style={{ width: "8%" }} /><col style={{ width: "13%" }} /><col style={{ width: "23%" }} /></colgroup>
+                <thead><tr style={{ background: "#f3f4f6" }}>
+                  {["No","Restoran","Müşteri/Masa","Durum","Ödeme","Tutar","Tarih"].map(h => (
+                    <th key={h} style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: h === "Tutar" ? "right" : "left", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h}</th>
+                  ))}
+                </tr></thead>
                 <tbody>
                   {orders.map((o, idx) => {
                     const st = STATUS_MAP[o.status];
@@ -379,9 +551,7 @@ function PrintReport({ data, restaurantLabel, authorizedLabel, tcNumber, taxNumb
                         <td style={{ border: "1px solid #ddd", padding: "3px 4px", fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{o.monthlyNumber ?? o.dailyNumber ?? o.id}</td>
                         <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.restaurantName}</td>
                         <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.tableNumber ? `Masa ${o.tableNumber}` : o.phoneNumber || "—"}</td>
-                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {st?.label ?? o.status}
-                        </td>
+                        <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{st?.label ?? o.status}</td>
                         <td style={{ border: "1px solid #ddd", padding: "3px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{PAY_MAP[o.paymentMethod] ?? o.paymentMethod}</td>
                         <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", fontWeight: 700, whiteSpace: "nowrap" }}>{fmtPrice(o.totalPrice)}</td>
                         <td style={{ border: "1px solid #ddd", padding: "3px 4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{fmtDate(o.createdAt)}</td>
@@ -395,27 +565,64 @@ function PrintReport({ data, restaurantLabel, authorizedLabel, tcNumber, taxNumb
         );
       })}
 
-      <div style={{ borderTop: "1px solid #ddd", paddingTop: 8, fontSize: 10, color: "#999", textAlign: "center" }}>
+      <div style={{ borderTop: "1px solid #ddd", paddingTop: 8, fontSize: 9, color: "#999", textAlign: "center" }}>
         ÇD Döner GO — Yönetici Raporu &nbsp;·&nbsp; {new Date().toLocaleString("tr-TR")}
       </div>
     </div>
   );
 }
 
-// ─── Ana Sayfa ───────────────────────────────────────────────────────────────
-export default function ReportsPage() {
+// ─── Sidebar (shared) ─────────────────────────────────────────────────────────
+function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [, navigate] = useLocation();
+  const navItem = (label: string, icon: React.ReactNode, path: string | null, active = false, href?: string) => {
+    const cls = `flex items-center rounded-xl text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"} ${active ? "bg-sidebar-accent text-white" : "text-slate-400 hover:text-white hover:bg-sidebar-accent"}`;
+    if (href) return <a href={href} target="_blank" rel="noopener noreferrer" className={cls + " no-underline"} title={label}>{icon}{!collapsed && <><span>{label}</span><ExternalLink className="w-3 h-3 ml-auto" /></>}</a>;
+    return <div onClick={() => path && navigate(path)} className={cls} title={label}>{icon}{!collapsed && label}</div>;
+  };
+  return (
+    <aside className={`no-print ${collapsed ? "w-14" : "w-60"} bg-sidebar flex flex-col fixed top-0 left-0 h-full z-20 transition-all duration-300`}>
+      <div className={`flex items-center border-b border-sidebar-border ${collapsed ? "justify-center px-0 py-5" : "gap-3 px-4 py-5"}`}>
+        <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center flex-shrink-0"><ShieldCheck className="w-5 h-5 text-white" /></div>
+        {!collapsed && (<div className="flex-1 min-w-0"><p className="text-white font-bold text-sm">Administrator</p><p className="text-slate-400 text-xs">muratsen</p></div>)}
+        <button onClick={onToggle} className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-sidebar-accent transition-colors flex-shrink-0">
+          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </button>
+      </div>
+      <nav className="flex-1 px-2 py-4 space-y-1">
+        {navItem("Restoranlar", <LayoutDashboard className="w-4 h-4 flex-shrink-0" />, "/")}
+        {navItem("Raporlar", <BarChart3 className="w-4 h-4 flex-shrink-0" />, "/reports", true)}
+        {navItem("Yedek / Arşiv", <Archive className="w-4 h-4 flex-shrink-0" />, "/backup")}
+        {navItem("Ayarlar", <Settings className="w-4 h-4 flex-shrink-0" />, "/settings")}
+        {navItem("Canlı Site", <Globe className="w-4 h-4 flex-shrink-0" />, null, false, `https://${PROD}`)}
+      </nav>
+      <div className="px-2 py-4 border-t border-sidebar-border">
+        <button onClick={() => { logout(); window.location.href = "/login"; }} title="Çıkış Yap" className={`w-full flex items-center rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
+          <LogOut className="w-4 h-4 flex-shrink-0" />{!collapsed && "Çıkış Yap"}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+// ─── Ana Sayfa ────────────────────────────────────────────────────────────────
+export default function ReportsPage() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
   const [period, setPeriod] = useState<Period>("today");
   const [restaurantId, setRestaurantId] = useState<string>("all");
   const [dateFrom, setDateFrom] = useState(todayStr());
   const [dateTo, setDateTo] = useState(todayStr());
-  const [activeTab, setActiveTab] = useState<Tab>("masa");
+  const [activeTab, setActiveTab] = useState<Tab | null>(null);
   const [data, setData] = useState<ReportData | null>(null);
+  const [tables, setTables] = useState<SalonTable[]>([]);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
-  // Print CSS — inject once
+  const toggleSidebar = () => {
+    setCollapsed(prev => { const next = !prev; localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0"); return next; });
+  };
+
+  // Print CSS
   useEffect(() => {
     const style = document.createElement("style");
     style.id = "rpt-print-css";
@@ -432,21 +639,12 @@ export default function ReportsPage() {
     return () => { document.getElementById("rpt-print-css")?.remove(); };
   }, []);
 
-  const toggleSidebar = () => {
-    setCollapsed(prev => { const next = !prev; localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0"); return next; });
-  };
-
   const fetchReport = useCallback(async (p: Period, rId: string, dFrom: string, dTo: string) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (p === "custom") {
-        params.set("dateFrom", dFrom);
-        params.set("dateTo", dTo);
-        params.set("period", "all");
-      } else {
-        params.set("period", p);
-      }
+      if (p === "custom") { params.set("dateFrom", dFrom); params.set("dateTo", dTo); params.set("period", "all"); }
+      else { params.set("period", p); }
       if (rId !== "all") params.set("restaurantId", rId);
       const res = await fetch(`${API}/orders/super-report?${params}`, { headers: SUPER_HEADER });
       if (!res.ok) throw new Error("Sunucu hatası");
@@ -458,87 +656,103 @@ export default function ReportsPage() {
     }
   }, []);
 
+  const fetchTables = useCallback(async (rId: string) => {
+    try {
+      const params = new URLSearchParams();
+      if (rId !== "all") params.set("restaurantId", rId);
+      const res = await fetch(`${API}/salon/tables?${params}`);
+      if (res.ok) setTables(await res.json());
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (period === "custom" && (!dateFrom || !dateTo)) return;
     fetchReport(period, restaurantId, dateFrom, dateTo);
-  }, [period, restaurantId, fetchReport]);
+    fetchTables(restaurantId);
+  }, [period, restaurantId, fetchReport, fetchTables]);
 
   const applyCustom = () => {
     if (!dateFrom || !dateTo) return;
     fetchReport("custom", restaurantId, dateFrom, dateTo);
+    fetchTables(restaurantId);
   };
 
   const selectedRestaurant = restaurantId === "all" ? null : data?.restaurants.find(r => String(r.id) === restaurantId);
   const restaurantLabel = restaurantId === "all" ? "Tüm Restoranlar" : selectedRestaurant?.name ?? restaurantId;
   const authorizedLabel = selectedRestaurant?.authorizedName ?? "";
-  const tcNumberLabel = selectedRestaurant?.tcNumber ?? "";
-  const taxNumberLabel = selectedRestaurant?.taxNumber ?? "";
+  const periodLabel = period === "custom" ? `${dateFrom} – ${dateTo}` : PERIOD_LABELS[period];
 
-  const periodLabel = period === "custom"
-    ? `${dateFrom} – ${dateTo}`
-    : PERIOD_LABELS[period];
+  // Computed data
+  const grandTotal    = data ? data.masa.stats.total    + data.salonPaket.stats.total    + data.musteriApp.stats.total : 0;
+  const grandDel      = data ? data.masa.stats.delivered + data.salonPaket.stats.delivered + data.musteriApp.stats.delivered : 0;
+  const grandRej      = data ? data.masa.stats.rejected  + data.salonPaket.stats.rejected  + data.musteriApp.stats.rejected : 0;
+  const grandAct      = data ? data.masa.stats.active    + data.salonPaket.stats.active    + data.musteriApp.stats.active : 0;
+  const grandRev      = data ? data.masa.stats.revenue   + data.salonPaket.stats.revenue   + data.musteriApp.stats.revenue : 0;
+  const grandTotalRev = data ? data.masa.stats.totalRevenue + data.salonPaket.stats.totalRevenue + data.musteriApp.stats.totalRevenue : 0;
 
-  const tabs: { key: Tab; label: string; icon: React.ReactNode; color: string }[] = [
+  const delivRate = grandTotal > 0 ? Math.round((grandDel / grandTotal) * 100) : 0;
+
+  // Kurye map
+  const courierMap: Record<string, Order[]> = {};
+  if (data) {
+    [...data.kurye.orders].forEach(o => {
+      if (o.courierName) {
+        courierMap[o.courierName] = courierMap[o.courierName] || [];
+        courierMap[o.courierName].push(o);
+      }
+    });
+  }
+
+  // Ödeme dağılımı (tüm teslim edilenler)
+  const allDelivered = data ? [
+    ...data.masa.orders, ...data.salonPaket.orders, ...data.musteriApp.orders
+  ].filter(o => o.status === "delivered") : [];
+  const payCounts: Record<string, { count: number; total: number }> = {};
+  allDelivered.forEach(o => {
+    const k = o.paymentMethod;
+    payCounts[k] = payCounts[k] || { count: 0, total: 0 };
+    payCounts[k].count++;
+    payCounts[k].total += Number(o.totalPrice);
+  });
+  const payChartData = Object.entries(payCounts).map(([k, v]) => ({ name: PAY_MAP[k] ?? k, value: v.count, amount: v.total, fill: PAY_COLORS[k] ?? "#94a3b8" }));
+
+  // Sipariş tipi dağılımı
+  const typeBarData = data ? [
+    { name: "Masa", count: data.masa.stats.total, teslim: data.masa.stats.delivered, iptal: data.masa.stats.rejected, fill: TYPE_COLORS.masa },
+    { name: "Salon Paket", count: data.salonPaket.stats.total, teslim: data.salonPaket.stats.delivered, iptal: data.salonPaket.stats.rejected, fill: TYPE_COLORS.salonPaket },
+    { name: "Müşteri Uyg.", count: data.musteriApp.stats.total, teslim: data.musteriApp.stats.delivered, iptal: data.musteriApp.stats.rejected, fill: TYPE_COLORS.musteriApp },
+    { name: "Kurye", count: data.kurye.stats.total, teslim: data.kurye.stats.delivered, iptal: data.kurye.stats.rejected, fill: TYPE_COLORS.kurye },
+  ] : [];
+
+  const inputCls = "px-3 py-1.5 rounded-xl border border-border bg-card text-sm text-foreground font-medium focus:outline-none focus:ring-2 focus:ring-primary/40";
+
+  const tabItems: { key: Tab; label: string; icon: React.ReactNode; color: string }[] = [
     { key: "masa",       label: "Masa",         icon: <Utensils className="w-4 h-4" />,    color: "text-teal-600" },
     { key: "salonPaket", label: "Salon Paket",   icon: <ShoppingBag className="w-4 h-4" />, color: "text-blue-600" },
     { key: "musteriApp", label: "Müşteri Uyg.",  icon: <Smartphone className="w-4 h-4" />,  color: "text-purple-600" },
     { key: "kurye",      label: "Kurye",         icon: <Truck className="w-4 h-4" />,       color: "text-orange-600" },
   ];
 
-  const inputCls = "px-3 py-1.5 rounded-xl border border-border bg-card text-sm text-foreground font-medium focus:outline-none focus:ring-2 focus:ring-primary/40";
-
   return (
     <div className="flex min-h-screen bg-background">
 
-      {/* ── Print-only view ────────────────────────────────────── */}
+      {/* Print-only */}
       <div className="print-only p-0">
-        {data && <PrintReport data={data} restaurantLabel={restaurantLabel} authorizedLabel={authorizedLabel} tcNumber={tcNumberLabel} taxNumber={taxNumberLabel} periodLabel={periodLabel} />}
+        {data && <PrintReport data={data} tables={tables} restaurantLabel={restaurantLabel} authorizedLabel={authorizedLabel} tcNumber={selectedRestaurant?.tcNumber ?? ""} taxNumber={selectedRestaurant?.taxNumber ?? ""} periodLabel={periodLabel} />}
       </div>
 
-      {/* ── Sidebar ─────────────────────────────────────────────── */}
-      <aside className={`no-print ${collapsed ? "w-14" : "w-60"} bg-sidebar flex flex-col fixed top-0 left-0 h-full z-20 transition-all duration-300`}>
-        <div className={`flex items-center border-b border-sidebar-border ${collapsed ? "justify-center px-0 py-5" : "gap-3 px-4 py-5"}`}>
-          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
-            <ShieldCheck className="w-5 h-5 text-white" />
-          </div>
-          {!collapsed && (<div className="flex-1 min-w-0"><p className="text-white font-bold text-sm leading-tight">Administrator</p><p className="text-slate-400 text-xs">muratsen</p></div>)}
-          <button onClick={toggleSidebar} className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-sidebar-accent transition-colors flex-shrink-0" title={collapsed ? "Menüyü Aç" : "Menüyü Kapat"}>
-            {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-          </button>
-        </div>
-        <nav className="flex-1 px-2 py-4 space-y-1">
-          <div onClick={() => navigate("/")} title="Restoranlar" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <LayoutDashboard className="w-4 h-4 flex-shrink-0" />{!collapsed && "Restoranlar"}
-          </div>
-          <div title="Raporlar" className={`flex items-center rounded-xl bg-sidebar-accent text-white text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <BarChart3 className="w-4 h-4 flex-shrink-0" />{!collapsed && "Raporlar"}
-          </div>
-          <div onClick={() => navigate("/backup")} title="Yedek / Arşiv" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <Archive className="w-4 h-4 flex-shrink-0" />{!collapsed && "Yedek / Arşiv"}
-          </div>
-          <div onClick={() => navigate("/settings")} title="Ayarlar" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <Settings className="w-4 h-4 flex-shrink-0" />{!collapsed && "Ayarlar"}
-          </div>
-          <a href={`https://${PROD}`} target="_blank" rel="noopener noreferrer" title="Canlı Site" className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all no-underline ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <Globe className="w-4 h-4 flex-shrink-0" />{!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
-          </a>
-        </nav>
-        <div className="px-2 py-4 border-t border-sidebar-border">
-          <button onClick={() => { logout(); navigate("/login"); }} title="Çıkış Yap" className={`w-full flex items-center rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
-            <LogOut className="w-4 h-4 flex-shrink-0" />{!collapsed && "Çıkış Yap"}
-          </button>
-        </div>
-      </aside>
+      <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
 
-      {/* ── Main ────────────────────────────────────────────────── */}
       <main className={`no-print ${collapsed ? "ml-14" : "ml-60"} flex-1 p-6 transition-all duration-300 min-w-0`}>
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-7xl mx-auto space-y-6">
 
           {/* Header */}
-          <div className="flex items-start justify-between mb-5 flex-wrap gap-3">
+          <div className="flex items-start justify-between flex-wrap gap-3">
             <div>
-              <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart3 className="w-6 h-6 text-primary" />Sipariş Raporları</h1>
-              <p className="text-muted-foreground text-sm mt-0.5">Tüm restoranların sipariş verileri — yalnızca administrator erişimi</p>
+              <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+                <BarChart3 className="w-6 h-6 text-primary" />Yönetici Raporu
+              </h1>
+              <p className="text-muted-foreground text-sm mt-0.5">Sipariş, kurye, masa ve ciro verileri — yalnızca administrator erişimi</p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -548,14 +762,18 @@ export default function ReportsPage() {
               >
                 <Printer className="w-4 h-4" /> Yazdır / PDF
               </button>
-              <button onClick={() => fetchReport(period, restaurantId, dateFrom, dateTo)} disabled={loading} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted hover:bg-muted/70 text-sm font-semibold transition-colors disabled:opacity-60">
+              <button
+                onClick={() => { fetchReport(period, restaurantId, dateFrom, dateTo); fetchTables(restaurantId); }}
+                disabled={loading}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted hover:bg-muted/70 text-sm font-semibold transition-colors disabled:opacity-60"
+              >
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}Yenile
               </button>
             </div>
           </div>
 
-          {/* ── Filtreler ─────────────────────────────────────── */}
-          <div className="bg-card border border-border rounded-2xl p-4 mb-6 space-y-4">
+          {/* Filtreler */}
+          <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Filter className="w-4 h-4 text-primary" />Filtreler
             </div>
@@ -567,58 +785,200 @@ export default function ReportsPage() {
                   {data?.restaurants.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
                 </select>
               </div>
-              <div className="flex bg-muted rounded-xl p-1 gap-1 flex-wrap">
-                {(Object.keys(PERIOD_LABELS) as Period[]).map(p => (
-                  <button
-                    key={p}
-                    onClick={() => setPeriod(p)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${period === p ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {p === "custom" ? <><CalendarDays className="w-3 h-3 inline mr-1" />{PERIOD_LABELS[p]}</> : PERIOD_LABELS[p]}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <select value={period} onChange={e => setPeriod(e.target.value as Period)} className={inputCls}>
+                  {(Object.keys(PERIOD_LABELS) as Period[]).map(p => <option key={p} value={p}>{PERIOD_LABELS[p]}</option>)}
+                </select>
               </div>
-            </div>
-            {period === "custom" && (
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Başlangıç</label>
+              {period === "custom" && (
+                <>
                   <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className={inputCls} />
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Bitiş</label>
-                  <input type="date" value={dateTo} min={dateFrom} onChange={e => setDateTo(e.target.value)} className={inputCls} />
-                </div>
-                <button onClick={applyCustom} disabled={!dateFrom || !dateTo || loading} className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors">
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <BarChart3 className="w-4 h-4" />}Uygula
-                </button>
-              </div>
-            )}
+                  <span className="text-muted-foreground text-sm">–</span>
+                  <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className={inputCls} />
+                  <button onClick={applyCustom} className="px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors">Uygula</button>
+                </>
+              )}
+              {loading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+            </div>
           </div>
 
-          {/* Yükleniyor */}
-          {loading && <div className="flex items-center justify-center py-24"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>}
+          {/* KPI Cards */}
+          {data && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+              <KpiCard label="Toplam Sipariş" value={grandTotal} sub={`%${delivRate} teslim oranı`} icon={<Package className="w-5 h-5" />} gradient="bg-gradient-to-br from-blue-500 to-blue-700" textColor="text-white" />
+              <KpiCard label="Teslim Edildi" value={grandDel} icon={<CheckCircle2 className="w-5 h-5" />} gradient="bg-gradient-to-br from-emerald-500 to-emerald-700" textColor="text-white" />
+              <KpiCard label="İptal / Red" value={grandRej} icon={<XCircle className="w-5 h-5" />} gradient="bg-gradient-to-br from-red-500 to-red-700" textColor="text-white" />
+              <KpiCard label="Aktif Sipariş" value={grandAct} icon={<Activity className="w-5 h-5" />} gradient="bg-gradient-to-br from-yellow-400 to-orange-500" textColor="text-white" />
+              <KpiCard label="Teslim Cirosu" value={fmtPrice(grandRev)} icon={<TrendingUp className="w-5 h-5" />} gradient="bg-gradient-to-br from-violet-500 to-purple-700" textColor="text-white" />
+              <KpiCard label="Toplam Ciro" value={fmtPrice(grandTotalRev)} icon={<Banknote className="w-5 h-5" />} gradient="bg-gradient-to-br from-orange-500 to-rose-600" textColor="text-white" />
+            </div>
+          )}
 
-          {/* İçerik */}
-          {!loading && data && (
-            <>
-              <SummaryTable data={data} onTabClick={t => setActiveTab(t)} />
-
-              <div className="flex gap-2 mb-5 flex-wrap">
-                {tabs.map(t => (
-                  <button
-                    key={t.key}
-                    onClick={() => setActiveTab(t.key)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeTab === t.key ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/70"}`}
-                  >
-                    {t.icon}{t.label}
-                    <span className={`text-xs font-bold ml-0.5 ${activeTab === t.key ? "opacity-80" : ""}`}>({data[t.key].stats.total})</span>
-                  </button>
-                ))}
+          {/* Category Cards + Charts */}
+          {data && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Category cards */}
+              <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <CategoryCard title="Masa Müşterileri" icon={<Utensils className="w-4 h-4" />} stats={data.masa.stats} color="text-teal-600" onView={() => setActiveTab("masa")} />
+                <CategoryCard title="Salon Paket" icon={<ShoppingBag className="w-4 h-4" />} stats={data.salonPaket.stats} color="text-blue-600" onView={() => setActiveTab("salonPaket")} />
+                <CategoryCard title="Müşteri Uygulaması" icon={<Smartphone className="w-4 h-4" />} stats={data.musteriApp.stats} color="text-purple-600" onView={() => setActiveTab("musteriApp")} />
+                <CategoryCard title="Kurye Teslimatı" icon={<Truck className="w-4 h-4" />} stats={data.kurye.stats} color="text-orange-600" onView={() => setActiveTab("kurye")} />
               </div>
 
-              <CategorySection data={data[activeTab]} />
-            </>
+              {/* Ödeme Dağılımı Pie Chart */}
+              <div className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-4">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-primary" />
+                  <p className="text-sm font-bold text-foreground">Ödeme Dağılımı</p>
+                  <span className="text-xs text-muted-foreground ml-auto">Teslim edilenler</span>
+                </div>
+                {payChartData.length > 0 ? (
+                  <>
+                    <ResponsiveContainer width="100%" height={160}>
+                      <PieChart>
+                        <Pie data={payChartData} cx="50%" cy="50%" innerRadius={45} outerRadius={72} dataKey="value" paddingAngle={3}>
+                          {payChartData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
+                        </Pie>
+                        <Tooltip formatter={(v: any, name: string, props: any) => [`${v} sipariş (${fmtPrice(props.payload.amount)})`, name]} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="space-y-1.5">
+                      {payChartData.map(d => (
+                        <div key={d.name} className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: d.fill }} />
+                            <span className="text-muted-foreground">{d.name}</span>
+                          </div>
+                          <span className="font-semibold text-foreground">{d.value} · {fmtPrice(d.amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">Veri yok</div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Sipariş Tipi Bar Chart */}
+          {data && typeBarData.some(d => d.count > 0) && (
+            <div className="bg-card border border-border rounded-2xl p-5">
+              <div className="flex items-center gap-2 mb-4">
+                <BarChart3 className="w-4 h-4 text-primary" />
+                <p className="text-sm font-bold text-foreground">Sipariş Tipi Karşılaştırması</p>
+              </div>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={typeBarData} barCategoryGap="30%">
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid hsl(var(--border))", fontSize: 12 }} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="teslim" name="Teslim" fill="#10b981" radius={[4,4,0,0]} />
+                  <Bar dataKey="iptal" name="İptal" fill="#ef4444" radius={[4,4,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Aktif Masalar */}
+          {tables.length > 0 && (
+            <div className="bg-card border border-border rounded-2xl overflow-hidden">
+              <div className="flex items-center gap-3 px-5 py-4 border-b border-border bg-teal-50/50 dark:bg-teal-950/20">
+                <Table2 className="w-5 h-5 text-teal-600" />
+                <div className="flex-1">
+                  <p className="font-bold text-foreground">Aktif Masalar</p>
+                  <p className="text-xs text-muted-foreground">{tables.length} masa açık · Toplam {fmtPrice(tables.reduce((s, t) => s + Number(t.totalPrice), 0))}</p>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1 bg-teal-100 dark:bg-teal-900/30 rounded-xl">
+                  <div className="w-2 h-2 bg-teal-500 rounded-full animate-pulse" />
+                  <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">Canlı</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 p-4">
+                {tables.map(t => <TableCard key={t.id} table={t} />)}
+              </div>
+            </div>
+          )}
+
+          {/* Kurye Performansı */}
+          {data && Object.keys(courierMap).length > 0 && (
+            <div className="bg-card border border-border rounded-2xl overflow-hidden">
+              <div className="flex items-center gap-3 px-5 py-4 border-b border-border">
+                <Truck className="w-5 h-5 text-orange-500" />
+                <div className="flex-1">
+                  <p className="font-bold text-foreground">Kurye Performansı</p>
+                  <p className="text-xs text-muted-foreground">{Object.keys(courierMap).length} aktif kurye · {data.kurye.stats.total} teslimat</p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted/40 text-muted-foreground text-xs border-b border-border">
+                      <th className="px-4 py-2.5 text-left font-semibold">Kurye</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Toplam</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Teslim</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">İptal</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Aktif</th>
+                      <th className="px-4 py-2.5 text-left font-semibold">Başarı Oranı</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Ciro</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(courierMap).map(([name, ords]) => <CourierRow key={name} name={name} orders={ords} />)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Sipariş Detay Tabs */}
+          {data && (
+            <div className="bg-card border border-border rounded-2xl overflow-hidden">
+              <div className="border-b border-border">
+                <div className="flex overflow-x-auto">
+                  {tabItems.map(t => (
+                    <button
+                      key={t.key}
+                      onClick={() => setActiveTab(activeTab === t.key ? null : t.key)}
+                      className={`flex items-center gap-2 px-5 py-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap flex-shrink-0 ${
+                        activeTab === t.key
+                          ? "border-primary text-primary bg-primary/5"
+                          : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                      }`}
+                    >
+                      <span className={activeTab === t.key ? "text-primary" : t.color}>{t.icon}</span>
+                      {t.label}
+                      <span className={`ml-1 text-xs px-1.5 py-0.5 rounded-full font-medium ${
+                        activeTab === t.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                      }`}>
+                        {data[t.key].stats.total}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {activeTab && (
+                <div className="p-5">
+                  <CategorySection data={data[activeTab]} />
+                </div>
+              )}
+              {!activeTab && (
+                <div className="p-8 text-center text-muted-foreground text-sm">
+                  <BarChart3 className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                  Yukarıdan bir sekme seçerek sipariş detaylarını görüntüleyin
+                </div>
+              )}
+            </div>
+          )}
+
+          {!data && !loading && (
+            <div className="bg-card border border-border rounded-2xl p-16 text-center text-muted-foreground">
+              <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p>Rapor yüklenemedi veya veri bulunamadı.</p>
+            </div>
           )}
         </div>
       </main>
