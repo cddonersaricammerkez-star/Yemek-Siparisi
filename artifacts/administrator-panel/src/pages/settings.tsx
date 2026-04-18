@@ -84,15 +84,9 @@ const SCOPE_FIELDS: Record<string, Array<{ key: string; label: string; hint?: st
 };
 
 /* ─── Sidebar ─── */
-function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+function SidebarNav({ collapsed, onToggle, supportPhone }: { collapsed: boolean; onToggle: () => void; supportPhone: string }) {
   const [, navigate] = useLocation();
   const handleLogout = () => { logout(); navigate("/login"); };
-  const [supportPhone, setSupportPhone] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === SUPPORT_PHONE_KEY) setSupportPhone(e.newValue ?? ""); };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
   const item = (label: string, icon: React.ReactNode, onClick: () => void, active = false) => (
     <div
       onClick={onClick}
@@ -822,6 +816,7 @@ export default function SettingsPage() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<number>(0);
   const [supportPhoneInput, setSupportPhoneInput] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
+  const [savedPhone, setSavedPhone] = useState(() => localStorage.getItem(SUPPORT_PHONE_KEY) ?? "");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -873,7 +868,7 @@ export default function SettingsPage() {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <SidebarNav collapsed={collapsed} onToggle={toggleSidebar} />
+      <SidebarNav collapsed={collapsed} onToggle={toggleSidebar} supportPhone={savedPhone} />
 
       <main className={`${collapsed ? "ml-14" : "ml-60"} flex-1 p-8 transition-all duration-300`}>
         <div className="max-w-3xl mx-auto">
@@ -926,7 +921,7 @@ export default function SettingsPage() {
                     onClick={() => {
                       const v = supportPhoneInput.trim();
                       localStorage.setItem(SUPPORT_PHONE_KEY, v);
-                      window.dispatchEvent(new StorageEvent("storage", { key: SUPPORT_PHONE_KEY, newValue: v }));
+                      setSavedPhone(v);
                       toast({ title: "Destek hattı kaydedildi" });
                     }}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
