@@ -85,7 +85,7 @@ function NavList({
 
   if (collapsed) {
     return (
-      <nav className="flex-1 px-2 py-2 flex flex-col gap-0.5 overflow-y-auto items-center">
+      <nav className="flex-1 px-2 py-3 flex flex-col gap-1 overflow-y-auto items-center">
         {NAV_ENTRIES.map((entry, idx) => {
           if (isGroup(entry)) {
             const anyChildActive = entry.children.some(c => c.href === location);
@@ -94,10 +94,10 @@ function NavList({
               <Link key={`group-${idx}`} href={firstChild.href} onClick={onNavigate}>
                 <div
                   title={entry.label}
-                  className={`w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-colors ${
+                  className={`w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-200 ${
                     anyChildActive
-                      ? "bg-sidebar-accent text-primary"
-                      : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                      ? "bg-primary text-white shadow-md shadow-primary/30"
+                      : "text-sidebar-foreground/50 hover:text-primary hover:bg-primary/10"
                   }`}
                 >
                   <entry.icon className="w-5 h-5 flex-shrink-0" />
@@ -111,15 +111,15 @@ function NavList({
             <Link key={entry.href} href={entry.href} onClick={onNavigate}>
               <div
                 title={entry.label}
-                className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-colors ${
+                className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-200 ${
                   isActive
-                    ? "bg-sidebar-accent text-primary"
-                    : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                    ? "bg-primary text-white shadow-md shadow-primary/30"
+                    : "text-sidebar-foreground/50 hover:text-primary hover:bg-primary/10"
                 }`}
               >
                 <entry.icon className="w-5 h-5 flex-shrink-0" />
                 {isPending && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-primary rounded-full flex items-center justify-center text-[9px] text-white font-bold shadow">
+                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center text-[9px] text-white font-bold shadow">
                     {pendingCount > 9 ? "9+" : pendingCount}
                   </span>
                 )}
@@ -132,7 +132,7 @@ function NavList({
   }
 
   return (
-    <nav className="flex-1 px-3 py-2 flex flex-col gap-0.5 overflow-y-auto">
+    <nav className="flex-1 px-3 py-3 flex flex-col gap-0.5 overflow-y-auto">
       {NAV_ENTRIES.map((entry, idx) => {
         if (isGroup(entry)) {
           const anyChildActive = entry.children.some(c => c.href === location);
@@ -141,16 +141,20 @@ function NavList({
             <div key={`group-${idx}`}>
               <button
                 onClick={() => toggleGroup(entry.label)}
-                className={`w-full px-3 py-2 flex items-center gap-2.5 rounded-xl transition-colors text-left ${
+                className={`w-full px-3 py-2.5 flex items-center gap-3 rounded-xl transition-all duration-200 text-left group ${
                   anyChildActive
-                    ? "text-sidebar-accent-foreground font-semibold bg-sidebar-accent/60"
-                    : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/40"
                 }`}
               >
-                <entry.icon className={`w-4 h-4 flex-shrink-0 ${anyChildActive ? "text-primary" : ""}`} />
-                <span className="flex-1 text-xs">{entry.label}</span>
+                <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${
+                  anyChildActive ? "bg-primary/20" : "bg-sidebar-accent/60 group-hover:bg-sidebar-accent"
+                }`}>
+                  <entry.icon className={`w-4 h-4 ${anyChildActive ? "text-primary" : "text-sidebar-foreground/60"}`} />
+                </div>
+                <span className="flex-1 text-[13px] font-medium">{entry.label}</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""} ${anyChildActive ? "text-primary/60" : "text-sidebar-foreground/30"}`}
                 />
               </button>
               <AnimatePresence initial={false}>
@@ -159,33 +163,23 @@ function NavList({
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.18 }}
                     className="overflow-hidden"
                   >
-                    <div className="ml-3 mt-0.5 flex flex-col gap-0.5 border-l-2 border-primary/20 pl-2">
+                    <div className="ml-3 mt-1 mb-1 flex flex-col gap-0.5 border-l-2 border-primary/15 pl-2.5">
                       {entry.children.map(child => {
                         const isActive = location === child.href;
                         return (
                           <Link key={child.href} href={child.href} onClick={onNavigate}>
-                            <div className="relative group cursor-pointer">
-                              {isActive && (
-                                <motion.div
-                                  layoutId="sidebar-active"
-                                  className="absolute inset-0 bg-sidebar-accent rounded-xl"
-                                  initial={false}
-                                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                                />
-                              )}
-                              <div
-                                className={`relative px-3 py-2 flex items-center gap-2.5 rounded-xl transition-colors z-10 ${
-                                  isActive
-                                    ? "text-sidebar-accent-foreground font-semibold"
-                                    : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
-                                }`}
-                              >
-                                <child.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
-                                <span className="flex-1 text-xs">{child.label}</span>
-                              </div>
+                            <div
+                              className={`px-2.5 py-2 flex items-center gap-2.5 rounded-lg transition-all duration-200 cursor-pointer text-[12px] font-medium ${
+                                isActive
+                                  ? "bg-primary text-white shadow-sm shadow-primary/25"
+                                  : "text-sidebar-foreground/55 hover:text-sidebar-foreground hover:bg-sidebar-accent/40"
+                              }`}
+                            >
+                              <child.icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? "text-white" : ""}`} />
+                              <span className="flex-1">{child.label}</span>
                             </div>
                           </Link>
                         );
@@ -202,33 +196,30 @@ function NavList({
         const isPending = entry.href === "/orders" && pendingCount > 0;
         return (
           <Link key={entry.href} href={entry.href} onClick={onNavigate}>
-            <div className="relative group cursor-pointer">
-              {isActive && (
-                <motion.div
-                  layoutId="sidebar-active"
-                  className="absolute inset-0 bg-sidebar-accent rounded-xl"
-                  initial={false}
-                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                />
-              )}
-              <div
-                className={`relative px-3 py-2 flex items-center gap-2.5 rounded-xl transition-colors z-10 ${
-                  isActive
-                    ? "text-sidebar-accent-foreground font-semibold"
-                    : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
-                }`}
-              >
-                <entry.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
-                <span className="flex-1 text-xs">{entry.label}</span>
-                {isPending && (
-                  <motion.span
-                    key={pendingCount}
-                    initial={{ scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-[10px] text-white font-bold shadow"
-                  >
-                    {pendingCount}
-                  </motion.span>
+            <div
+              className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-200 group ${
+                isActive
+                  ? "bg-gradient-to-r from-primary to-primary/85 text-white shadow-md shadow-primary/25"
+                  : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/40"
+              }`}
+            >
+              <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${
+                isActive ? "bg-white/20" : "bg-sidebar-accent/60 group-hover:bg-sidebar-accent"
+              }`}>
+                <entry.icon className={`w-4 h-4 ${isActive ? "text-white" : "text-sidebar-foreground/60 group-hover:text-primary"}`} />
+              </div>
+              <span className={`flex-1 text-[13px] font-medium`}>{entry.label}</span>
+              {isPending && (
+                <motion.span
+                  key={pendingCount}
+                  initial={{ scale: 0.5, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold shadow ${
+                    isActive ? "bg-white text-primary" : "bg-primary text-white"
+                  }`}
+                >
+                  {pendingCount}
+                </motion.span>
                 )}
               </div>
             </div>
@@ -434,84 +425,98 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
         }`}
       >
         {/* Header */}
-        <div className={`border-b border-sidebar-border/50 flex-shrink-0 ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-2" : "p-5"}`}>
+        <div className={`relative flex-shrink-0 overflow-hidden ${sidebarCollapsed ? "p-3 flex flex-col items-center gap-2" : "p-4"}`}>
+          {/* Decorative gradient blob */}
+          <div className="absolute -top-4 -right-4 w-20 h-20 rounded-full bg-primary/15 blur-2xl pointer-events-none" />
           {sidebarCollapsed ? (
             <>
-              <img
-                src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
-                alt={brandName}
-                className="w-9 h-9 object-contain"
-                onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
-              />
+              <div className="relative w-10 h-10 rounded-xl overflow-hidden ring-2 ring-primary/20 shadow-md">
+                <img
+                  src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
+                  alt={brandName}
+                  className="w-full h-full object-contain"
+                  onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+                />
+              </div>
               <button
                 onClick={toggleSidebar}
                 title="Menüyü Genişlet"
-                className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors"
+                className="w-9 h-9 flex items-center justify-center rounded-xl text-sidebar-foreground/50 hover:text-primary hover:bg-primary/10 transition-all"
               >
-                <PanelLeftOpen className="w-5 h-5" />
+                <PanelLeftOpen className="w-4 h-4" />
               </button>
             </>
           ) : (
-            <div className="flex items-center gap-3">
-              <img
-                src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
-                alt={brandName}
-                className="w-9 h-9 object-contain flex-shrink-0"
-                onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
-              />
+            <div className="relative flex items-center gap-3">
+              <div className="relative w-10 h-10 rounded-xl overflow-hidden ring-2 ring-primary/20 shadow-md flex-shrink-0">
+                <img
+                  src={brandLogo || `${import.meta.env.BASE_URL}logo.png`}
+                  alt={brandName}
+                  className="w-full h-full object-contain"
+                  onError={e => { (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}logo.png`; }}
+                />
+              </div>
               <div className="flex-1 min-w-0">
-                <h1 className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none">{brandName}</h1>
-                <p className="text-[11px] text-sidebar-foreground/60 mt-0.5 font-medium">Admin Paneli</p>
+                <h1 className="text-sm font-bold text-sidebar-foreground tracking-tight leading-none">{brandName}</h1>
+                <span className="inline-flex items-center mt-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-[10px] font-semibold text-primary tracking-wide">
+                  Admin Paneli
+                </span>
               </div>
               <button
                 onClick={toggleSidebar}
                 title="Menüyü Gizle"
-                className="w-8 h-8 flex items-center justify-center rounded-xl text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors flex-shrink-0"
+                className="w-8 h-8 flex items-center justify-center rounded-xl text-sidebar-foreground/40 hover:text-primary hover:bg-primary/10 transition-all flex-shrink-0"
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>
             </div>
           )}
+          <div className="absolute bottom-0 left-3 right-3 h-px bg-gradient-to-r from-transparent via-sidebar-border to-transparent" />
         </div>
 
         <NavList location={location} pendingCount={pendingCount} collapsed={sidebarCollapsed} />
 
         {/* Footer */}
-        <div className={`mt-auto border-t border-sidebar-border/50 flex-shrink-0 ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-1" : "p-4 space-y-1.5"}`}>
+        <div className={`mt-auto flex-shrink-0 relative ${sidebarCollapsed ? "p-2 flex flex-col items-center gap-1.5" : "p-3 space-y-2"}`}>
+          <div className="absolute top-0 left-3 right-3 h-px bg-gradient-to-r from-transparent via-sidebar-border to-transparent" />
           {sidebarCollapsed ? (
             <>
               {supportPhone && (
                 <div
                   title={`Destek: ${supportPhone}`}
-                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-red-900/25 border border-red-700/30"
+                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-red-500/15 border border-red-500/20 text-red-400"
                 >
-                  <Phone className="w-4 h-4 text-red-400" />
+                  <Phone className="w-4 h-4" />
                 </div>
               )}
               <button
                 onClick={onLogout}
                 title="Çıkış Yap"
-                className="w-10 h-10 flex items-center justify-center rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors"
+                className="w-9 h-9 flex items-center justify-center rounded-xl text-sidebar-foreground/40 hover:text-red-400 hover:bg-red-500/10 transition-all"
               >
-                <LogOut className="w-5 h-5" />
+                <LogOut className="w-4 h-4" />
               </button>
             </>
           ) : (
             <>
               {supportPhone && (
-                <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-red-900/25 border border-red-700/30">
-                  <Phone className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+                <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-red-500/10 border border-red-500/15">
+                  <div className="w-7 h-7 rounded-lg bg-red-500/15 flex items-center justify-center flex-shrink-0">
+                    <Phone className="w-3.5 h-3.5 text-red-400" />
+                  </div>
                   <div className="min-w-0">
-                    <p className="text-[9px] font-bold text-red-400/70 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
+                    <p className="text-[9px] font-bold text-red-400/60 uppercase tracking-wider leading-none mb-0.5">Destek Hattı</p>
                     <p className="text-xs font-semibold text-red-300 truncate">{supportPhone}</p>
                   </div>
                 </div>
               )}
               <button
                 onClick={onLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors text-sm font-medium"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sidebar-foreground/50 hover:text-red-400 hover:bg-red-500/8 transition-all text-[13px] font-medium group"
               >
-                <LogOut className="w-4 h-4" />
+                <div className="w-7 h-7 rounded-lg bg-sidebar-accent/60 group-hover:bg-red-500/15 flex items-center justify-center flex-shrink-0 transition-all">
+                  <LogOut className="w-3.5 h-3.5" />
+                </div>
                 Çıkış Yap
               </button>
             </>
