@@ -11,7 +11,7 @@ import {
   CalendarDays, Store, Filter, Printer, CheckCircle2,
   TrendingUp, Banknote, CreditCard, Wifi, Package,
   Users, MapPin, Table2, Activity, Receipt, Calculator,
-  Building2, Minus, BadgePercent,
+  Building2, Minus, BadgePercent, Search, Hash,
 } from "lucide-react";
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -870,6 +870,7 @@ export default function ReportsPage() {
   // Rapor state
   const [period, setPeriod] = useState<Period>("today");
   const [restaurantId, setRestaurantId] = useState<string>("all");
+  const [restIdSearch, setRestIdSearch] = useState<string>("");
   const [dateFrom, setDateFrom] = useState(todayStr());
   const [dateTo, setDateTo] = useState(todayStr());
   const [activeTab, setActiveTab] = useState<Tab | null>(null);
@@ -1166,12 +1167,56 @@ export default function ReportsPage() {
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Filter className="w-4 h-4 text-primary" />Filtreler
             </div>
+
+            {/* Restoran ID arama */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 max-w-xs">
+                <Hash className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="Restoran ID ile ara..."
+                  value={restIdSearch}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setRestIdSearch(val);
+                    if (val === "") {
+                      setRestaurantId("all");
+                    } else {
+                      const match = data?.restaurants.find(r => String(r.id) === val);
+                      if (match) setRestaurantId(String(match.id));
+                    }
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" && restIdSearch) {
+                      const match = data?.restaurants.find(r => String(r.id) === restIdSearch);
+                      if (match) setRestaurantId(String(match.id));
+                    }
+                    if (e.key === "Escape") { setRestIdSearch(""); setRestaurantId("all"); }
+                  }}
+                  className="w-full pl-7 pr-3 py-1.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+              </div>
+              {restIdSearch && (
+                (() => {
+                  const match = data?.restaurants.find(r => String(r.id) === restIdSearch);
+                  return match ? (
+                    <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                      <Store className="w-3 h-3" />{match.name}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground italic">Restoran bulunamadı</span>
+                  );
+                })()
+              )}
+            </div>
+
             <div className="flex flex-wrap gap-3 items-center">
               <div className="flex items-center gap-2">
                 <Store className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                <select value={restaurantId} onChange={e => setRestaurantId(e.target.value)} className={inputCls}>
+                <select value={restaurantId} onChange={e => { setRestaurantId(e.target.value); setRestIdSearch(e.target.value === "all" ? "" : e.target.value); }} className={inputCls}>
                   <option value="all">Tüm Restoranlar</option>
-                  {data?.restaurants.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
+                  {data?.restaurants.map(r => <option key={r.id} value={String(r.id)}>{r.id} — {r.name}</option>)}
                 </select>
               </div>
               <div className="flex items-center gap-2">
