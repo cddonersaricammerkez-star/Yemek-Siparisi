@@ -690,16 +690,56 @@ function CostTableContent() {
       {allWithCost.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
-            { label: "Toplam Satış Fiyatı", value: formatCurrency(grandRevenue), color: "text-foreground", icon: DollarSign },
-            { label: "Toplam Maliyet", value: formatCurrency(grandCost), color: "text-red-600 dark:text-red-400", icon: TrendingDown },
-            { label: "Toplam Kâr", value: formatCurrency(grandProfit), color: grandProfit >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500", icon: TrendingUp },
-            { label: "Ortalama Marj", value: grandMargin !== null ? `%${grandMargin.toFixed(1)}` : "—", color: grandMargin !== null && grandMargin >= 50 ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400", icon: Minus },
-          ].map(({ label, value, color, icon: Icon }) => (
-            <div key={label} className="bg-card border border-border rounded-2xl p-4 shadow-sm">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5">
-                <Icon className="w-3.5 h-3.5" />{label}
+            {
+              label: "Toplam Satış Fiyatı",
+              value: formatCurrency(grandRevenue),
+              icon: DollarSign,
+              gradient: "from-blue-600 to-indigo-600",
+              blob: "bg-blue-400/20",
+              iconBg: "bg-white/20",
+              text: "text-white",
+              sub: "text-blue-100",
+            },
+            {
+              label: "Toplam Maliyet",
+              value: formatCurrency(grandCost),
+              icon: TrendingDown,
+              gradient: "from-red-500 to-rose-600",
+              blob: "bg-red-300/20",
+              iconBg: "bg-white/20",
+              text: "text-white",
+              sub: "text-red-100",
+            },
+            {
+              label: "Toplam Kâr",
+              value: formatCurrency(grandProfit),
+              icon: TrendingUp,
+              gradient: grandProfit >= 0 ? "from-emerald-500 to-teal-600" : "from-red-500 to-rose-600",
+              blob: grandProfit >= 0 ? "bg-emerald-300/20" : "bg-red-300/20",
+              iconBg: "bg-white/20",
+              text: "text-white",
+              sub: grandProfit >= 0 ? "text-emerald-100" : "text-red-100",
+            },
+            {
+              label: "Ortalama Marj",
+              value: grandMargin !== null ? `%${grandMargin.toFixed(1)}` : "—",
+              icon: Minus,
+              gradient: grandMargin !== null && grandMargin >= 50 ? "from-amber-400 to-orange-500" : "from-orange-500 to-amber-600",
+              blob: "bg-amber-300/20",
+              iconBg: "bg-white/20",
+              text: "text-white",
+              sub: "text-amber-100",
+            },
+          ].map(({ label, value, icon: Icon, gradient, blob, iconBg, text, sub }) => (
+            <div key={label} className={`relative bg-gradient-to-br ${gradient} rounded-2xl p-4 shadow-md overflow-hidden`}>
+              <div className={`absolute -top-4 -right-4 w-20 h-20 rounded-full ${blob} blur-2xl pointer-events-none`} />
+              <div className="flex items-center gap-2 mb-2">
+                <div className={`w-7 h-7 rounded-xl ${iconBg} flex items-center justify-center`}>
+                  <Icon className={`w-4 h-4 ${text}`} />
+                </div>
+                <span className={`text-xs font-medium ${sub}`}>{label}</span>
               </div>
-              <p className={`text-lg font-extrabold ${color}`}>{value}</p>
+              <p className={`text-xl font-extrabold ${text} leading-none`}>{value}</p>
             </div>
           ))}
         </div>
