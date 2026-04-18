@@ -10,7 +10,8 @@ import {
   Clock, XCircle, ChevronDown, ChevronUp, ShoppingBag,
   CalendarDays, Store, Filter, Printer, CheckCircle2,
   TrendingUp, Banknote, CreditCard, Wifi, Package,
-  Users, MapPin, Table2, Activity,
+  Users, MapPin, Table2, Activity, Receipt, Calculator,
+  Building2, Minus, BadgePercent,
 } from "lucide-react";
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -46,6 +47,22 @@ type ReportData = {
 type SalonTable = {
   id: number; tableNumber: number | null; waiterName: string | null;
   items: OrderItem[]; totalPrice: string | number; createdAt: string; status: string;
+};
+
+type DayRow = {
+  date: string; active: boolean;
+  allOrders: number; deliveredApp: number;
+  systemFee: number; commission: number; dayTotal: number;
+};
+type RestaurantAccounting = {
+  restaurantId: number; restaurantName: string;
+  rows: DayRow[]; totalSystemFee: number; totalCommission: number;
+  grandTotal: number; activeDays: number;
+};
+type AccountingData = {
+  dateFrom: string; dateTo: string;
+  dailyFee: number; commissionPerOrder: number;
+  restaurants: RestaurantAccounting[];
 };
 
 const PERIOD_LABELS: Record<Period, string> = {
@@ -572,6 +589,234 @@ function PrintReport({ data, tables, restaurantLabel, authorizedLabel, tcNumber,
   );
 }
 
+// ─── Accounting: Restaurant Card ─────────────────────────────────────────────
+function AccRestaurantCard({ ra, dailyFee, commission }: { ra: RestaurantAccounting; dailyFee: number; commission: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden">
+      {/* Header */}
+      <div
+        className="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-muted/20 transition-colors"
+        onClick={() => setOpen(o => !o)}
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <Building2 className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <p className="font-bold text-foreground text-sm">{ra.restaurantName}</p>
+            <p className="text-xs text-muted-foreground">{ra.activeDays} aktif gün · {ra.rows.filter(r => !r.active).length} çalışılmayan gün</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="text-right hidden sm:block">
+            <p className="text-xs text-muted-foreground">Sistem Bedeli</p>
+            <p className="text-sm font-semibold text-foreground">{fmtPrice(ra.totalSystemFee)}</p>
+          </div>
+          <div className="text-right hidden sm:block">
+            <p className="text-xs text-muted-foreground">Komisyon</p>
+            <p className="text-sm font-semibold text-primary">{fmtPrice(ra.totalCommission)}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Toplam Borç</p>
+            <p className="text-base font-extrabold text-foreground">{fmtPrice(ra.grandTotal)}</p>
+          </div>
+          {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+        </div>
+      </div>
+
+      {/* Summary pills */}
+      {open && (
+        <>
+          <div className="grid grid-cols-3 gap-3 px-5 pb-4">
+            <div className="rounded-xl p-3 bg-blue-50 dark:bg-blue-950/30 text-center">
+              <p className="text-xs text-blue-600 dark:text-blue-400 font-medium">Aktif Gün × {dailyFee} ₺</p>
+              <p className="text-lg font-bold text-blue-700 dark:text-blue-300">{fmtPrice(ra.totalSystemFee)}</p>
+            </div>
+            <div className="rounded-xl p-3 bg-purple-50 dark:bg-purple-950/30 text-center">
+              <p className="text-xs text-purple-600 dark:text-purple-400 font-medium">{ra.rows.reduce((s, r) => s + r.deliveredApp, 0)} sipariş × {commission} ₺</p>
+              <p className="text-lg font-bold text-purple-700 dark:text-purple-300">{fmtPrice(ra.totalCommission)}</p>
+            </div>
+            <div className="rounded-xl p-3 bg-orange-50 dark:bg-orange-950/30 text-center">
+              <p className="text-xs text-orange-600 dark:text-orange-400 font-medium">Toplam Borç</p>
+              <p className="text-lg font-bold text-orange-700 dark:text-orange-300">{fmtPrice(ra.grandTotal)}</p>
+            </div>
+          </div>
+
+          {/* Day-by-day table */}
+          <div className="border-t border-border overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-muted/40 text-muted-foreground text-xs">
+                  <th className="px-4 py-2.5 text-left font-semibold">Tarih</th>
+                  <th className="px-4 py-2.5 text-center font-semibold">Durum</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Tüm Sipariş</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Teslim (Uygulama)</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Sistem Bedeli</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Komisyon</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Gün Toplamı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ra.rows.map((row, i) => {
+                  const dateLabel = new Date(row.date + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+                  return (
+                    <tr key={row.date} className={`border-b border-border transition-colors ${!row.active ? "opacity-50" : "hover:bg-muted/20"} ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
+                      <td className="px-4 py-2.5 text-xs font-medium text-foreground">{dateLabel}</td>
+                      <td className="px-4 py-2.5 text-center">
+                        {row.active
+                          ? <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-full"><Activity className="w-3 h-3" />Aktif</span>
+                          : <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full"><Minus className="w-3 h-3" />Çalışılmadı</span>
+                        }
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-xs text-muted-foreground">{row.allOrders || "—"}</td>
+                      <td className="px-4 py-2.5 text-right text-xs font-semibold text-purple-600 dark:text-purple-400">{row.deliveredApp || "—"}</td>
+                      <td className="px-4 py-2.5 text-right text-xs font-semibold text-blue-600 dark:text-blue-400">{row.systemFee ? fmtPrice(row.systemFee) : "—"}</td>
+                      <td className="px-4 py-2.5 text-right text-xs font-semibold text-primary">{row.commission ? fmtPrice(row.commission) : "—"}</td>
+                      <td className="px-4 py-2.5 text-right text-sm font-bold text-foreground">{row.dayTotal ? fmtPrice(row.dayTotal) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="bg-muted/40 border-t-2 border-border font-bold">
+                  <td className="px-4 py-3 text-sm" colSpan={2}>TOPLAM ({ra.activeDays} gün)</td>
+                  <td className="px-4 py-3 text-right text-sm">{ra.rows.reduce((s, r) => s + r.allOrders, 0)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-purple-600">{ra.rows.reduce((s, r) => s + r.deliveredApp, 0)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-blue-600">{fmtPrice(ra.totalSystemFee)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-primary">{fmtPrice(ra.totalCommission)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-foreground">{fmtPrice(ra.grandTotal)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Accounting Print ─────────────────────────────────────────────────────────
+function PrintAccounting({ accData }: { accData: AccountingData }) {
+  const grandTotal = accData.restaurants.reduce((s, r) => s + r.grandTotal, 0);
+  const grandSystemFee = accData.restaurants.reduce((s, r) => s + r.totalSystemFee, 0);
+  const grandCommission = accData.restaurants.reduce((s, r) => s + r.totalCommission, 0);
+  return (
+    <div style={{ fontFamily: "Arial, sans-serif", color: "#111", fontSize: 11 }}>
+      {/* Başlık */}
+      <div style={{ borderBottom: "2px solid #FF5722", paddingBottom: 10, marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: "#FF5722" }}>ÇD Döner GO — Muhasebe Raporu</div>
+            <div style={{ fontSize: 10, color: "#777", marginTop: 4 }}>
+              <strong>Dönem:</strong> {accData.dateFrom} – {accData.dateTo} &nbsp;·&nbsp;
+              <strong>Oluşturulma:</strong> {new Date().toLocaleString("tr-TR")}
+            </div>
+            <div style={{ fontSize: 10, color: "#555", marginTop: 2 }}>
+              Sistem bedeli: <strong>{accData.dailyFee} ₺/gün</strong> &nbsp;·&nbsp;
+              Uygulama komisyonu: <strong>{accData.commissionPerOrder} ₺/teslim edilen sipariş</strong>
+            </div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div style={{ fontSize: 10, color: "#aaa" }}>Toplam Tahsilat</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#FF5722" }}>{fmtPrice(grandTotal)}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Özet */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+        {[
+          { label: "Sistem Bedeli Toplamı", value: fmtPrice(grandSystemFee), color: "#3b82f6" },
+          { label: "Komisyon Toplamı", value: fmtPrice(grandCommission), color: "#8b5cf6" },
+          { label: "Genel Toplam", value: fmtPrice(grandTotal), color: "#f97316" },
+          { label: "Restoran Sayısı", value: accData.restaurants.length, color: "#10b981" },
+        ].map(k => (
+          <div key={k.label} style={{ flex: 1, border: `1px solid ${k.color}30`, borderRadius: 8, padding: "6px 8px", background: `${k.color}08`, textAlign: "center" }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: k.color }}>{k.value}</div>
+            <div style={{ fontSize: 9, color: "#555", marginTop: 2 }}>{k.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Her restoran */}
+      {accData.restaurants.map(ra => (
+        <div key={ra.restaurantId} style={{ marginBottom: 18, pageBreakBefore: "auto" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#FF5722", marginBottom: 5, borderBottom: "1px solid #fce7d9", paddingBottom: 3, display: "flex", justifyContent: "space-between" }}>
+            <span>{ra.restaurantName}</span>
+            <span style={{ fontSize: 10, color: "#333" }}>Toplam: <strong>{fmtPrice(ra.grandTotal)}</strong> ({ra.activeDays} aktif gün)</span>
+          </div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 9, tableLayout: "fixed" }}>
+            <colgroup><col style={{ width: "20%" }} /><col style={{ width: "13%" }} /><col style={{ width: "13%" }} /><col style={{ width: "13%" }} /><col style={{ width: "14%" }} /><col style={{ width: "13%" }} /><col style={{ width: "14%" }} /></colgroup>
+            <thead><tr style={{ background: "#f3f4f6" }}>
+              {["Tarih","Durum","Tüm Sipariş","Teslim (Uygulama)","Sistem Bedeli","Komisyon","Gün Toplamı"].map(h => (
+                <th key={h} style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: ["Tüm Sipariş","Teslim (Uygulama)","Sistem Bedeli","Komisyon","Gün Toplamı"].includes(h) ? "right" : "left", fontWeight: 700 }}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {ra.rows.map((row, idx) => {
+                const dateLabel = new Date(row.date + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "short", day: "2-digit", month: "short" });
+                return (
+                  <tr key={row.date} style={{ background: idx % 2 === 0 ? "#fff" : "#fafafa", opacity: row.active ? 1 : 0.5 }}>
+                    <td style={{ border: "1px solid #ddd", padding: "3px 4px" }}>{dateLabel}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "3px 4px", color: row.active ? "#059669" : "#999" }}>{row.active ? "Aktif" : "Çalışılmadı"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right" }}>{row.allOrders || "—"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right" }}>{row.deliveredApp || "—"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", color: "#3b82f6" }}>{row.systemFee ? fmtPrice(row.systemFee) : "—"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", color: "#8b5cf6" }}>{row.commission ? fmtPrice(row.commission) : "—"}</td>
+                    <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", fontWeight: 700 }}>{row.dayTotal ? fmtPrice(row.dayTotal) : "—"}</td>
+                  </tr>
+                );
+              })}
+              <tr style={{ background: "#f0f9ff", fontWeight: 700 }}>
+                <td style={{ border: "1px solid #ddd", padding: "3px 4px" }} colSpan={2}>TOPLAM</td>
+                <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right" }}>{ra.rows.reduce((s, r) => s + r.allOrders, 0)}</td>
+                <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right" }}>{ra.rows.reduce((s, r) => s + r.deliveredApp, 0)}</td>
+                <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", color: "#3b82f6" }}>{fmtPrice(ra.totalSystemFee)}</td>
+                <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", color: "#8b5cf6" }}>{fmtPrice(ra.totalCommission)}</td>
+                <td style={{ border: "1px solid #ddd", padding: "3px 4px", textAlign: "right", color: "#f97316" }}>{fmtPrice(ra.grandTotal)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ))}
+
+      {/* Genel toplam satırı */}
+      <div style={{ marginTop: 10, borderTop: "2px solid #FF5722", paddingTop: 8 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10, tableLayout: "fixed" }}>
+          <colgroup><col style={{ width: "40%" }} /><col style={{ width: "20%" }} /><col style={{ width: "20%" }} /><col style={{ width: "20%" }} /></colgroup>
+          <thead><tr style={{ background: "#fff7ed" }}>
+            <th style={{ border: "1px solid #fed7aa", padding: "5px 8px", textAlign: "left", fontWeight: 700, color: "#FF5722" }}>GENEL TOPLAM</th>
+            <th style={{ border: "1px solid #fed7aa", padding: "5px 8px", textAlign: "right", fontWeight: 700, color: "#3b82f6" }}>Sistem Bedeli</th>
+            <th style={{ border: "1px solid #fed7aa", padding: "5px 8px", textAlign: "right", fontWeight: 700, color: "#8b5cf6" }}>Komisyon</th>
+            <th style={{ border: "1px solid #fed7aa", padding: "5px 8px", textAlign: "right", fontWeight: 700, color: "#f97316" }}>Toplam</th>
+          </tr></thead>
+          <tbody>
+            {accData.restaurants.map(ra => (
+              <tr key={ra.restaurantId}>
+                <td style={{ border: "1px solid #fed7aa", padding: "4px 8px" }}>{ra.restaurantName}</td>
+                <td style={{ border: "1px solid #fed7aa", padding: "4px 8px", textAlign: "right" }}>{fmtPrice(ra.totalSystemFee)}</td>
+                <td style={{ border: "1px solid #fed7aa", padding: "4px 8px", textAlign: "right" }}>{fmtPrice(ra.totalCommission)}</td>
+                <td style={{ border: "1px solid #fed7aa", padding: "4px 8px", textAlign: "right", fontWeight: 700 }}>{fmtPrice(ra.grandTotal)}</td>
+              </tr>
+            ))}
+            <tr style={{ background: "#fff7ed", fontWeight: 700 }}>
+              <td style={{ border: "1px solid #fed7aa", padding: "5px 8px" }}>TOPLAM</td>
+              <td style={{ border: "1px solid #fed7aa", padding: "5px 8px", textAlign: "right", color: "#3b82f6" }}>{fmtPrice(grandSystemFee)}</td>
+              <td style={{ border: "1px solid #fed7aa", padding: "5px 8px", textAlign: "right", color: "#8b5cf6" }}>{fmtPrice(grandCommission)}</td>
+              <td style={{ border: "1px solid #fed7aa", padding: "5px 8px", textAlign: "right", color: "#f97316", fontSize: 13 }}>{fmtPrice(grandTotal)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{ borderTop: "1px solid #ddd", paddingTop: 8, fontSize: 9, color: "#999", textAlign: "center", marginTop: 10 }}>
+        ÇD Döner GO — Muhasebe Raporu &nbsp;·&nbsp; {new Date().toLocaleString("tr-TR")}
+      </div>
+    </div>
+  );
+}
+
 // ─── Sidebar (shared) ─────────────────────────────────────────────────────────
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [, navigate] = useLocation();
@@ -608,6 +853,9 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
 // ─── Ana Sayfa ────────────────────────────────────────────────────────────────
 export default function ReportsPage() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  const [activeSection, setActiveSection] = useState<"rapor" | "muhasebe">("rapor");
+
+  // Rapor state
   const [period, setPeriod] = useState<Period>("today");
   const [restaurantId, setRestaurantId] = useState<string>("all");
   const [dateFrom, setDateFrom] = useState(todayStr());
@@ -616,6 +864,14 @@ export default function ReportsPage() {
   const [data, setData] = useState<ReportData | null>(null);
   const [tables, setTables] = useState<SalonTable[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Muhasebe state
+  const [accRestId, setAccRestId] = useState<string>("all");
+  const [accDateFrom, setAccDateFrom] = useState(() => { const d = new Date(); d.setDate(1); return d.toISOString().slice(0, 10); });
+  const [accDateTo, setAccDateTo] = useState(todayStr());
+  const [accData, setAccData] = useState<AccountingData | null>(null);
+  const [accLoading, setAccLoading] = useState(false);
+
   const { toast } = useToast();
 
   const toggleSidebar = () => {
@@ -665,11 +921,33 @@ export default function ReportsPage() {
     } catch {}
   }, []);
 
+  const fetchAccounting = useCallback(async (rId: string, dFrom: string, dTo: string) => {
+    setAccLoading(true);
+    try {
+      const params = new URLSearchParams({ dateFrom: dFrom, dateTo: dTo });
+      if (rId !== "all") params.set("restaurantId", rId);
+      const res = await fetch(`${API}/orders/accounting?${params}`, { headers: SUPER_HEADER });
+      if (!res.ok) throw new Error();
+      setAccData(await res.json());
+    } catch {
+      toast({ title: "Muhasebe verisi yüklenemedi", variant: "destructive" });
+    } finally {
+      setAccLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (period === "custom" && (!dateFrom || !dateTo)) return;
     fetchReport(period, restaurantId, dateFrom, dateTo);
     fetchTables(restaurantId);
   }, [period, restaurantId, fetchReport, fetchTables]);
+
+  // Muhasebe: sayfa açıldığında otomatik yükle (bu ayın başından bugüne)
+  useEffect(() => {
+    if (activeSection === "muhasebe" && !accData && !accLoading) {
+      fetchAccounting(accRestId, accDateFrom, accDateTo);
+    }
+  }, [activeSection, accData, accLoading, accRestId, accDateFrom, accDateTo, fetchAccounting]);
 
   const applyCustom = () => {
     if (!dateFrom || !dateTo) return;
@@ -738,7 +1016,8 @@ export default function ReportsPage() {
 
       {/* Print-only */}
       <div className="print-only p-0">
-        {data && <PrintReport data={data} tables={tables} restaurantLabel={restaurantLabel} authorizedLabel={authorizedLabel} tcNumber={selectedRestaurant?.tcNumber ?? ""} taxNumber={selectedRestaurant?.taxNumber ?? ""} periodLabel={periodLabel} />}
+        {activeSection === "rapor" && data && <PrintReport data={data} tables={tables} restaurantLabel={restaurantLabel} authorizedLabel={authorizedLabel} tcNumber={selectedRestaurant?.tcNumber ?? ""} taxNumber={selectedRestaurant?.taxNumber ?? ""} periodLabel={periodLabel} />}
+        {activeSection === "muhasebe" && accData && <PrintAccounting accData={accData} />}
       </div>
 
       <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
@@ -750,27 +1029,58 @@ export default function ReportsPage() {
           <div className="flex items-start justify-between flex-wrap gap-3">
             <div>
               <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-                <BarChart3 className="w-6 h-6 text-primary" />Yönetici Raporu
+                <BarChart3 className="w-6 h-6 text-primary" />Yönetici Paneli
               </h1>
-              <p className="text-muted-foreground text-sm mt-0.5">Sipariş, kurye, masa ve ciro verileri — yalnızca administrator erişimi</p>
+              <p className="text-muted-foreground text-sm mt-0.5">Sipariş raporları ve muhasebe — yalnızca administrator erişimi</p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => window.print()}
-                disabled={!data || loading}
+                disabled={activeSection === "rapor" ? (!data || loading) : (!accData || accLoading)}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-40"
               >
                 <Printer className="w-4 h-4" /> Yazdır / PDF
               </button>
-              <button
-                onClick={() => { fetchReport(period, restaurantId, dateFrom, dateTo); fetchTables(restaurantId); }}
-                disabled={loading}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted hover:bg-muted/70 text-sm font-semibold transition-colors disabled:opacity-60"
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}Yenile
-              </button>
+              {activeSection === "rapor" && (
+                <button
+                  onClick={() => { fetchReport(period, restaurantId, dateFrom, dateTo); fetchTables(restaurantId); }}
+                  disabled={loading}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted hover:bg-muted/70 text-sm font-semibold transition-colors disabled:opacity-60"
+                >
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}Yenile
+                </button>
+              )}
+              {activeSection === "muhasebe" && (
+                <button
+                  onClick={() => fetchAccounting(accRestId, accDateFrom, accDateTo)}
+                  disabled={accLoading}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted hover:bg-muted/70 text-sm font-semibold transition-colors disabled:opacity-60"
+                >
+                  {accLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}Yenile
+                </button>
+              )}
             </div>
           </div>
+
+          {/* Section Tabs */}
+          <div className="flex gap-2 bg-muted/40 p-1 rounded-2xl w-fit border border-border">
+            <button
+              onClick={() => setActiveSection("rapor")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeSection === "rapor" ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <BarChart3 className="w-4 h-4" />Sipariş Raporu
+            </button>
+            <button
+              onClick={() => setActiveSection("muhasebe")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${activeSection === "muhasebe" ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <Calculator className="w-4 h-4" />Muhasebe
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground font-bold">YENİ</span>
+            </button>
+          </div>
+
+          {/* ─── RAPOR BÖLÜMÜ ─── */}
+          {activeSection === "rapor" && <>
 
           {/* Filtreler */}
           <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
@@ -980,6 +1290,87 @@ export default function ReportsPage() {
               <p>Rapor yüklenemedi veya veri bulunamadı.</p>
             </div>
           )}
+
+          </> /* end rapor section */}
+
+          {/* ─── MUHASEBE BÖLÜMÜ ─── */}
+          {activeSection === "muhasebe" && (
+            <div className="space-y-6">
+
+              {/* Muhasebe Filtreler */}
+              <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Calculator className="w-4 h-4 text-primary" />
+                  Muhasebe Filtresi
+                  <span className="text-xs text-muted-foreground font-normal ml-1">— Günlük sistem bedeli: 50 ₺ · Uygulama komisyonu: 5 ₺/teslim edilen sipariş</span>
+                </div>
+                <div className="flex flex-wrap gap-3 items-center">
+                  <div className="flex items-center gap-2">
+                    <Store className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                    <select value={accRestId} onChange={e => setAccRestId(e.target.value)} className={inputCls}>
+                      <option value="all">Tüm Restoranlar</option>
+                      {accData?.restaurants.map(r => <option key={r.restaurantId} value={String(r.restaurantId)}>{r.restaurantName}</option>)}
+                      {!accData && data?.restaurants.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CalendarDays className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                    <input type="date" value={accDateFrom} onChange={e => setAccDateFrom(e.target.value)} className={inputCls} />
+                    <span className="text-muted-foreground text-sm">–</span>
+                    <input type="date" value={accDateTo} onChange={e => setAccDateTo(e.target.value)} className={inputCls} />
+                  </div>
+                  <button
+                    onClick={() => fetchAccounting(accRestId, accDateFrom, accDateTo)}
+                    disabled={accLoading}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-60"
+                  >
+                    {accLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Receipt className="w-4 h-4" />}Hesapla
+                  </button>
+                </div>
+              </div>
+
+              {/* Muhasebe KPI */}
+              {accData && (() => {
+                const gs = accData.restaurants.reduce((s, r) => s + r.totalSystemFee, 0);
+                const gc = accData.restaurants.reduce((s, r) => s + r.totalCommission, 0);
+                const gt = accData.restaurants.reduce((s, r) => s + r.grandTotal, 0);
+                const totalDel = accData.restaurants.reduce((s, r) => s + r.rows.reduce((ss, row) => ss + row.deliveredApp, 0), 0);
+                const totalActive = accData.restaurants.reduce((s, r) => s + r.activeDays, 0);
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+                    <KpiCard label="Restoran Sayısı" value={accData.restaurants.length} icon={<Building2 className="w-5 h-5" />} gradient="bg-gradient-to-br from-slate-500 to-slate-700" textColor="text-white" />
+                    <KpiCard label="Toplam Aktif Gün" value={totalActive} icon={<Activity className="w-5 h-5" />} gradient="bg-gradient-to-br from-teal-500 to-teal-700" textColor="text-white" />
+                    <KpiCard label="Uygulama Teslim" value={totalDel} sub={`${totalDel} × 5 ₺ komisyon`} icon={<Smartphone className="w-5 h-5" />} gradient="bg-gradient-to-br from-purple-500 to-purple-700" textColor="text-white" />
+                    <KpiCard label="Sistem Bedeli" value={fmtPrice(gs)} icon={<Banknote className="w-5 h-5" />} gradient="bg-gradient-to-br from-blue-500 to-blue-700" textColor="text-white" />
+                    <KpiCard label="Toplam Tahsilat" value={fmtPrice(gt)} sub={`${fmtPrice(gs)} sistem + ${fmtPrice(gc)} komisyon`} icon={<Receipt className="w-5 h-5" />} gradient="bg-gradient-to-br from-orange-500 to-rose-600" textColor="text-white" />
+                  </div>
+                );
+              })()}
+
+              {/* Restoran kartları */}
+              {accData && accData.restaurants.length > 0 && (
+                <div className="space-y-4">
+                  {accData.restaurants.map(ra => (
+                    <AccRestaurantCard key={ra.restaurantId} ra={ra} dailyFee={accData.dailyFee} commission={accData.commissionPerOrder} />
+                  ))}
+                </div>
+              )}
+
+              {accData && accData.restaurants.length === 0 && (
+                <div className="bg-card border border-border rounded-2xl p-16 text-center text-muted-foreground">
+                  <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p>Seçilen dönemde kayıt bulunamadı.</p>
+                </div>
+              )}
+
+              {accLoading && (
+                <div className="flex items-center justify-center py-16">
+                  <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                </div>
+              )}
+            </div>
+          )}
+
         </div>
       </main>
     </div>
