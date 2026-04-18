@@ -315,6 +315,19 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
   }, []);
 
   useEffect(() => {
+    if (!restaurant) return;
+    if (!localStorage.getItem("cd_logo_url") && restaurant.imageUrl) {
+      const url = restaurant.imageUrl.startsWith("http")
+        ? restaurant.imageUrl
+        : `/api/storage${restaurant.imageUrl}`;
+      setBrandLogo(url);
+    }
+    if (!localStorage.getItem("cd_app_name") && restaurant.name) {
+      setBrandName(restaurant.name);
+    }
+  }, [restaurant]);
+
+  useEffect(() => {
     const interval = setInterval(() => {
       if (!isOpen && closedUntil) {
         const diff = Math.max(0, Math.ceil((closedUntil.getTime() - Date.now()) / 1000));

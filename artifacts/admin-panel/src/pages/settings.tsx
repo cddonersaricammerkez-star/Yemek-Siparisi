@@ -2312,6 +2312,15 @@ function MarkaTab() {
         body: JSON.stringify({ name: name.trim(), imageUrl: logoPath }),
       });
       if (!res.ok) throw new Error();
+      const servingUrl = logoServingUrl(logoPath);
+      if (servingUrl) {
+        localStorage.setItem("cd_logo_url", servingUrl);
+        localStorage.setItem("cd_app_name", name.trim());
+      } else {
+        localStorage.removeItem("cd_logo_url");
+        localStorage.setItem("cd_app_name", name.trim());
+      }
+      window.dispatchEvent(new Event("cd_brand_changed"));
       toast({ title: "Marka bilgileri güncellendi ✓" });
     } catch {
       toast({ title: "Kaydedilemedi", variant: "destructive" });
@@ -2617,6 +2626,17 @@ function UygulamaTab() {
         body: JSON.stringify({ name: name.trim(), imageUrl: imageUrl ?? "" }),
       });
       if (!res.ok) throw new Error();
+      const servingUrl = imageUrl
+        ? (imageUrl.startsWith("http") ? imageUrl : `${API}/storage${imageUrl}`)
+        : null;
+      if (servingUrl) {
+        localStorage.setItem("cd_logo_url", servingUrl);
+        localStorage.setItem("cd_app_name", name.trim());
+      } else {
+        localStorage.removeItem("cd_logo_url");
+        localStorage.setItem("cd_app_name", name.trim());
+      }
+      window.dispatchEvent(new Event("cd_brand_changed"));
       toast({ title: "Kaydedildi", description: "Müşteri uygulamasında restoran adı ve logosu güncellendi." });
     } catch {
       toast({ title: "Hata", description: "Kaydedilemedi.", variant: "destructive" });

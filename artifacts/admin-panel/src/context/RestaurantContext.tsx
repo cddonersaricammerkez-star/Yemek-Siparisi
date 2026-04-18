@@ -12,6 +12,7 @@ export type Restaurant = {
   address?: string | null;
   isOpen?: boolean;
   createdAt?: string;
+  imageUrl?: string | null;
 };
 
 type RestaurantContextType = {
