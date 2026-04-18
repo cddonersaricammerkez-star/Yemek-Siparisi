@@ -412,6 +412,11 @@ export default function Orders() {
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
   const [menuCategoryFilter, setMenuCategoryFilter] = useState("");
+  const [manualCatOrder, setManualCatOrder] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("cd_menu_cat_order") ?? "[]") || []; } catch { return []; }
+  });
+  const dragCatRef = useRef<string | null>(null);
+  const dragOverCatRef = useRef<string | null>(null);
   const [addrSuggestions, setAddrSuggestions] = useState<any[]>([]);
   const [addrDropdownOpen, setAddrDropdownOpen] = useState(false);
   const scheduledPrintTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -2533,28 +2538,66 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                   <div className="flex-1 flex flex-col min-h-0">
                     <div className="px-4 pt-3 pb-2 flex-shrink-0 space-y-2">
                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Menü — Tıklayarak ekle</p>
-                      {/* Kategori filtreleri */}
-                      {manualMenuItems.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {["Tümü", ...Array.from(new Set(manualMenuItems.map((m: any) => m.category).filter(Boolean)))].map((cat) => {
-                            const isAll = cat === "Tümü";
-                            const active = isAll ? menuCategoryFilter === "" : menuCategoryFilter === cat;
-                            return (
-                              <button
-                                key={cat}
-                                onClick={() => { setMenuCategoryFilter(isAll ? "" : (cat as string)); setMenuSearch(""); }}
-                                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
-                                  active
-                                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                                    : "bg-secondary/60 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
-                                }`}
-                              >
-                                {cat}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
+                      {/* Kategori filtreleri — sürükle-bırak sıralama */}
+                      {manualMenuItems.length > 0 && (() => {
+                        const rawCats = Array.from(new Set(manualMenuItems.map((m: any) => m.category).filter(Boolean))) as string[];
+                        const ordered = [
+                          ...manualCatOrder.filter(c => rawCats.includes(c)),
+                          ...rawCats.filter(c => !manualCatOrder.includes(c)),
+                        ];
+                        const handleDragStart = (cat: string) => { dragCatRef.current = cat; };
+                        const handleDragOver = (e: React.DragEvent, cat: string) => {
+                          e.preventDefault();
+                          dragOverCatRef.current = cat;
+                        };
+                        const handleDrop = () => {
+                          const from = dragCatRef.current;
+                          const to = dragOverCatRef.current;
+                          if (!from || !to || from === to) return;
+                          const next = [...ordered];
+                          const fi = next.indexOf(from);
+                          const ti = next.indexOf(to);
+                          if (fi === -1 || ti === -1) return;
+                          next.splice(fi, 1);
+                          next.splice(ti, 0, from);
+                          setManualCatOrder(next);
+                          localStorage.setItem("cd_menu_cat_order", JSON.stringify(next));
+                          dragCatRef.current = null;
+                          dragOverCatRef.current = null;
+                        };
+                        return (
+                          <div className="flex flex-wrap gap-1.5">
+                            {/* Tümü pill (sabit, sürüklenemez) */}
+                            <button
+                              onClick={() => { setMenuCategoryFilter(""); setMenuSearch(""); }}
+                              className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${menuCategoryFilter === "" ? "bg-primary text-primary-foreground border-primary shadow-sm" : "bg-secondary/60 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"}`}
+                            >
+                              Tümü
+                            </button>
+                            {ordered.map(cat => {
+                              const active = menuCategoryFilter === cat;
+                              return (
+                                <button
+                                  key={cat}
+                                  draggable
+                                  onDragStart={() => handleDragStart(cat)}
+                                  onDragOver={e => handleDragOver(e, cat)}
+                                  onDrop={handleDrop}
+                                  onDragEnd={() => { dragCatRef.current = null; dragOverCatRef.current = null; }}
+                                  onClick={() => { setMenuCategoryFilter(active ? "" : cat); setMenuSearch(""); }}
+                                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-grab active:cursor-grabbing select-none ${
+                                    active
+                                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                      : "bg-secondary/60 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                                  }`}
+                                >
+                                  {cat}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                       {/* Arama */}
                       <div className="relative">
                         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
