@@ -725,6 +725,17 @@ router.patch("/orders/:id/edit", async (req, res) => {
   }
 });
 
+// Haversine mesafe hesabı (km)
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 router.patch("/orders/:id/status", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -738,8 +749,10 @@ router.patch("/orders/:id/status", async (req, res) => {
       return;
     }
 
-    // Fetch current order to check orderType
-    const [existing] = await db.select({ orderType: ordersTable.orderType }).from(ordersTable).where(eq(ordersTable.id, id));
+    // Fetch current order to check orderType and courierId
+    const [existing] = await db
+      .select({ orderType: ordersTable.orderType, courierId: ordersTable.courierId, pickupLat: ordersTable.pickupLat, pickupLng: ordersTable.pickupLng })
+      .from(ordersTable).where(eq(ordersTable.id, id));
 
     // Salon/QR orders: when admin approves ("preparing"), open the table directly ("salon_open")
     let finalStatus: string = parsed.data.status;
@@ -754,12 +767,39 @@ router.patch("/orders/:id/status", async (req, res) => {
     if (parsed.data.status === "delivered") timestampFields.deliveredAt = now;
     if (parsed.data.status === "rejected") timestampFields.rejectedAt = now;
 
+    // GPS-tabanlı km hesabı
+    const gpsFields: Record<string, number | null> = {};
+    const courierId = existing?.courierId;
+    if (courierId) {
+      const [loc] = await db
+        .select({ lat: courierLocationsTable.lat, lng: courierLocationsTable.lng })
+        .from(courierLocationsTable)
+        .where(eq(courierLocationsTable.courierId, courierId));
+
+      if (loc) {
+        if (parsed.data.status === "on-the-way") {
+          // Kalkış noktasını kaydet
+          gpsFields.pickupLat = loc.lat;
+          gpsFields.pickupLng = loc.lng;
+        } else if (parsed.data.status === "delivered") {
+          // Kalkış noktasından mevcut konuma Haversine mesafesi
+          const pLat = existing?.pickupLat;
+          const pLng = existing?.pickupLng;
+          if (pLat != null && pLng != null) {
+            const km = haversineKm(pLat, pLng, loc.lat, loc.lng);
+            gpsFields.deliveryKm = Math.round(km * 10) / 10; // 1 ondalık
+          }
+        }
+      }
+    }
+
     const [order] = await db
       .update(ordersTable)
       .set({
         status: finalStatus,
         rejectionReason: parsed.data.rejectionReason ?? null,
         ...timestampFields,
+        ...gpsFields,
         ...(parsed.data.status === "delivered" && parsed.data.paymentMethod
           ? { paymentMethod: parsed.data.paymentMethod }
           : {}),

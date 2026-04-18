@@ -1486,7 +1486,7 @@ function PastOrderCard({
       </div>
       <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">{order.deliveryAddress}</p>
 
-      {/* Km Girişi — sadece teslim edildi için */}
+      {/* Km — sadece teslim edildi için (otomatik hesaplanan, manuel düzeltilebilir) */}
       {isDelivered && (
         <div className="flex items-center gap-2 mt-0.5">
           <Route className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
@@ -1520,19 +1520,21 @@ function PastOrderCard({
               </button>
             </div>
           ) : (
-            <button
-              onClick={() => setKmEditing(true)}
-              className="flex items-center gap-1.5 group flex-1"
-            >
+            <div className="flex items-center gap-1.5 flex-1">
               {order.deliveryKm != null ? (
-                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-full">
-                  {order.deliveryKm} km
-                </span>
+                <>
+                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-full">
+                    {order.deliveryKm} km
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">otomatik</span>
+                  <button onClick={() => setKmEditing(true)} className="ml-auto opacity-50 hover:opacity-100 transition-opacity">
+                    <Pencil className="w-3 h-3 text-muted-foreground" />
+                  </button>
+                </>
               ) : (
-                <span className="text-xs text-muted-foreground group-hover:text-blue-500 transition-colors">+ km ekle</span>
+                <span className="text-xs text-muted-foreground italic">GPS konumu alınamadı</span>
               )}
-              <Pencil className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-            </button>
+            </div>
           )}
         </div>
       )}
