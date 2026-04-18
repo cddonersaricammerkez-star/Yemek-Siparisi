@@ -2291,7 +2291,7 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                 {/* Body: two-column */}
                 <div className="flex flex-1 min-h-0">
                   {/* Left: Customer info */}
-                  <div className="w-80 flex-shrink-0 border-r border-border flex flex-col">
+                  <div className="w-96 flex-shrink-0 border-r border-border flex flex-col">
                   <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Müşteri</p>
 
