@@ -50,8 +50,14 @@ type SalonTable = {
 };
 
 type CommissionRate = {
-  id: number; dailyFee: number; commissionPerOrder: number;
-  effectiveFrom: string; note: string | null; createdAt: string;
+  id: number;
+  restaurantId: number | null;
+  restaurantName: string | null;
+  dailyFee: number;
+  commissionPerOrder: number;
+  effectiveFrom: string;
+  note: string | null;
+  createdAt: string;
 };
 
 type DayRow = {
@@ -886,6 +892,7 @@ export default function ReportsPage() {
   const [newCommission, setNewCommission] = useState("");
   const [newEffectiveFrom, setNewEffectiveFrom] = useState(todayStr());
   const [newNote, setNewNote] = useState("");
+  const [newRestaurantId, setNewRestaurantId] = useState<string>("global");
 
   const { toast } = useToast();
 
@@ -982,11 +989,17 @@ export default function ReportsPage() {
       const res = await fetch(`${API}/commission-rates`, {
         method: "POST",
         headers: { ...SUPER_HEADER, "Content-Type": "application/json" },
-        body: JSON.stringify({ dailyFee: df, commissionPerOrder: cp, effectiveFrom: newEffectiveFrom, note: newNote || null }),
+        body: JSON.stringify({
+          dailyFee: df,
+          commissionPerOrder: cp,
+          effectiveFrom: newEffectiveFrom,
+          note: newNote || null,
+          restaurantId: newRestaurantId === "global" ? null : Number(newRestaurantId),
+        }),
       });
       if (!res.ok) throw new Error();
       toast({ title: "Tarife kaydedildi" });
-      setNewDailyFee(""); setNewCommission(""); setNewNote("");
+      setNewDailyFee(""); setNewCommission(""); setNewNote(""); setNewRestaurantId("global");
       await fetchCommissionRates();
       setAccData(null); // muhasebe yeniden yüklensin
     } catch {
@@ -1441,37 +1454,71 @@ export default function ReportsPage() {
           {activeSection === "komisyon" && (
             <div className="space-y-6">
 
-              {/* Aktif Tarife */}
+              {/* Aktif Tarife Özeti */}
               {commRates.length > 0 && (() => {
-                const active = commRates[0];
+                const todayDate = todayStr();
+                // Global aktif tarife
+                const globalRates = commRates.filter(r => r.restaurantId === null && r.effectiveFrom <= todayDate);
+                const globalActive = globalRates[0] ?? null;
+                // Restoran bazlı — her restoran için en son geçerli tarifeyi bul
+                const restIds: number[] = [];
+                for (const r of commRates) {
+                  if (r.restaurantId !== null && !restIds.includes(r.restaurantId)) restIds.push(r.restaurantId);
+                }
+                const restActives = restIds.map(rid => {
+                  const candidates = commRates.filter(r => r.restaurantId === rid && r.effectiveFrom <= todayDate);
+                  return candidates[0] ?? null;
+                }).filter(Boolean) as CommissionRate[];
+
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl p-6 text-white">
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                          <Banknote className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="text-sm opacity-80">Günlük Sistem Bedeli</p>
-                          <p className="text-3xl font-bold">{active.dailyFee} ₺</p>
-                        </div>
-                      </div>
-                      <p className="text-xs opacity-70">Her sipariş olan gün uygulanır</p>
-                      <p className="text-xs opacity-60 mt-1">{active.effectiveFrom} tarihinden itibaren geçerli</p>
-                    </div>
-                    <div className="bg-gradient-to-br from-purple-500 to-purple-700 rounded-2xl p-6 text-white">
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                          <Smartphone className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="text-sm opacity-80">Uygulama Sipariş Komisyonu</p>
-                          <p className="text-3xl font-bold">{active.commissionPerOrder} ₺</p>
+                  <div className="space-y-3">
+                    {globalActive && (
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Genel Tarife (Tüm Restoranlar için Varsayılan)</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl p-5 text-white">
+                            <div className="flex items-center gap-3 mb-2">
+                              <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center"><Banknote className="w-4 h-4" /></div>
+                              <div><p className="text-xs opacity-80">Günlük Sistem Bedeli</p><p className="text-2xl font-bold">{globalActive.dailyFee} ₺</p></div>
+                            </div>
+                            <p className="text-[11px] opacity-60">{globalActive.effectiveFrom} tarihinden itibaren</p>
+                          </div>
+                          <div className="bg-gradient-to-br from-purple-500 to-purple-700 rounded-2xl p-5 text-white">
+                            <div className="flex items-center gap-3 mb-2">
+                              <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center"><Smartphone className="w-4 h-4" /></div>
+                              <div><p className="text-xs opacity-80">Uygulama Sipariş Komisyonu</p><p className="text-2xl font-bold">{globalActive.commissionPerOrder} ₺</p></div>
+                            </div>
+                            <p className="text-[11px] opacity-60">{globalActive.effectiveFrom} tarihinden itibaren</p>
+                          </div>
                         </div>
                       </div>
-                      <p className="text-xs opacity-70">Teslim edilen her uygulama siparişi için</p>
-                      <p className="text-xs opacity-60 mt-1">{active.effectiveFrom} tarihinden itibaren geçerli</p>
-                    </div>
+                    )}
+                    {restActives.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Restoran Bazlı Özel Tarifeler</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {restActives.map(r => (
+                            <div key={r.restaurantId} className="bg-card border border-border rounded-2xl p-4">
+                              <div className="font-semibold text-sm mb-3 flex items-center gap-2">
+                                <Building2 className="w-4 h-4 text-primary flex-shrink-0" />
+                                <span className="truncate">{r.restaurantName}</span>
+                              </div>
+                              <div className="flex gap-4">
+                                <div>
+                                  <p className="text-[10px] text-muted-foreground">Sistem Bedeli</p>
+                                  <p className="text-lg font-bold text-blue-600 dark:text-blue-400">{r.dailyFee} ₺</p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] text-muted-foreground">Komisyon</p>
+                                  <p className="text-lg font-bold text-purple-600 dark:text-purple-400">{r.commissionPerOrder} ₺</p>
+                                </div>
+                              </div>
+                              <p className="text-[10px] text-muted-foreground mt-2">{r.effectiveFrom} tarihinden itibaren</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -1482,7 +1529,14 @@ export default function ReportsPage() {
                   <BadgePercent className="w-4 h-4 text-primary" />Yeni Tarife Ekle
                   <span className="text-xs text-muted-foreground font-normal ml-1">— Belirlenen tarihten itibaren geçerli olur, önceki veriler değişmez</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Uygulanan Restoran</label>
+                    <select value={newRestaurantId} onChange={e => setNewRestaurantId(e.target.value)} className={inputCls}>
+                      <option value="global">Genel (Tüm Restoranlar)</option>
+                      {data?.restaurants.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
+                    </select>
+                  </div>
                   <div>
                     <label className="text-xs font-semibold text-muted-foreground block mb-1">Günlük Sistem Bedeli (₺)</label>
                     <input
@@ -1555,6 +1609,7 @@ export default function ReportsPage() {
                       <thead className="bg-muted/40">
                         <tr>
                           <th className="px-4 py-3 text-left font-semibold text-muted-foreground">#</th>
+                          <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Restoran</th>
                           <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Geçerlilik Başlangıcı</th>
                           <th className="px-4 py-3 text-right font-semibold text-muted-foreground">Günlük Sistem Bedeli</th>
                           <th className="px-4 py-3 text-right font-semibold text-muted-foreground">Uygulama Komisyonu</th>
@@ -1563,18 +1618,19 @@ export default function ReportsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {commRates.map((r, i) => (
-                          <tr key={r.id} className={`border-t border-border ${i === 0 ? "bg-primary/5" : ""}`}>
-                            <td className="px-4 py-3 text-muted-foreground">{r.id}</td>
+                        {commRates.map(r => (
+                          <tr key={r.id} className="border-t border-border hover:bg-muted/30 transition-colors">
+                            <td className="px-4 py-3 text-muted-foreground text-xs">{r.id}</td>
                             <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                {i === 0 && <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary text-primary-foreground font-bold">AKTİF</span>}
-                                <span className="font-medium">{r.effectiveFrom}</span>
-                              </div>
+                              {r.restaurantId === null
+                                ? <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium"><Globe className="w-3 h-3" />Genel</span>
+                                : <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium"><Building2 className="w-3 h-3" />{r.restaurantName}</span>
+                              }
                             </td>
+                            <td className="px-4 py-3 font-medium">{r.effectiveFrom}</td>
                             <td className="px-4 py-3 text-right font-bold text-blue-600 dark:text-blue-400">{r.dailyFee} ₺</td>
                             <td className="px-4 py-3 text-right font-bold text-purple-600 dark:text-purple-400">{r.commissionPerOrder} ₺</td>
-                            <td className="px-4 py-3 text-muted-foreground">{r.note ?? "—"}</td>
+                            <td className="px-4 py-3 text-muted-foreground text-xs">{r.note ?? "—"}</td>
                             <td className="px-4 py-3 text-muted-foreground text-xs">{new Date(r.createdAt).toLocaleDateString("tr-TR")}</td>
                           </tr>
                         ))}

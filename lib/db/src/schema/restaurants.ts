@@ -274,6 +274,7 @@ export const menuCategoriesTable = pgTable("menu_categories", {
 
 export const commissionRatesTable = pgTable("commission_rates", {
   id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").references(() => restaurantsTable.id),
   dailyFee: real("daily_fee").notNull(),
   commissionPerOrder: real("commission_per_order").notNull(),
   effectiveFrom: text("effective_from").notNull(),

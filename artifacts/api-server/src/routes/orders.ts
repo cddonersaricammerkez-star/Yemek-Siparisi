@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, ordersTable, restaurantsTable, couriersTable, courierLocationsTable, commissionRatesTable } from "@workspace/db";
-import { eq, desc, and, gte, lt, lte, asc, sql } from "drizzle-orm";
+import { eq, desc, and, gte, lt, lte, asc, sql, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -435,20 +435,29 @@ router.get("/orders/accounting", async (req, res) => {
     const { start } = dayRange(dateFromStr);
     const { end }   = dayRange(dateToStr);
 
-    // Tüm komisyon tarihçesini yükle (eskiden yeniye)
+    // Tüm komisyon tarihçesini yükle (eskiden yeniye) — global + restoran bazlı
     const rateHistory = await db
       .select()
       .from(commissionRatesTable)
-      .orderBy(asc(commissionRatesTable.effectiveFrom));
+      .orderBy(asc(commissionRatesTable.effectiveFrom), asc(commissionRatesTable.createdAt));
 
-    // Bir gün için geçerli tarifeyi bul
-    function rateForDay(date: string): { dailyFee: number; commissionPerOrder: number } {
-      let rate = rateHistory[0] ?? { dailyFee: 50, commissionPerOrder: 5 };
+    // Bir gün + restoran için geçerli tarifeyi bul
+    // Önce restoran özeli aranır, bulunamazsa global (restaurantId=null) kullanılır
+    function rateForDay(date: string, rId: number): { dailyFee: number; commissionPerOrder: number } {
+      const FALLBACK = { dailyFee: 50, commissionPerOrder: 5 };
+      // Restoran bazlı (yüksek öncelik)
+      let specific: typeof rateHistory[0] | null = null;
       for (const r of rateHistory) {
-        if (r.effectiveFrom <= date) rate = r;
-        else break;
+        if (r.restaurantId === rId && r.effectiveFrom <= date) specific = r;
       }
-      return { dailyFee: rate.dailyFee, commissionPerOrder: rate.commissionPerOrder };
+      if (specific) return { dailyFee: specific.dailyFee, commissionPerOrder: specific.commissionPerOrder };
+      // Global (restaurantId null)
+      let global: typeof rateHistory[0] | null = null;
+      for (const r of rateHistory) {
+        if (r.restaurantId === null && r.effectiveFrom <= date) global = r;
+      }
+      if (global) return { dailyFee: global.dailyFee, commissionPerOrder: global.commissionPerOrder };
+      return FALLBACK;
     }
 
     const conditions: any[] = [gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)];
@@ -518,7 +527,7 @@ router.get("/orders/accounting", async (req, res) => {
       const rm = restaurantMap[rId];
       const name = rm?.name ?? allRestaurants.find(r => r.id === rId)?.name ?? String(rId);
       const rows = days.map(date => {
-        const { dailyFee, commissionPerOrder } = rateForDay(date);
+        const { dailyFee, commissionPerOrder } = rateForDay(date, rId);
         const dm = rm?.dayMap[date];
         const active = !!(dm && dm.allOrders > 0);
         const deliveredApp = dm?.deliveredApp ?? 0;
@@ -531,9 +540,10 @@ router.get("/orders/accounting", async (req, res) => {
       result.push({ restaurantId: rId, restaurantName: name, rows, totalSystemFee, totalCommission, grandTotal: totalSystemFee + totalCommission, activeDays: rows.filter(r => r.active).length });
     }
 
-    // Aktif tarife (bugün için geçerli)
+    // Aktif tarife (bugün için geçerli, ilk restoran ya da global)
     const todayStr2 = todayIstanbul();
-    const activeRate = rateForDay(todayStr2);
+    const firstRId = restaurantId ?? (restaurantIds2[0] ?? 0);
+    const activeRate = rateForDay(todayStr2, firstRId);
 
     res.json({ dateFrom: dateFromStr, dateTo: dateToStr, dailyFee: activeRate.dailyFee, commissionPerOrder: activeRate.commissionPerOrder, restaurants: result });
   } catch (e: any) {
