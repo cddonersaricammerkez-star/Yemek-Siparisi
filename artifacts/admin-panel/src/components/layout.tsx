@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash, Route, Phone
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, ChevronDown, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash, Route, Phone
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -57,7 +57,6 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/working-hours", label: "Çalışma Saatleri", icon: Clock },
   { href: "/social-media", label: "Sosyal Medya", icon: Share2 },
   { href: "/settings", label: "Ayarlar", icon: Settings },
-  { href: "/restaurants", label: "Restoranlar", icon: Store },
 ];
 
 function NavList({
