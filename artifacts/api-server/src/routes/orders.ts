@@ -420,6 +420,110 @@ router.get("/orders/customer-stats", async (req, res) => {
   }
 });
 
+// GET /api/orders/accounting?restaurantId=X&dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD
+// Her gün için: sistem bedeli (50 TL, sipariş olan günler) + komisyon (5 TL × teslim edilen uygulama siparişi)
+router.get("/orders/accounting", async (req, res) => {
+  if (req.headers["x-super-admin"] !== "true") {
+    res.status(403).json({ error: "Erişim reddedildi" });
+    return;
+  }
+  try {
+    const restaurantId = req.query.restaurantId ? parseInt(req.query.restaurantId as string) : null;
+    const dateFromStr = (req.query.dateFrom as string) || todayIstanbul();
+    const dateToStr   = (req.query.dateTo   as string) || todayIstanbul();
+
+    const DAILY_FEE   = 50;
+    const COMMISSION  = 5;
+
+    const { start } = dayRange(dateFromStr);
+    const { end }   = dayRange(dateToStr);
+
+    const conditions: any[] = [gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)];
+    if (restaurantId) conditions.push(eq(ordersTable.restaurantId, restaurantId));
+
+    const orders = await db
+      .select({
+        id: ordersTable.id,
+        restaurantId: ordersTable.restaurantId,
+        restaurantName: restaurantsTable.name,
+        orderType: ordersTable.orderType,
+        status: ordersTable.status,
+        totalPrice: ordersTable.totalPrice,
+        createdAt: ordersTable.createdAt,
+      })
+      .from(ordersTable)
+      .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
+      .where(and(...conditions))
+      .orderBy(ordersTable.createdAt);
+
+    function accDateRange(from: string, to: string): string[] {
+      const days: string[] = [];
+      const cur = new Date(dayRange(from).start.getTime() + ISTANBUL_OFFSET_MS);
+      const last = new Date(dayRange(to).start.getTime() + ISTANBUL_OFFSET_MS);
+      while (cur <= last) {
+        const y = cur.getUTCFullYear();
+        const m = String(cur.getUTCMonth() + 1).padStart(2, "0");
+        const d = String(cur.getUTCDate()).padStart(2, "0");
+        days.push(`${y}-${m}-${d}`);
+        cur.setUTCDate(cur.getUTCDate() + 1);
+      }
+      return days;
+    }
+
+    function orderDay(createdAt: Date): string {
+      const ist = new Date(createdAt.getTime() + ISTANBUL_OFFSET_MS);
+      return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, "0")}-${String(ist.getUTCDate()).padStart(2, "0")}`;
+    }
+
+    const restaurantMap: Record<number, { name: string; dayMap: Record<string, { allOrders: number; deliveredApp: number }> }> = {};
+    for (const o of orders) {
+      if (!restaurantMap[o.restaurantId]) {
+        restaurantMap[o.restaurantId] = { name: o.restaurantName, dayMap: {} };
+      }
+      const day = orderDay(o.createdAt);
+      const rm = restaurantMap[o.restaurantId];
+      if (!rm.dayMap[day]) rm.dayMap[day] = { allOrders: 0, deliveredApp: 0 };
+      rm.dayMap[day].allOrders++;
+      if (o.orderType === "delivery" && o.status === "delivered") {
+        rm.dayMap[day].deliveredApp++;
+      }
+    }
+
+    const days = accDateRange(dateFromStr, dateToStr);
+
+    const allRestaurants = await db
+      .select({ id: restaurantsTable.id, name: restaurantsTable.name })
+      .from(restaurantsTable)
+      .orderBy(restaurantsTable.name);
+
+    const restaurantIds2 = restaurantId
+      ? [restaurantId]
+      : allRestaurants.map(r => r.id);
+
+    const result: any[] = [];
+    for (const rId of restaurantIds2) {
+      const rm = restaurantMap[rId];
+      const name = rm?.name ?? allRestaurants.find(r => r.id === rId)?.name ?? String(rId);
+      const rows = days.map(date => {
+        const dm = rm?.dayMap[date];
+        const active = !!(dm && dm.allOrders > 0);
+        const deliveredApp = dm?.deliveredApp ?? 0;
+        const systemFee = active ? DAILY_FEE : 0;
+        const commission = deliveredApp * COMMISSION;
+        return { date, active, allOrders: dm?.allOrders ?? 0, deliveredApp, systemFee, commission, dayTotal: systemFee + commission };
+      });
+      const totalSystemFee  = rows.reduce((s, r) => s + r.systemFee, 0);
+      const totalCommission = rows.reduce((s, r) => s + r.commission, 0);
+      result.push({ restaurantId: rId, restaurantName: name, rows, totalSystemFee, totalCommission, grandTotal: totalSystemFee + totalCommission, activeDays: rows.filter(r => r.active).length });
+    }
+
+    res.json({ dateFrom: dateFromStr, dateTo: dateToStr, dailyFee: DAILY_FEE, commissionPerOrder: COMMISSION, restaurants: result });
+  } catch (e: any) {
+    console.error("[accounting]", e?.message, e?.stack);
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.get("/orders/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -924,164 +1028,6 @@ router.delete("/orders/:id", async (req, res) => {
     if (!deleted) { res.status(404).json({ error: "Sipariş bulunamadı" }); return; }
     res.json({ success: true });
   } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
-  }
-});
-
-// ===================== MUHASEBE ENDPOINTİ =====================
-
-// GET /api/orders/accounting?restaurantId=X&dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD
-// Her gün için: sistem bedeli (50 TL, sipariş olan günler) + komisyon (5 TL × teslim edilen uygulama siparişi)
-router.get("/orders/accounting", async (req, res) => {
-  if (req.headers["x-super-admin"] !== "true") {
-    res.status(403).json({ error: "Erişim reddedildi" });
-    return;
-  }
-  try {
-    const restaurantId = req.query.restaurantId ? parseInt(req.query.restaurantId as string) : null;
-    const dateFromStr = (req.query.dateFrom as string) || todayIstanbul();
-    const dateToStr   = (req.query.dateTo   as string) || todayIstanbul();
-
-    const DAILY_FEE   = 50;    // TL/gün
-    const COMMISSION  = 5;     // TL/teslim edilen uygulama siparişi
-
-    // Tüm siparişleri çek (belirtilen restoran ve tarih aralığı)
-    const { start } = dayRange(dateFromStr);
-    const { end }   = dayRange(dateToStr);
-
-    const conditions: any[] = [gte(ordersTable.createdAt, start), lt(ordersTable.createdAt, end)];
-    if (restaurantId) conditions.push(eq(ordersTable.restaurantId, restaurantId));
-
-    const orders = await db
-      .select({
-        id: ordersTable.id,
-        restaurantId: ordersTable.restaurantId,
-        restaurantName: restaurantsTable.name,
-        orderType: ordersTable.orderType,
-        status: ordersTable.status,
-        totalPrice: ordersTable.totalPrice,
-        createdAt: ordersTable.createdAt,
-      })
-      .from(ordersTable)
-      .innerJoin(restaurantsTable, eq(ordersTable.restaurantId, restaurantsTable.id))
-      .where(and(...conditions))
-      .orderBy(ordersTable.createdAt);
-
-    // Tarih aralığındaki tüm günleri listele
-    function dateRange(from: string, to: string): string[] {
-      const days: string[] = [];
-      const cur = new Date(dayRange(from).start.getTime() + ISTANBUL_OFFSET_MS); // İstanbul local
-      const last = new Date(dayRange(to).start.getTime() + ISTANBUL_OFFSET_MS);
-      while (cur <= last) {
-        const y = cur.getUTCFullYear();
-        const m = String(cur.getUTCMonth() + 1).padStart(2, "0");
-        const d = String(cur.getUTCDate()).padStart(2, "0");
-        days.push(`${y}-${m}-${d}`);
-        cur.setUTCDate(cur.getUTCDate() + 1);
-      }
-      return days;
-    }
-
-    // Sipariş → İstanbul gün string'ine dönüştür
-    function orderDay(createdAt: Date): string {
-      const ist = new Date(createdAt.getTime() + ISTANBUL_OFFSET_MS);
-      return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, "0")}-${String(ist.getUTCDate()).padStart(2, "0")}`;
-    }
-
-    // Restoran bazında grupla
-    const restaurantMap: Record<number, { name: string; dayMap: Record<string, { allOrders: number; deliveredApp: number }> }> = {};
-    for (const o of orders) {
-      if (!restaurantMap[o.restaurantId]) {
-        restaurantMap[o.restaurantId] = { name: o.restaurantName, dayMap: {} };
-      }
-      const day = orderDay(o.createdAt);
-      const rm = restaurantMap[o.restaurantId];
-      if (!rm.dayMap[day]) rm.dayMap[day] = { allOrders: 0, deliveredApp: 0 };
-      rm.dayMap[day].allOrders++;
-      if (o.orderType === "delivery" && o.status === "delivered") {
-        rm.dayMap[day].deliveredApp++;
-      }
-    }
-
-    const days = dateRange(dateFromStr, dateToStr);
-
-    // Her restoran için günlük satırlar oluştur
-    type DayRow = {
-      date: string;
-      active: boolean;         // o gün herhangi sipariş var mı
-      allOrders: number;
-      deliveredApp: number;
-      systemFee: number;
-      commission: number;
-      dayTotal: number;
-    };
-    type RestaurantAccounting = {
-      restaurantId: number;
-      restaurantName: string;
-      rows: DayRow[];
-      totalSystemFee: number;
-      totalCommission: number;
-      grandTotal: number;
-      activeDays: number;
-    };
-
-    const result: RestaurantAccounting[] = [];
-
-    // Eğer tek restoran seçildiyse veya tüm restoranlar
-    const restaurantIds = restaurantId
-      ? [restaurantId]
-      : Object.keys(restaurantMap).map(Number);
-
-    // Restoran listesi için tüm restoranları çek
-    const allRestaurants = await db
-      .select({ id: restaurantsTable.id, name: restaurantsTable.name })
-      .from(restaurantsTable)
-      .orderBy(restaurantsTable.name);
-
-    const restaurantIds2 = restaurantId
-      ? [restaurantId]
-      : allRestaurants.map(r => r.id);
-
-    for (const rId of restaurantIds2) {
-      const rm = restaurantMap[rId];
-      const name = rm?.name ?? allRestaurants.find(r => r.id === rId)?.name ?? String(rId);
-      const rows: DayRow[] = days.map(date => {
-        const dm = rm?.dayMap[date];
-        const active = !!(dm && dm.allOrders > 0);
-        const deliveredApp = dm?.deliveredApp ?? 0;
-        const systemFee = active ? DAILY_FEE : 0;
-        const commission = deliveredApp * COMMISSION;
-        return {
-          date, active,
-          allOrders: dm?.allOrders ?? 0,
-          deliveredApp,
-          systemFee,
-          commission,
-          dayTotal: systemFee + commission,
-        };
-      });
-      const totalSystemFee  = rows.reduce((s, r) => s + r.systemFee, 0);
-      const totalCommission = rows.reduce((s, r) => s + r.commission, 0);
-      result.push({
-        restaurantId: rId,
-        restaurantName: name,
-        rows,
-        totalSystemFee,
-        totalCommission,
-        grandTotal: totalSystemFee + totalCommission,
-        activeDays: rows.filter(r => r.active).length,
-      });
-    }
-
-    res.json({
-      dateFrom: dateFromStr,
-      dateTo: dateToStr,
-      dailyFee: DAILY_FEE,
-      commissionPerOrder: COMMISSION,
-      restaurants: result,
-    });
-  } catch (e) {
-    console.error(e);
     res.status(500).json({ error: "Sunucu hatası" });
   }
 });

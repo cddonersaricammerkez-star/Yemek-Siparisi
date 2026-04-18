@@ -1291,7 +1291,7 @@ export default function ReportsPage() {
             </div>
           )}
 
-          </> /* end rapor section */}
+          </>}
 
           {/* ─── MUHASEBE BÖLÜMÜ ─── */}
           {activeSection === "muhasebe" && (
