@@ -99,6 +99,7 @@ export const ordersTable = pgTable("orders", {
   deliveredAt: timestamp("delivered_at"),
   rejectedAt: timestamp("rejected_at"),
   scheduledDeliveryTime: text("scheduled_delivery_time"),
+  deliveryKm: real("delivery_km"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

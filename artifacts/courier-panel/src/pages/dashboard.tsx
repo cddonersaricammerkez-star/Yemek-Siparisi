@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { CourierUser } from "@/App";
-import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap, Sun, Moon, PackageCheck, Banknote } from "lucide-react";
+import { MapPin, Phone, Package, LogOut, RefreshCw, ChevronDown, ChevronRight, XCircle, Clock, CheckCircle2, Bell, Navigation, CheckCheck, ArrowLeftRight, History, X, Pencil, Check, Star, MessageSquare, Hash, Zap, Sun, Moon, PackageCheck, Banknote, Route } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatPhone } from "@/lib/format";
 
@@ -63,6 +63,7 @@ type Order = {
   pendingCourierRejection: boolean;
   priceEdited: boolean;
   discountPercent?: number | null;
+  deliveryKm?: number | null;
 };
 
 type Props = { courier: CourierUser; onLogout: () => void; darkMode: boolean; onToggleDark: () => void };
@@ -1252,6 +1253,7 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
                   formatTime={formatTime}
                   formatCurrency={formatCurrency}
                   variant="delivered"
+                  onKmSaved={(id, km) => setOrders(prev => prev.map(o => o.id === id ? { ...o, deliveryKm: km } : o))}
                 />
               ))}
             </div>
@@ -1437,13 +1439,42 @@ function PastOrderCard({
   formatTime,
   formatCurrency,
   variant,
+  onKmSaved,
 }: {
   order: Order;
   formatTime: (s: string) => string;
   formatCurrency: (n: number) => string;
   variant: "delivered" | "cancelled";
+  onKmSaved?: (orderId: number, km: number | null) => void;
 }) {
   const isDelivered = variant === "delivered";
+  const [kmInput, setKmInput] = useState(order.deliveryKm != null ? String(order.deliveryKm) : "");
+  const [kmSaving, setKmSaving] = useState(false);
+  const [kmEditing, setKmEditing] = useState(false);
+  const { toast } = useToast();
+
+  const saveKm = async () => {
+    const val = kmInput.trim() === "" ? null : parseFloat(kmInput.replace(",", "."));
+    if (val !== null && (isNaN(val) || val < 0)) {
+      toast({ title: "Geçersiz km", variant: "destructive" });
+      return;
+    }
+    setKmSaving(true);
+    try {
+      const res = await fetch(`${API}/orders/${order.id}/delivery-km`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deliveryKm: val }),
+      });
+      if (res.ok) {
+        onKmSaved?.(order.id, val);
+        setKmEditing(false);
+        toast({ title: val != null ? `${val} km kaydedildi` : "Km silindi" });
+      }
+    } finally {
+      setKmSaving(false);
+    }
+  };
 
   return (
     <div className={`bg-card rounded-xl border p-3 flex flex-col gap-1.5 ${isDelivered ? "border-green-200 dark:border-green-900/40" : "border-red-200 dark:border-red-900/40"}`}>
@@ -1455,8 +1486,59 @@ function PastOrderCard({
       </div>
       <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">{order.deliveryAddress}</p>
 
+      {/* Km Girişi — sadece teslim edildi için */}
+      {isDelivered && (
+        <div className="flex items-center gap-2 mt-0.5">
+          <Route className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
+          {kmEditing ? (
+            <div className="flex items-center gap-1.5 flex-1">
+              <input
+                type="number"
+                min="0"
+                max="999"
+                step="0.1"
+                value={kmInput}
+                onChange={e => setKmInput(e.target.value)}
+                placeholder="km girin"
+                className="w-24 text-xs border border-blue-300 dark:border-blue-700 rounded-lg px-2 py-1 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-blue-400"
+                autoFocus
+                onKeyDown={e => { if (e.key === "Enter") saveKm(); if (e.key === "Escape") setKmEditing(false); }}
+              />
+              <span className="text-xs text-muted-foreground">km</span>
+              <button
+                onClick={saveKm}
+                disabled={kmSaving}
+                className="p-1 rounded-md bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 transition-colors"
+              >
+                <Check className="w-3 h-3" />
+              </button>
+              <button
+                onClick={() => setKmEditing(false)}
+                className="p-1 rounded-md bg-secondary text-muted-foreground hover:bg-secondary/80 transition-colors"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setKmEditing(true)}
+              className="flex items-center gap-1.5 group flex-1"
+            >
+              {order.deliveryKm != null ? (
+                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-full">
+                  {order.deliveryKm} km
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground group-hover:text-blue-500 transition-colors">+ km ekle</span>
+              )}
+              <Pencil className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Fiyat ve ödeme yöntemi — sadece görüntüleme */}
-      <div className="flex items-center justify-between mt-1">
+      <div className="flex items-center justify-between mt-0.5">
         <div className="flex items-center gap-1.5 flex-wrap">
           {order.discountPercent ? (
             <>

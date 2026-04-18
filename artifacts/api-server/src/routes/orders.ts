@@ -552,6 +552,46 @@ router.get("/orders/accounting", async (req, res) => {
   }
 });
 
+// Günlük kurye km özeti (admin panel) — /orders/:id'den ÖNCE olmalı
+router.get("/orders/courier-km-daily", async (req, res) => {
+  try {
+    const dateStr = (req.query.date as string) || todayIstanbul();
+    const { start, end } = dayRange(dateStr);
+
+    const rows = await db
+      .select({
+        courierId: ordersTable.courierId,
+        courierName: ordersTable.courierName,
+        deliveryKm: ordersTable.deliveryKm,
+        id: ordersTable.id,
+      })
+      .from(ordersTable)
+      .where(
+        and(
+          gte(ordersTable.createdAt, start),
+          lt(ordersTable.createdAt, end),
+          eq(ordersTable.status, "delivered"),
+        )
+      );
+
+    const byCourier: Record<number, { courierId: number; courierName: string; totalKm: number; orderCount: number; orders: { id: number; km: number | null }[] }> = {};
+    for (const o of rows) {
+      if (!o.courierId) continue;
+      if (!byCourier[o.courierId]) {
+        byCourier[o.courierId] = { courierId: o.courierId, courierName: o.courierName ?? "Bilinmiyor", totalKm: 0, orderCount: 0, orders: [] };
+      }
+      byCourier[o.courierId].orderCount++;
+      byCourier[o.courierId].totalKm += o.deliveryKm ?? 0;
+      byCourier[o.courierId].orders.push({ id: o.id, km: o.deliveryKm ?? null });
+    }
+
+    res.json(Object.values(byCourier).sort((a, b) => b.totalKm - a.totalKm));
+  } catch (e) {
+    console.error("courier-km-daily error:", e);
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.get("/orders/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -775,6 +815,32 @@ router.patch("/orders/:id/set-discount", async (req, res) => {
     const [order] = await db
       .update(ordersTable)
       .set({ discountPercent: parsed.data.discountPercent })
+      .where(eq(ordersTable.id, id))
+      .returning();
+    if (!order) {
+      res.status(404).json({ error: "Sipariş bulunamadı" });
+      return;
+    }
+    res.json(order);
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// Kurye teslim km girer
+router.patch("/orders/:id/delivery-km", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const parsed = z.object({
+      deliveryKm: z.number().min(0).max(999).nullable(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz veri" });
+      return;
+    }
+    const [order] = await db
+      .update(ordersTable)
+      .set({ deliveryKm: parsed.data.deliveryKm })
       .where(eq(ordersTable.id, id))
       .returning();
     if (!order) {

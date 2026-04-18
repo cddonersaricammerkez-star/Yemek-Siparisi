@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, Store, ChevronDown, CheckCircle2 as CheckCircle, Plus, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash, Route
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -48,6 +48,7 @@ const NAV_ENTRIES: NavEntry[] = [
     children: [
       { href: "/courier-map", label: "Kurye Haritası", icon: MapPin },
       { href: "/couriers", label: "Kurye Muhasebe", icon: Bike },
+      { href: "/courier-km", label: "Kurye KM", icon: Route },
       { href: "/courier-stats", label: "Kurye İstatistikleri", icon: BarChart2 },
       { href: "/manual-task", label: "Manuel Paket Gönder", icon: Send },
       { href: "/messages", label: "Mesajlar", icon: MessageSquare },
