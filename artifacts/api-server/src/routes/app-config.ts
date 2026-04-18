@@ -50,7 +50,7 @@ router.get("/app-config", async (req, res) => {
 
 /* ─── PUT /api/app-config ─── */
 router.put("/app-config", async (req, res) => {
-  if (req.headers["x-admin-role"] !== "true") {
+  if (req.headers["x-admin-role"] !== "true" && req.headers["x-administrator-role"] !== "true") {
     res.status(403).json({ error: "Erişim reddedildi" });
     return;
   }
@@ -73,7 +73,7 @@ router.put("/app-config", async (req, res) => {
 
 /* ─── PUT /api/app-config/bulk ─── */
 router.put("/app-config/bulk", async (req, res) => {
-  if (req.headers["x-admin-role"] !== "true" && req.headers["x-administrator-role"] !== "true") {
+  if (req.headers["x-administrator-role"] !== "true") {
     res.status(403).json({ error: "Erişim reddedildi" });
     return;
   }
