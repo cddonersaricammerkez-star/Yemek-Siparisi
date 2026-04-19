@@ -7,6 +7,7 @@ import SettingsPage from "@/pages/settings";
 import ReportsPage from "@/pages/reports";
 import BackupPage from "@/pages/backup";
 import AnnouncementsPage from "@/pages/announcements";
+import LivePage from "@/pages/live";
 
 const AUTH_KEY = "administrator_panel_auth";
 const USERNAME = "muratsen";
@@ -45,6 +46,7 @@ function Router() {
       <Route path="/reports" component={() => <ProtectedRoute component={ReportsPage} />} />
       <Route path="/backup" component={() => <ProtectedRoute component={BackupPage} />} />
       <Route path="/announcements" component={() => <ProtectedRoute component={AnnouncementsPage} />} />
+      <Route path="/live" component={() => <ProtectedRoute component={LivePage} />} />
       <Route path="/" component={() => <ProtectedRoute component={DashboardPage} />} />
       <Route component={NotFound} />
     </Switch>

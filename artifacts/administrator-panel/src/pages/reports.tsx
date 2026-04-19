@@ -848,6 +848,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       </div>
       <nav className="flex-1 px-2 py-4 space-y-1">
         {navItem("Restoranlar", <LayoutDashboard className="w-4 h-4 flex-shrink-0" />, "/")}
+        {navItem("Canlı İzleme", <Activity className="w-4 h-4 flex-shrink-0" />, "/live")}
         {navItem("Raporlar", <BarChart3 className="w-4 h-4 flex-shrink-0" />, "/reports", true)}
         {navItem("Yedek / Arşiv", <Archive className="w-4 h-4 flex-shrink-0" />, "/backup")}
         {navItem("Ayarlar", <Settings className="w-4 h-4 flex-shrink-0" />, "/settings")}

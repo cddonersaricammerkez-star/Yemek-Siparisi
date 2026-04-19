@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { logout } from "@/App";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Megaphone, Plus, Trash2, Pencil, X, Globe, Store,
+  Megaphone, Plus, Trash2, Pencil, X, Globe, Activity, Store,
   ShieldCheck, LogOut, LayoutDashboard, RefreshCw, BarChart3,
   Archive, Settings, PanelLeftClose, PanelLeftOpen, ExternalLink,
   ToggleLeft, ToggleRight, Clock
@@ -171,6 +171,7 @@ export default function AnnouncementsPage() {
         </div>
         <nav className="flex-1 px-2 py-4 space-y-1">
           {sidebarItem("Restoranlar", <LayoutDashboard className="w-4 h-4" />, () => navigate("/"))}
+          {sidebarItem("Canlı İzleme", <Activity className="w-4 h-4" />, () => navigate("/live"))}
           {sidebarItem("Duyurular", <Megaphone className="w-4 h-4" />, () => navigate("/announcements"), true)}
           {sidebarItem("Raporlar", <BarChart3 className="w-4 h-4" />, () => navigate("/reports"))}
           {sidebarItem("Yedek / Arşiv", <Archive className="w-4 h-4" />, () => navigate("/backup"))}

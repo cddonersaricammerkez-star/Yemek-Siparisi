@@ -4,7 +4,7 @@ import { logout } from "@/App";
 import { useToast } from "@/hooks/use-toast";
 import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
-  ShieldCheck, LogOut, LayoutDashboard, Globe,
+  ShieldCheck, LogOut, LayoutDashboard, Globe, Activity,
   ExternalLink, Settings, Download, Copy, Check, QrCode,
   Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive,
   Palette, KeyRound, Image, Lock, Eye, EyeOff, RefreshCw,
@@ -135,6 +135,7 @@ function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
       </div>
       <nav className="flex-1 px-2 py-4 space-y-1">
         {item("Restoranlar", <LayoutDashboard className="w-4 h-4" />, () => navigate("/"))}
+        {item("Canlı İzleme", <Activity className="w-4 h-4" />, () => navigate("/live"))}
         {item("Raporlar", <BarChart3 className="w-4 h-4" />, () => navigate("/reports"))}
         {item("Yedek / Arşiv", <Archive className="w-4 h-4" />, () => navigate("/backup"))}
         {item("Ayarlar", <Settings className="w-4 h-4" />, () => {}, true)}
