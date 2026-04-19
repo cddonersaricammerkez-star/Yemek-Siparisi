@@ -1264,37 +1264,12 @@ ${waiterLine}
                       )}
                     </div>
 
-                    {/* Total + Hesabı Böl */}
+                    {/* Total */}
                     {activeData && activeData.items.length > 0 && (
-                      <div className="flex-shrink-0 border-t border-border">
-                        <div className="flex justify-between items-center px-4 py-3">
+                      <div className="flex-shrink-0 px-4 py-3 border-t border-border">
+                        <div className="flex justify-between items-center">
                           <span className="text-sm font-bold text-foreground">Toplam</span>
                           <span className="text-base font-bold text-primary">{formatCurrency(tableTotal(activeData))}</span>
-                        </div>
-                        {/* Hesabı Böl */}
-                        <div className="px-4 pb-3 space-y-2">
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Hesabı Böl</p>
-                          <div className="flex flex-wrap gap-1">
-                            {[2,3,4,5,6,7,8,9,10].map(n => (
-                              <button
-                                key={n}
-                                onClick={() => setSalonSplitCount(prev => prev === n ? null : n)}
-                                className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
-                                  salonSplitCount === n
-                                    ? "bg-primary text-white shadow-sm scale-105"
-                                    : "bg-secondary border border-border text-foreground hover:border-primary/40 hover:text-primary"
-                                }`}
-                              >
-                                {n}
-                              </button>
-                            ))}
-                          </div>
-                          {salonSplitCount !== null && (
-                            <div className="rounded-xl bg-primary/10 border border-primary/20 px-3 py-2 flex items-center justify-between">
-                              <span className="text-xs font-semibold text-muted-foreground">{salonSplitCount} kişi · kişi başı</span>
-                              <span className="text-sm font-bold text-primary">{formatCurrency(Math.ceil(tableTotal(activeData) / salonSplitCount))}</span>
-                            </div>
-                          )}
                         </div>
                       </div>
                     )}
@@ -1775,6 +1750,32 @@ ${waiterLine}
                       <span className="text-foreground">Toplam</span>
                       <span className="text-emerald-600">{formatCurrency(total)}</span>
                     </div>
+                  </div>
+
+                  {/* Hesabı Böl */}
+                  <div className="mb-4">
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Hesabı Böl</p>
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {[2,3,4,5,6,7,8,9,10].map(n => (
+                        <button
+                          key={n}
+                          onClick={() => setSalonSplitCount(prev => prev === n ? null : n)}
+                          className={`w-9 h-9 rounded-xl text-sm font-bold transition-all ${
+                            salonSplitCount === n
+                              ? "bg-emerald-600 text-white shadow-md scale-105"
+                              : "bg-secondary border border-border text-foreground hover:border-emerald-400 hover:text-emerald-700"
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                    {salonSplitCount !== null && (
+                      <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 flex items-center justify-between">
+                        <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{salonSplitCount} kişi · kişi başı</span>
+                        <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(Math.ceil(total / salonSplitCount))}</span>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
