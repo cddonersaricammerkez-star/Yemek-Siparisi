@@ -1564,6 +1564,32 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                     >
                       <td className="px-4 py-3.5 align-middle w-16">
                         <span className="font-bold text-foreground">#{(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</span>
+                        {(() => {
+                          const note: string = (order as any).note ?? "";
+                          const m = note.match(/^\[([^\]]+)\]/);
+                          if (!m) return null;
+                          const p = m[1].toLowerCase();
+                          if (p.includes("yemeksepeti")) return (
+                            <div className="mt-1 flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-red-500 w-fit">
+                              <span className="text-white text-[9px] font-black leading-none tracking-tight">YS</span>
+                            </div>
+                          );
+                          if (p.includes("trendyol")) return (
+                            <div className="mt-1 flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-orange-500 w-fit">
+                              <span className="text-white text-[9px] font-black leading-none tracking-tight">TY</span>
+                            </div>
+                          );
+                          if (p.includes("getir")) return (
+                            <div className="mt-1 flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-purple-600 w-fit">
+                              <span className="text-white text-[9px] font-black leading-none tracking-tight">GT</span>
+                            </div>
+                          );
+                          return (
+                            <div className="mt-1 flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-violet-500 w-fit">
+                              <span className="text-white text-[9px] font-black leading-none tracking-tight">PLT</span>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-3.5 align-middle min-w-0 max-w-0">
                         {(order as any).orderType === "salon" ? (
