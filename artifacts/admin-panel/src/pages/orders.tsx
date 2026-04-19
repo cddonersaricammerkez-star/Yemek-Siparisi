@@ -421,6 +421,7 @@ export default function Orders() {
   const [platformItems, setPlatformItems] = useState<{name: string; price: string; quantity: number}[]>([{ name: "", price: "", quantity: 1 }]);
   const [platformContactCode, setPlatformContactCode] = useState("");
   const [platformNote, setPlatformNote] = useState("");
+  const [platformDiscount, setPlatformDiscount] = useState("");
   const [platformPayment, setPlatformPayment] = useState<"online" | "cash" | "card">("online");
   const [platformSubmitting, setPlatformSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
@@ -916,6 +917,7 @@ export default function Orders() {
     setPlatformItems([{ name: "", price: "", quantity: 1 }]);
     setPlatformNote("");
     setPlatformPayment("online");
+    setPlatformDiscount("");
     setPlatformsOpen(true);
   };
 
@@ -935,7 +937,9 @@ export default function Orders() {
       price: parseFloat(i.price),
       quantity: i.quantity,
     }));
-    const totalPrice = items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const rawTotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const discountAmt = Math.max(0, Math.min(parseFloat(platformDiscount) || 0, rawTotal));
+    const totalPrice = rawTotal - discountAmt;
     const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformContactCode ? `İletisimKodu:${platformContactCode.trim()}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", platformNote].filter(Boolean).join(" ");
     const phone = rawPhone(platformPhone) || "05000000000";
     setPlatformSubmitting(true);
@@ -3330,10 +3334,35 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                 </button>
                 {(() => {
                   const total = platformItems.filter(i => parseFloat(i.price) > 0).reduce((s, i) => s + parseFloat(i.price) * i.quantity, 0);
+                  const discAmt = Math.max(0, Math.min(parseFloat(platformDiscount) || 0, total));
+                  const netTotal = total - discAmt;
                   return total > 0 ? (
-                    <div className="mt-3 flex items-center justify-between bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 rounded-xl px-4 py-2.5">
-                      <span className="text-sm font-semibold text-violet-700 dark:text-violet-400">Toplam</span>
-                      <span className="text-base font-bold text-violet-700 dark:text-violet-400">{formatCurrency(total)}</span>
+                    <div className="mt-3 space-y-2">
+                      {/* Ara toplam */}
+                      <div className="flex items-center justify-between bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 rounded-xl px-4 py-2.5">
+                        <span className="text-sm font-semibold text-violet-700 dark:text-violet-400">Toplam</span>
+                        <span className="text-base font-bold text-violet-700 dark:text-violet-400">{formatCurrency(total)}</span>
+                      </div>
+                      {/* İndirim alanı */}
+                      <div className="flex items-center gap-2 border border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20 rounded-xl px-4 py-2.5">
+                        <span className="text-sm font-semibold text-orange-600 dark:text-orange-400 flex-1">İndirim (₺)</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={platformDiscount}
+                          onChange={e => setPlatformDiscount(e.target.value)}
+                          placeholder="0"
+                          className="w-28 text-right bg-transparent text-sm font-bold text-orange-600 dark:text-orange-400 focus:outline-none placeholder-orange-300"
+                        />
+                      </div>
+                      {/* İndirimli toplam */}
+                      {discAmt > 0 && (
+                        <div className="flex items-center justify-between bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-2.5">
+                          <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">İnd. Toplam</span>
+                          <span className="text-base font-black text-emerald-700 dark:text-emerald-400">{formatCurrency(netTotal)}</span>
+                        </div>
+                      )}
                     </div>
                   ) : null;
                 })()}
