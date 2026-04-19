@@ -254,6 +254,19 @@ export default function Menu() {
     return ai - bi;
   });
 
+  // Modal'da gösterilecek kategori listesi: mevcut kategori adlarıyla tam eşleşme sağlanır
+  const modalCategories: { id: number; name: string }[] = dbCategories.map(dbCat => {
+    // Büyük/küçük harf farkı gözetmeden mevcut menu kategorisiyle eşleştir
+    const existing = categories.find(c => c.toLowerCase() === dbCat.name.toLowerCase());
+    return { id: dbCat.id, name: existing ?? dbCat.name };
+  });
+  // dbCategories'de olmayan mevcut kategorileri de ekle
+  categories.forEach((cat, i) => {
+    if (!modalCategories.some(mc => mc.name === cat)) {
+      modalCategories.push({ id: -1 - i, name: cat });
+    }
+  });
+
   return (
     <div className="space-y-8 relative">
       {/* Header */}
@@ -289,8 +302,8 @@ export default function Menu() {
         <div className="space-y-4">
           {categories.map((category, catIdx) => {
             const items = menuItems.filter(i => i.category === category);
-            const activeItems = items.filter(i => i.available);
-            const inactiveItems = items.filter(i => !i.available);
+            const activeItems = items.filter(i => i.available).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+            const inactiveItems = items.filter(i => !i.available).sort((a, b) => a.name.localeCompare(b.name, "tr"));
             const isCollapsed = collapsedCats.has(category);
             const isInactiveCollapsed = collapsedInactive.has(category);
             const colorClass = getCategoryColor(category, catIdx);
@@ -598,9 +611,9 @@ export default function Menu() {
 
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-foreground">Kategori <span className="text-destructive">*</span></label>
-                  {dbCategories.length > 0 ? (
+                  {modalCategories.length > 0 ? (
                     <div className="grid grid-cols-3 gap-2">
-                      {dbCategories.map(cat => {
+                      {modalCategories.map(cat => {
                         const selected = form.watch("category") === cat.name;
                         return (
                           <button
