@@ -8,7 +8,7 @@ import {
   RefreshCw, Loader2, Clock, Store, Utensils,
   Truck, Smartphone, ShoppingBag, Package, CheckCircle2,
   AlertTriangle, Wifi, WifiOff, ChevronDown, ChevronUp,
-  Timer, User, MapPin, Phone, Filter, X,
+  Timer, User, MapPin, Phone, Filter, X, Trash2,
 } from "lucide-react";
 
 const API = "/api";
@@ -56,18 +56,33 @@ function fmtPrice(v: string | number) {
   return Number(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
 }
 
-function OrderCard({ order }: { order: Order }) {
+function OrderCard({ order, onDelete }: { order: Order; onDelete: (id: number) => void }) {
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const st = STATUS_MAP[order.status] ?? { label: order.status, bg: "bg-muted text-muted-foreground", dot: "bg-muted-foreground", ring: "" };
   const mins = elapsedMin(order.createdAt);
   const urgent = mins >= 15;
   const veryUrgent = mins >= 30;
 
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirming) { setConfirming(true); return; }
+    setDeleting(true);
+    try {
+      await fetch(`${API}/orders/${order.id}`, { method: "DELETE", headers: SUPER_HEADER });
+      onDelete(order.id);
+    } finally {
+      setDeleting(false);
+      setConfirming(false);
+    }
+  };
+
   return (
     <div className={`rounded-2xl border ${veryUrgent ? "border-red-300 dark:border-red-700 bg-red-50/60 dark:bg-red-950/20" : urgent ? "border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-amber-950/20" : "border-border bg-card"} overflow-hidden transition-all`}>
       <div
         className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => { setConfirming(false); setOpen(o => !o); }}
       >
         <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${st.dot} animate-pulse`} />
         <div className="flex-1 min-w-0">
@@ -94,6 +109,18 @@ function OrderCard({ order }: { order: Order }) {
           </div>
           <span className="text-[10px] text-muted-foreground">{PAY_MAP[order.paymentMethod] ?? order.paymentMethod}</span>
         </div>
+        <button
+          onClick={handleDelete}
+          disabled={deleting}
+          className={`flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors ${
+            confirming
+              ? "bg-red-500 text-white hover:bg-red-600"
+              : "text-muted-foreground/50 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+          }`}
+        >
+          {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+          {confirming && <span>Sil?</span>}
+        </button>
         {open ? <ChevronUp className="w-4 h-4 text-muted-foreground flex-shrink-0" /> : <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
       </div>
 
@@ -124,7 +151,7 @@ function OrderCard({ order }: { order: Order }) {
   );
 }
 
-function RestaurantBlock({ name, id, orders }: { name: string; id: number; orders: Order[] }) {
+function RestaurantBlock({ name, id, orders, onDelete }: { name: string; id: number; orders: Order[]; onDelete: (id: number) => void }) {
   const [collapsed, setCollapsed] = useState(false);
   const pending = orders.filter(o => o.status === "pending").length;
   const preparing = orders.filter(o => o.status === "preparing").length;
@@ -155,7 +182,7 @@ function RestaurantBlock({ name, id, orders }: { name: string; id: number; order
       </div>
       {!collapsed && (
         <div className="p-4 space-y-3">
-          {orders.map(o => <OrderCard key={o.id} order={o} />)}
+          {orders.map(o => <OrderCard key={o.id} order={o} onDelete={onDelete} />)}
         </div>
       )}
     </div>
@@ -176,6 +203,10 @@ export default function LivePage() {
   const handleLogout = () => { logout(); navigate("/login"); };
   const toggleSidebar = () => {
     setCollapsed(prev => { const n = !prev; localStorage.setItem(SIDEBAR_KEY, n ? "1" : "0"); return n; });
+  };
+
+  const handleDeleteOrder = (orderId: number) => {
+    setOrders(prev => prev.filter(o => o.id !== orderId));
   };
 
   const fetchActive = useCallback(async () => {
@@ -417,7 +448,7 @@ export default function LivePage() {
           ) : (
             <div className="space-y-4">
               {Object.values(grouped).map(g => (
-                <RestaurantBlock key={g.id} id={g.id} name={g.name} orders={g.orders} />
+                <RestaurantBlock key={g.id} id={g.id} name={g.name} orders={g.orders} onDelete={handleDeleteOrder} />
               ))}
             </div>
           )}

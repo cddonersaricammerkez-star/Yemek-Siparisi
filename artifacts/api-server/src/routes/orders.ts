@@ -1461,6 +1461,23 @@ router.patch("/salon/history/:orderId/items", async (req, res) => {
   }
 });
 
+// DELETE /api/orders/:orderId — super admin: herhangi aktif siparişi sil
+router.delete("/:orderId", async (req, res) => {
+  if (req.headers["x-super-admin"] !== "true") {
+    res.status(403).json({ error: "Yetkisiz" }); return;
+  }
+  try {
+    const orderId = parseInt(req.params.orderId);
+    if (isNaN(orderId)) { res.status(400).json({ error: "Geçersiz sipariş ID" }); return; }
+    const [existing] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+    if (!existing) { res.status(404).json({ error: "Sipariş bulunamadı" }); return; }
+    await db.delete(ordersTable).where(eq(ordersTable.id, orderId));
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 // DELETE /api/salon/history/:orderId — kapatılmış masa siparişini kalıcı sil
 router.delete("/salon/history/:orderId", async (req, res) => {
   try {
