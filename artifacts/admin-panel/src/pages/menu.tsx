@@ -195,7 +195,7 @@ export default function Menu() {
     const targetAvailable = !allActive;
     setCategoryToggleLoading(prev => new Set(prev).add(category));
     try {
-      const res = await fetch(`${API}/menu-items/category-availability`, {
+      const res = await fetch(`/api/menu-items/category-availability`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ restaurantId, category, available: targetAvailable }),
