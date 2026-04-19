@@ -102,6 +102,7 @@ export default function Home() {
   const [menuLoading, setMenuLoading] = useState(false);
   const [tablesLoading, setTablesLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("Tümü");
+  const [showHesap, setShowHesap] = useState(false);
   const [pendingItems, setPendingItems] = useState<OrderItem[]>([]);
   const [overlay, setOverlay] = useState<OverlayState>({ mode: "closed" });
   const [itemModal, setItemModal] = useState<{ item: MenuItem; qty: number; note: string; selectedOptions: string[] } | null>(null);
@@ -758,6 +759,51 @@ ${rows}
 
           {/* Ürün listesi — tam genişlik, kaydırılabilir */}
           <div className="flex-1 overflow-y-auto">
+            {/* Masadaki mevcut sipariş (hesap) */}
+            {currentItems.length > 0 && (
+              <div className="border-b border-border">
+                <button
+                  onClick={() => setShowHesap(v => !v)}
+                  className="w-full flex items-center justify-between px-4 py-3 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      Masadaki Sipariş
+                    </span>
+                    <span className="text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5 font-bold">
+                      {currentItems.length} ürün
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                      {formatCurrencyInt(tableTotal_)}
+                    </span>
+                    <span className="text-emerald-600 text-xs">{showHesap ? "▲" : "▼"}</span>
+                  </div>
+                </button>
+                {showHesap && (
+                  <div className="bg-emerald-50/60 dark:bg-emerald-950/20 px-4 py-2 space-y-1.5">
+                    {currentItems.map((it, i) => (
+                      <div key={i} className="flex items-center justify-between gap-2 py-1">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/50 rounded-full w-5 h-5 flex items-center justify-center flex-shrink-0">
+                            {it.quantity}
+                          </span>
+                          <span className="text-sm font-medium truncate">{it.name}</span>
+                        </div>
+                        <span className="text-sm font-semibold text-foreground flex-shrink-0">
+                          {formatCurrencyInt(it.price * it.quantity)}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between items-center pt-2 border-t border-emerald-200 dark:border-emerald-800 mt-1">
+                      <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Toplam</span>
+                      <span className="text-base font-bold text-emerald-700 dark:text-emerald-400">{formatCurrencyInt(tableTotal_)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             {filteredMenu.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
                 <AlertCircle className="w-6 h-6 opacity-40" />
