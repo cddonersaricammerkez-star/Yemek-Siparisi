@@ -64,6 +64,8 @@ type Order = {
   priceEdited: boolean;
   discountPercent?: number | null;
   deliveryKm?: number | null;
+  estimatedDeliveryMinutes?: number | null;
+  scheduledDeliveryTime?: string | null;
 };
 
 type Props = { courier: CourierUser; onLogout: () => void; darkMode: boolean; onToggleDark: () => void };
@@ -1652,6 +1654,19 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverReques
                     ⏳ Red Beklemede
                   </span>
                 )}
+                {(() => {
+                  if (order.scheduledDeliveryTime) {
+                    return <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400">🕐 {order.scheduledDeliveryTime}</span>;
+                  }
+                  if (order.estimatedDeliveryMinutes) {
+                    const base = new Date(order.createdAt);
+                    base.setMinutes(base.getMinutes() + order.estimatedDeliveryMinutes);
+                    const hh = String(base.getHours()).padStart(2, "0");
+                    const mm = String(base.getMinutes()).padStart(2, "0");
+                    return <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400">🕐 {hh}:{mm}</span>;
+                  }
+                  return null;
+                })()}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1 max-w-[200px]">
                 {order.deliveryAddress}
@@ -1697,6 +1712,31 @@ function OrderCard({ order, expanded, onToggle, onRejectRequest, onDeliverReques
               </a>
             </div>
           </div>
+
+          {/* Tahmini Teslimat Saati */}
+          {(order.scheduledDeliveryTime || order.estimatedDeliveryMinutes) && (() => {
+            let timeStr = "";
+            let label = "";
+            if (order.scheduledDeliveryTime) {
+              timeStr = order.scheduledDeliveryTime;
+            } else if (order.estimatedDeliveryMinutes) {
+              const base = new Date(order.createdAt);
+              base.setMinutes(base.getMinutes() + order.estimatedDeliveryMinutes);
+              const hh = String(base.getHours()).padStart(2, "0");
+              const mm = String(base.getMinutes()).padStart(2, "0");
+              timeStr = `${hh}:${mm}`;
+              label = order.estimatedDeliveryMinutes < 60 ? `${order.estimatedDeliveryMinutes} dk` : "1 saat";
+            }
+            return (
+              <div className="flex items-center gap-2 bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-800 rounded-xl px-3 py-2.5">
+                <span className="text-lg">🕐</span>
+                <div>
+                  <p className="text-[10px] font-bold text-orange-600 dark:text-orange-400 uppercase tracking-wide">Tahmini Teslimat</p>
+                  <p className="text-base font-black text-orange-700 dark:text-orange-300">{timeStr}{label ? <span className="text-xs font-semibold ml-1.5 opacity-70">({label})</span> : null}</p>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Items */}
           <div className="bg-secondary/40 rounded-xl p-3 space-y-1.5">
