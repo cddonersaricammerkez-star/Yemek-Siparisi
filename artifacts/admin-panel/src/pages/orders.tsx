@@ -419,6 +419,7 @@ export default function Orders() {
   const [platformAddress, setPlatformAddress] = useState("");
   const [platformPhone, setPlatformPhone] = useState("");
   const [platformItems, setPlatformItems] = useState<{name: string; price: string; quantity: number}[]>([{ name: "", price: "", quantity: 1 }]);
+  const [platformContactCode, setPlatformContactCode] = useState("");
   const [platformNote, setPlatformNote] = useState("");
   const [platformPayment, setPlatformPayment] = useState<"online" | "cash" | "card">("online");
   const [platformSubmitting, setPlatformSubmitting] = useState(false);
@@ -911,6 +912,7 @@ export default function Orders() {
     setPlatformCustomerName("");
     setPlatformAddress("");
     setPlatformPhone("");
+    setPlatformContactCode("");
     setPlatformItems([{ name: "", price: "", quantity: 1 }]);
     setPlatformNote("");
     setPlatformPayment("online");
@@ -934,7 +936,7 @@ export default function Orders() {
       quantity: i.quantity,
     }));
     const totalPrice = items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", platformNote].filter(Boolean).join(" ");
+    const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformContactCode ? `İletisimKodu:${platformContactCode.trim()}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", platformNote].filter(Boolean).join(" ");
     const phone = rawPhone(platformPhone) || "05000000000";
     setPlatformSubmitting(true);
     try {
@@ -1177,6 +1179,26 @@ export default function Orders() {
       ? (localStorage.getItem("cd_receipt_logo") || `${window.location.origin}/cd-receipt-logo.png`)
       : null;
 
+    // Platform notunu parçalara ayır
+    const rawNote: string = order.note ?? "";
+    const platformMatch = rawNote.match(/^\[([^\]]+)\]/);
+    const platformName = platformMatch ? platformMatch[1] : null;
+    const contactCodeMatch = rawNote.match(/İletisimKodu:(\S+)/);
+    const contactCode = contactCodeMatch ? contactCodeMatch[1] : null;
+    const cleanNote = rawNote
+      .replace(/^\[[^\]]+\]\s*/, "")
+      .replace(/#\S+\s*/, "")
+      .replace(/İletisimKodu:\S+\s*/, "")
+      .replace(/Müşteri:\s*\S+(\s+\S+)?\s*/g, "")
+      .trim();
+    const platformSupportPhone = platformName ? (() => {
+      const key = platformName.toLowerCase().includes("yemeksepeti") ? "cd_platform_yemeksepeti_phone"
+        : platformName.toLowerCase().includes("trendyol") ? "cd_platform_trendyol_phone"
+        : platformName.toLowerCase().includes("getir") ? "cd_platform_getir_phone"
+        : null;
+      return key ? (localStorage.getItem(key) || "") : "";
+    })() : "";
+
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Adisyon</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -1232,7 +1254,8 @@ ${(order as any).discountPercent ? `<table>
 <div class="divider"></div>
 ${(order as any).orderType === "salon" ? "" : `<div class="address">Adres: ${order.deliveryAddress}</div>`}
 <div class="payment">Ödeme: ${order.paymentMethod === "cash" ? "Nakit" : order.paymentMethod === "online" ? "Online" : "Kredi Kartı"}</div>
-${order.note ? `<div class="note">Not: ${order.note}</div>` : ""}
+${platformName ? `<div class="divider"></div><div style="font-size:${fs - 1}px;font-weight:900;letter-spacing:1px">PLATFORM: ${platformName}</div>${contactCode ? `<div style="font-size:${fs + 1}px;font-weight:900;border:2px dashed #000;padding:3px 6px;margin:4px 0;letter-spacing:2px">İLT. KODU: ${contactCode}</div>` : ""}${platformSupportPhone ? `<div style="font-size:${fs - 1}px;font-weight:700;margin-top:2px">Destek: ${platformSupportPhone}</div>` : ""}` : ""}
+${cleanNote ? `<div class="note">Not: ${cleanNote}</div>` : ""}
 <div class="divider"></div>
 <div class="center" style="font-size:${fs - 1}px;margin-top:4px;margin-bottom:0;padding-bottom:0">${ps.footer}</div>
 ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
@@ -3214,15 +3237,28 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Müşteri Adı</label>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      İletişim Kodu
+                      <span className="ml-1 text-[10px] text-violet-500 font-normal">(Trendyol vb.)</span>
+                    </label>
                     <input
                       type="text"
-                      value={platformCustomerName}
-                      onChange={e => setPlatformCustomerName(e.target.value)}
-                      placeholder="Ad Soyad"
-                      className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                      value={platformContactCode}
+                      onChange={e => setPlatformContactCode(e.target.value)}
+                      placeholder="örn. A1B2C3"
+                      className="w-full px-3 py-2.5 rounded-xl border border-violet-200 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
                     />
                   </div>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground block mb-1">Müşteri Adı</label>
+                  <input
+                    type="text"
+                    value={platformCustomerName}
+                    onChange={e => setPlatformCustomerName(e.target.value)}
+                    placeholder="Ad Soyad"
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground block mb-1">Teslimat Adresi <span className="text-destructive">*</span></label>

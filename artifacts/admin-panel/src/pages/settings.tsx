@@ -5,7 +5,7 @@ import {
   Plus, Minus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
   Moon, Sun, LayoutGrid, FolderOpen, Settings2, Loader2,
   ImageIcon, Pencil, Upload, CheckCircle2, RotateCcw,
-  Copy, Share2, UtensilsCrossed, Link2,
+  Copy, Share2, UtensilsCrossed, Link2, Layers, Phone,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useToast } from "@/hooks/use-toast";
@@ -15,7 +15,7 @@ import { loadItemOptions, saveItemOptions, DEFAULT_ITEM_OPTIONS } from "./salon"
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "marka" | "uygulama";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "marka" | "uygulama" | "platformlar";
 
 export const PRINTER_SETTINGS_KEY = "cdDoner_printerSettings";
 export type PrinterSettings = {
@@ -2752,6 +2752,76 @@ function LinKlerTab() {
   );
 }
 
+// ─── Tab: Platformlar ─────────────────────────────────────────────────────────
+const PLATFORM_DEFS = [
+  { id: "yemeksepeti", label: "Yemeksepeti", emoji: "🍽️", color: "orange", key: "cd_platform_yemeksepeti_phone" },
+  { id: "trendyol",    label: "Trendyol Yemek", emoji: "🛍️", color: "orange", key: "cd_platform_trendyol_phone" },
+  { id: "getir",       label: "Getir Yemek", emoji: "⚡", color: "purple", key: "cd_platform_getir_phone" },
+] as const;
+
+function PlatformlarTab() {
+  const { toast } = useToast();
+  const [phones, setPhones] = useState<Record<string, string>>(() => {
+    const result: Record<string, string> = {};
+    PLATFORM_DEFS.forEach(p => { result[p.key] = localStorage.getItem(p.key) || ""; });
+    return result;
+  });
+
+  const save = () => {
+    PLATFORM_DEFS.forEach(p => {
+      const val = phones[p.key]?.trim();
+      if (val) localStorage.setItem(p.key, val);
+      else localStorage.removeItem(p.key);
+    });
+    toast({ title: "Platform ayarları kaydedildi" });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950/40 flex items-center justify-center flex-shrink-0">
+            <Layers className="w-5 h-5 text-violet-600" />
+          </div>
+          <div>
+            <h3 className="font-bold text-foreground">Platform Destek Hatları</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">Her platform için müşteri destek numarasını girin. Adisyonda görünür.</p>
+          </div>
+        </div>
+        <div className="space-y-4">
+          {PLATFORM_DEFS.map(p => (
+            <div key={p.id} className="flex items-center gap-4 p-4 rounded-xl border border-border bg-secondary/30">
+              <span className="text-2xl flex-shrink-0">{p.emoji}</span>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm text-foreground mb-1">{p.label}</p>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                  <input
+                    type="tel"
+                    value={phones[p.key]}
+                    onChange={e => setPhones(prev => ({ ...prev, [p.key]: e.target.value }))}
+                    placeholder="Destek telefon numarası..."
+                    className="w-full pl-8 pr-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 pt-4 border-t border-border">
+          <button
+            onClick={save}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm hover:bg-violet-700 transition-colors"
+          >
+            <Save className="w-4 h-4" />
+            Kaydet
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "marka", label: "Marka", icon: Store },
@@ -2761,6 +2831,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
   { id: "otomasyon", label: "Otomasyon", icon: Zap },
   { id: "yazici", label: "Yazıcı", icon: Printer },
+  { id: "platformlar", label: "Platformlar", icon: Layers },
 ];
 
 export default function Settings({ currentUserId, currentUser }: { currentUserId: number; currentUser: { id: number; username: string; restaurantId: number | null } }) {
@@ -2799,6 +2870,7 @@ export default function Settings({ currentUserId, currentUser }: { currentUserId
       {activeTab === "kullanicilar" && <KullanicilarTab currentUserId={currentUserId} currentUser={currentUser} />}
       {activeTab === "otomasyon" && <OtomasyonTab />}
       {activeTab === "yazici" && <YaziciTab />}
+      {activeTab === "platformlar" && <PlatformlarTab />}
     </div>
   );
 }
