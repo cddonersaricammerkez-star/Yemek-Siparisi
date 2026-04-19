@@ -13,11 +13,6 @@ router.get("/admin/kasa", async (req, res) => {
     const from = req.query.from as string | undefined;
     const to = req.query.to as string | undefined;
 
-    let query = db
-      .select()
-      .from(kasaEntriesTable)
-      .where(eq(kasaEntriesTable.restaurantId, restaurantId));
-
     const rows = await db
       .select()
       .from(kasaEntriesTable)
@@ -72,6 +67,98 @@ router.post("/admin/kasa", async (req, res) => {
   }
 });
 
+// ── PIN routes MUST come before /:id routes ───────────────────────────────────
+
+// GET /admin/kasa/pin?restaurantId=3
+router.get("/admin/kasa/pin", async (req, res) => {
+  try {
+    const restaurantId = parseInt(String(req.query.restaurantId)) || DEFAULT_RESTAURANT_ID;
+    const rows = await db
+      .select()
+      .from(appConfigsTable)
+      .where(
+        and(
+          eq(appConfigsTable.scope, "kasa_pin"),
+          eq(appConfigsTable.restaurantId, restaurantId),
+          eq(appConfigsTable.configKey, "pin")
+        )
+      );
+    const pin = rows[0]?.configValue ?? null;
+    res.json({ pin });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// POST /admin/kasa/pin
+router.post("/admin/kasa/pin", async (req, res) => {
+  try {
+    const schema = z.object({
+      restaurantId: z.number().int().positive().optional(),
+      pin: z.string().min(4).max(8),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Geçersiz PIN" });
+      return;
+    }
+    const restaurantId = parsed.data.restaurantId ?? DEFAULT_RESTAURANT_ID;
+    const existing = await db
+      .select()
+      .from(appConfigsTable)
+      .where(
+        and(
+          eq(appConfigsTable.scope, "kasa_pin"),
+          eq(appConfigsTable.restaurantId, restaurantId),
+          eq(appConfigsTable.configKey, "pin")
+        )
+      );
+    if (existing.length > 0) {
+      await db
+        .update(appConfigsTable)
+        .set({ configValue: parsed.data.pin })
+        .where(
+          and(
+            eq(appConfigsTable.scope, "kasa_pin"),
+            eq(appConfigsTable.restaurantId, restaurantId),
+            eq(appConfigsTable.configKey, "pin")
+          )
+        );
+    } else {
+      await db.insert(appConfigsTable).values({
+        scope: "kasa_pin",
+        restaurantId,
+        configKey: "pin",
+        configValue: parsed.data.pin,
+      });
+    }
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// DELETE /admin/kasa/pin?restaurantId=3
+router.delete("/admin/kasa/pin", async (req, res) => {
+  try {
+    const restaurantId = parseInt(String(req.query.restaurantId)) || DEFAULT_RESTAURANT_ID;
+    await db
+      .delete(appConfigsTable)
+      .where(
+        and(
+          eq(appConfigsTable.scope, "kasa_pin"),
+          eq(appConfigsTable.restaurantId, restaurantId),
+          eq(appConfigsTable.configKey, "pin")
+        )
+      );
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
+// ── Per-entry routes ──────────────────────────────────────────────────────────
+
 // PATCH /admin/kasa/:id
 router.patch("/admin/kasa/:id", async (req, res) => {
   try {
@@ -109,72 +196,6 @@ router.delete("/admin/kasa/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     await db.delete(kasaEntriesTable).where(eq(kasaEntriesTable.id, id));
-    res.json({ ok: true });
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
-  }
-});
-
-// GET /admin/kasa/pin?restaurantId=3
-router.get("/admin/kasa/pin", async (req, res) => {
-  try {
-    const restaurantId = parseInt(String(req.query.restaurantId)) || DEFAULT_RESTAURANT_ID;
-    const rows = await db
-      .select()
-      .from(appConfigsTable)
-      .where(
-        and(
-          eq(appConfigsTable.scope, `kasa_pin_${restaurantId}`),
-          eq(appConfigsTable.key, "pin")
-        )
-      );
-    const pin = rows[0]?.value ?? null;
-    res.json({ pin });
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
-  }
-});
-
-// POST /admin/kasa/pin
-router.post("/admin/kasa/pin", async (req, res) => {
-  try {
-    const schema = z.object({
-      restaurantId: z.number().int().positive().optional(),
-      pin: z.string().min(4).max(8),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: "Geçersiz PIN" });
-      return;
-    }
-    const restaurantId = parsed.data.restaurantId ?? DEFAULT_RESTAURANT_ID;
-    const scope = `kasa_pin_${restaurantId}`;
-    const existing = await db
-      .select()
-      .from(appConfigsTable)
-      .where(and(eq(appConfigsTable.scope, scope), eq(appConfigsTable.key, "pin")));
-    if (existing.length > 0) {
-      await db
-        .update(appConfigsTable)
-        .set({ value: parsed.data.pin })
-        .where(and(eq(appConfigsTable.scope, scope), eq(appConfigsTable.key, "pin")));
-    } else {
-      await db.insert(appConfigsTable).values({ scope, key: "pin", value: parsed.data.pin });
-    }
-    res.json({ ok: true });
-  } catch {
-    res.status(500).json({ error: "Sunucu hatası" });
-  }
-});
-
-// DELETE /admin/kasa/pin?restaurantId=3
-router.delete("/admin/kasa/pin", async (req, res) => {
-  try {
-    const restaurantId = parseInt(String(req.query.restaurantId)) || DEFAULT_RESTAURANT_ID;
-    const scope = `kasa_pin_${restaurantId}`;
-    await db
-      .delete(appConfigsTable)
-      .where(and(eq(appConfigsTable.scope, scope), eq(appConfigsTable.key, "pin")));
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: "Sunucu hatası" });
