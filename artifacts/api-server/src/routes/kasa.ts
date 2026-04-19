@@ -167,4 +167,18 @@ router.post("/admin/kasa/pin", async (req, res) => {
   }
 });
 
+// DELETE /admin/kasa/pin?restaurantId=3
+router.delete("/admin/kasa/pin", async (req, res) => {
+  try {
+    const restaurantId = parseInt(String(req.query.restaurantId)) || DEFAULT_RESTAURANT_ID;
+    const scope = `kasa_pin_${restaurantId}`;
+    await db
+      .delete(appConfigsTable)
+      .where(and(eq(appConfigsTable.scope, scope), eq(appConfigsTable.key, "pin")));
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 export default router;

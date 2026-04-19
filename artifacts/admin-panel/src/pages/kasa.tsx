@@ -117,16 +117,6 @@ export default function Kasa() {
     else { setPinError("Yanlış PIN. Tekrar deneyin."); setPinInput(""); pinRef.current?.focus(); }
   };
 
-  const handleSetPin = async () => {
-    if (newPin.length < 4) { setPinError("PIN en az 4 karakter olmalı."); return; }
-    if (newPin !== confirmPin) { setPinError("PINler eşleşmiyor."); return; }
-    try {
-      await fetch(`${API}/admin/kasa/pin`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, pin: newPin }) });
-      setSavedPin(newPin); setPinStatus("unlocked"); setNewPin(""); setConfirmPin(""); setPinError(""); setChangingPin(false);
-      toast({ title: "PIN oluşturuldu" });
-    } catch { toast({ title: "PIN oluşturulamadı", variant: "destructive" }); }
-  };
-
   const handleChangePin = async () => {
     if (newPin.length < 4) { setPinError("PIN en az 4 karakter olmalı."); return; }
     if (newPin !== confirmPin) { setPinError("PINler eşleşmiyor."); return; }
@@ -197,27 +187,28 @@ export default function Kasa() {
   if (pinStatus === "no-pin") {
     return (
       <div className="max-w-sm mx-auto mt-20">
-        <div className="bg-card border border-border rounded-3xl shadow-xl p-8 space-y-6">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4"><Vault className="w-8 h-8 text-primary" /></div>
-            <h1 className="text-2xl font-black">Kasa Kurulumu</h1>
-            <p className="text-muted-foreground text-sm mt-1">Kasayı korumak için bir PIN belirleyin</p>
+        <div className="bg-card border border-border rounded-3xl shadow-xl p-8 space-y-5 text-center">
+          <div className="w-16 h-16 bg-amber-100 dark:bg-amber-900/30 rounded-2xl flex items-center justify-center mx-auto">
+            <Vault className="w-8 h-8 text-amber-600" />
           </div>
-          <div className="space-y-3">
-            <div>
-              <label className="text-sm font-semibold">PIN (min. 4 karakter)</label>
-              <div className="relative mt-1">
-                <input type={showPin ? "text" : "password"} value={newPin} onChange={e => { setNewPin(e.target.value); setPinError(""); }} maxLength={8} placeholder="••••" className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm pr-10" />
-                <button type="button" onClick={() => setShowPin(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
-              </div>
-            </div>
-            <div>
-              <label className="text-sm font-semibold">PIN Tekrar</label>
-              <input type={showPin ? "text" : "password"} value={confirmPin} onChange={e => { setConfirmPin(e.target.value); setPinError(""); }} maxLength={8} placeholder="••••" className="w-full mt-1 px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm" onKeyDown={e => e.key === "Enter" && handleSetPin()} />
-            </div>
-            {pinError && <p className="text-xs text-destructive">{pinError}</p>}
-            <button onClick={handleSetPin} className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-bold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all">PIN Oluştur ve Devam Et</button>
+          <div>
+            <h1 className="text-xl font-black">Kasa PIN Belirlenmemiş</h1>
+            <p className="text-muted-foreground text-sm mt-2 leading-relaxed">
+              Kasaya erişmek için önce bir PIN oluşturmanız gerekiyor.
+            </p>
           </div>
+          <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 rounded-2xl p-4 text-left">
+            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300 mb-1">PIN nasıl oluşturulur?</p>
+            <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
+              <strong>Ayarlar → Otomasyon → Kasa PIN</strong> bölümünden PIN oluşturun, ardından buraya dönün.
+            </p>
+          </div>
+          <a
+            href="/admin-panel/settings"
+            className="block w-full py-3 bg-primary text-primary-foreground rounded-xl font-bold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all text-center text-sm"
+          >
+            Ayarlara Git
+          </a>
         </div>
       </div>
     );

@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Star, Users, Store, TrendingUp, RefreshCw,
   Megaphone, Save, CheckCircle, Smartphone,
-  Plus, Minus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet,
+  Plus, Minus, Trash2, User, X, ShieldCheck, Lock, KeyRound, Unlock, Bike, Zap, MessageCircle, Printer, Wallet, Vault,
   Moon, Sun, LayoutGrid, FolderOpen, Settings2, Loader2,
   ImageIcon, Pencil, Upload, CheckCircle2, RotateCcw,
   Copy, Share2, UtensilsCrossed, Link2, Layers, Phone,
@@ -878,6 +878,13 @@ function OtomasyonTab() {
   const [collectionPinSaving, setCollectionPinSaving] = useState(false);
   const [collectionPinError, setCollectionPinError] = useState("");
 
+  const [kasaPinEnabled, setKasaPinEnabled] = useState(false);
+  const [kasaPinLoading, setKasaPinLoading] = useState(true);
+  const [kasaPinModalOpen, setKasaPinModalOpen] = useState(false);
+  const [kasaPinInput, setKasaPinInput] = useState("");
+  const [kasaPinSaving, setKasaPinSaving] = useState(false);
+  const [kasaPinError, setKasaPinError] = useState("");
+
   const [showBrandPwPanel, setShowBrandPwPanel] = useState(false);
   const [brandPassword, setBrandPassword] = useState("");
   const [brandPwError, setBrandPwError] = useState("");
@@ -902,6 +909,12 @@ function OtomasyonTab() {
       .then(d => { setCollectionPinEnabled(d.enabled ?? false); })
       .catch(() => {})
       .finally(() => setCollectionPinLoading(false));
+
+    fetch(`${API}/admin/kasa/pin?restaurantId=${restaurantId}`)
+      .then(r => r.json())
+      .then(d => { setKasaPinEnabled(!!d.pin); })
+      .catch(() => {})
+      .finally(() => setKasaPinLoading(false));
   }, [restaurantId]);
 
   const handleSetCollectionPin = async (e: React.FormEvent) => {
@@ -933,6 +946,40 @@ function OtomasyonTab() {
       await fetch(`${API}/admin/collection-pin`, { method: "DELETE" });
       toast({ title: "Tahsilat şifresi kaldırıldı" });
       setCollectionPinEnabled(false);
+    } catch {
+      toast({ title: "Hata", variant: "destructive" });
+    }
+  };
+
+  const handleSetKasaPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setKasaPinError("");
+    if (kasaPinInput.trim().length < 4) { setKasaPinError("PIN en az 4 karakter olmalıdır."); return; }
+    setKasaPinSaving(true);
+    try {
+      const res = await fetch(`${API}/admin/kasa/pin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, pin: kasaPinInput.trim() }),
+      });
+      if (!res.ok) { const d = await res.json(); setKasaPinError(d.error || "Hata oluştu."); return; }
+      toast({ title: kasaPinEnabled ? "Kasa PIN güncellendi" : "Kasa PIN oluşturuldu" });
+      setKasaPinEnabled(true);
+      setKasaPinModalOpen(false);
+      setKasaPinInput("");
+    } catch {
+      setKasaPinError("Bir hata oluştu.");
+    } finally {
+      setKasaPinSaving(false);
+    }
+  };
+
+  const handleRemoveKasaPin = async () => {
+    if (!confirm("Kasa PIN'ini kaldırmak istediğinize emin misiniz? Kasa erişimi PIN'siz olacak.")) return;
+    try {
+      await fetch(`${API}/admin/kasa/pin?restaurantId=${restaurantId}`, { method: "DELETE" });
+      toast({ title: "Kasa PIN kaldırıldı" });
+      setKasaPinEnabled(false);
     } catch {
       toast({ title: "Hata", variant: "destructive" });
     }
@@ -1244,6 +1291,88 @@ function OtomasyonTab() {
                 <button type="submit" disabled={collectionPinSaving || collectionPinInput.trim().length < 4}
                   className="px-7 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold shadow-md transition-all disabled:opacity-70">
                   {collectionPinSaving ? "Kaydediliyor..." : "Kaydet"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Kasa PIN */}
+      <div className="bg-card border border-border rounded-2xl p-6">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${kasaPinEnabled ? "bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400" : "bg-secondary text-muted-foreground"}`}>
+              <Vault className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg text-foreground">Kasa PIN</h3>
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-md">
+                Kasa sayfasına erişimi korumak için PIN belirleyin. PIN buradan oluşturulur ve değiştirilebilir.
+              </p>
+              <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold ${kasaPinEnabled ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" : "bg-secondary text-muted-foreground"}`}>
+                <span className={`w-2 h-2 rounded-full ${kasaPinEnabled ? "bg-amber-500" : "bg-muted-foreground/40"}`} />
+                {kasaPinEnabled ? "Aktif — Kasa PIN korumalı" : "Devre dışı — PIN belirlenmemiş"}
+              </div>
+            </div>
+          </div>
+          {kasaPinLoading ? (
+            <div className="w-24 h-9 bg-secondary/50 animate-pulse rounded-xl flex-shrink-0" />
+          ) : (
+            <div className="flex gap-2 flex-shrink-0">
+              <button
+                onClick={() => { setKasaPinInput(""); setKasaPinError(""); setKasaPinModalOpen(true); }}
+                className="flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-bold transition-all active:scale-95"
+              >
+                <KeyRound className="w-4 h-4" />
+                {kasaPinEnabled ? "PIN Değiştir" : "PIN Oluştur"}
+              </button>
+              {kasaPinEnabled && (
+                <button
+                  onClick={handleRemoveKasaPin}
+                  className="flex items-center gap-2 px-4 py-2 border border-border hover:bg-destructive/10 hover:border-destructive/40 hover:text-destructive text-muted-foreground rounded-xl text-sm font-bold transition-all"
+                >
+                  <Unlock className="w-4 h-4" />
+                  Kaldır
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Kasa PIN Modal */}
+      {kasaPinModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setKasaPinModalOpen(false)} />
+          <div className="bg-card w-full max-w-sm rounded-3xl shadow-2xl border border-border relative z-10 overflow-hidden">
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-secondary/30">
+              <div className="flex items-center gap-2">
+                <Vault className="w-4 h-4 text-amber-500" />
+                <h2 className="text-lg font-bold">{kasaPinEnabled ? "Kasa PIN Değiştir" : "Kasa PIN Oluştur"}</h2>
+              </div>
+              <button onClick={() => setKasaPinModalOpen(false)} className="p-2 hover:bg-black/5 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleSetKasaPin} className="p-6 space-y-4">
+              <p className="text-sm text-muted-foreground">Kasa sayfasına girişte sorulacak PIN'i belirleyin (en az 4 karakter).</p>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-foreground">PIN <span className="text-destructive">*</span></label>
+                <input
+                  type="text"
+                  value={kasaPinInput}
+                  onChange={e => setKasaPinInput(e.target.value)}
+                  placeholder="En az 4 karakter"
+                  autoFocus
+                  maxLength={8}
+                  className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 text-lg font-bold tracking-widest text-center transition-all"
+                />
+              </div>
+              {kasaPinError && <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl px-4 py-3">{kasaPinError}</div>}
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setKasaPinModalOpen(false)} className="px-5 py-2.5 font-bold text-muted-foreground hover:text-foreground transition-colors">İptal</button>
+                <button type="submit" disabled={kasaPinSaving || kasaPinInput.trim().length < 4}
+                  className="px-7 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold shadow-md transition-all disabled:opacity-70">
+                  {kasaPinSaving ? "Kaydediliyor..." : "Kaydet"}
                 </button>
               </div>
             </form>
