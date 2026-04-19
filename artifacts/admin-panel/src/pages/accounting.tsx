@@ -508,17 +508,23 @@ export default function Accounting() {
           body { font-family: Arial, sans-serif; font-size: 11px; color: #000; display: table; width: 100%; }
           h1 { font-size: 14px; font-weight: bold; margin-bottom: 1px; }
           p.sub { font-size: 10px; color: #555; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
-          table { width: 100%; border-collapse: collapse; }
-          th { text-align: left; padding: 4px 5px; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1px solid #000; border-top: 1px solid #000; }
+          table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          col.c-idx { width: 22px; }
+          col.c-name { width: auto; }
+          col.c-unit { width: 58px; }
+          col.c-qty { width: 32px; }
+          col.c-total { width: 60px; }
+          th { text-align: left; padding: 4px 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1px solid #000; border-top: 1px solid #000; white-space: nowrap; overflow: hidden; }
           th.num { text-align: right; }
-          td { padding: 3px 5px; font-size: 11px; border-bottom: 1px dotted #ccc; }
-          td.num { text-align: right; }
-          td.name-col { word-break: break-word; max-width: 180px; }
-          .total-row td { font-weight: bold; font-size: 12px; border-top: 1.5px solid #000; border-bottom: none; padding-top: 5px; padding-bottom: 2px; }
-          .total-label { color: #000; }
+          td { padding: 3px 4px; font-size: 11px; border-bottom: 1px dotted #ccc; }
+          td.num { text-align: right; white-space: nowrap; }
+          td.name-col { word-break: break-word; overflow-wrap: break-word; }
+          .subtotal-row td { font-weight: bold; font-size: 10px; background: #f5f5f5; border-top: 1px solid #bbb; border-bottom: 1.5px solid #bbb; font-style: italic; }
+          .grand-total-row td { font-weight: bold; font-size: 13px; border-top: 2px solid #000; border-bottom: 2px solid #000; padding-top: 6px; padding-bottom: 5px; background: #f0f0f0; }
           .summary { margin-top: 10px; border-top: 2px solid #000; padding-top: 6px; }
-          .summary-row { display: flex; justify-content: space-between; padding: 2px 5px; font-size: 11px; }
-          .summary-row.bold { font-weight: bold; font-size: 12px; }
+          .summary-row { display: flex; justify-content: space-between; padding: 2px 4px; font-size: 11px; }
+          .summary-row.bold { font-weight: bold; font-size: 12px; border-top: 1px solid #ccc; margin-top: 3px; padding-top: 4px; }
+          .summary-row.grand { font-weight: bold; font-size: 13px; border-top: 2px solid #000; margin-top: 5px; padding-top: 5px; background: #f0f0f0; padding-left: 4px; padding-right: 4px; }
         </style>
       </head>
       <body>
@@ -1367,6 +1373,13 @@ export default function Accounting() {
             {" "}· {zStats.count} sipariş
           </p>
           <table>
+            <colgroup>
+              <col className="c-idx" />
+              <col className="c-name" />
+              <col className="c-unit" />
+              <col className="c-qty" />
+              <col className="c-total" />
+            </colgroup>
             <thead>
               <tr>
                 <th>#</th>
@@ -1382,7 +1395,7 @@ export default function Accounting() {
                 return zGroupedReport.map(group => (
                   <>
                     <tr key={`pg-${group.label}`} style={{ backgroundColor: "#f0ebff" }}>
-                      <td colSpan={5} style={{ fontWeight: "bold", fontSize: "10px", textTransform: "uppercase", letterSpacing: "1px", padding: "3px 5px", borderBottom: "1px solid #999" }}>
+                      <td colSpan={5} style={{ fontWeight: "bold", fontSize: "10px", textTransform: "uppercase", letterSpacing: "1px", padding: "3px 4px", borderBottom: "1px solid #999" }}>
                         {group.label}
                       </td>
                     </tr>
@@ -1398,8 +1411,8 @@ export default function Accounting() {
                         </tr>
                       );
                     })}
-                    <tr key={`pst-${group.label}`} style={{ backgroundColor: "#f5f5f5", borderTop: "1px solid #bbb", borderBottom: "2px solid #bbb" }}>
-                      <td colSpan={3} style={{ fontStyle: "italic", fontSize: "10px", paddingLeft: "5px" }}>{group.label} ara toplam</td>
+                    <tr key={`pst-${group.label}`} className="subtotal-row">
+                      <td colSpan={3}>{group.label} ara toplam</td>
                       <td className="num">{group.qty}</td>
                       <td className="num">{formatCurrencyInt(group.subtotal)}</td>
                     </tr>
@@ -1407,13 +1420,6 @@ export default function Accounting() {
                 ));
               })()}
             </tbody>
-            <tfoot>
-              <tr className="total-row">
-                <td colSpan={3} className="total-label">Genel Toplam</td>
-                <td className="num">{zGroupedReport.reduce((a, g) => a + g.qty, 0)}</td>
-                <td className="num">{formatCurrencyInt(zGrandTotal)}</td>
-              </tr>
-            </tfoot>
           </table>
           <div className="summary">
             <div className="summary-row"><span>Nakit Tahsilat</span><span>{formatCurrencyInt(zStats.cash)}</span></div>
@@ -1444,6 +1450,10 @@ export default function Accounting() {
               </>
             )}
             <div className="summary-row bold"><span>TOPLAM CİRO</span><span>{formatCurrencyInt(zStats.total)}</span></div>
+            <div className="summary-row grand">
+              <span>GENEL TOPLAM ({zGroupedReport.reduce((a, g) => a + g.qty, 0)} adet)</span>
+              <span>{formatCurrencyInt(zGrandTotal)}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1496,14 +1506,21 @@ export default function Accounting() {
                   </div>
                 </div>
                 {/* Ürün tablosu */}
-                <table className="w-full text-sm border-collapse">
+                <table className="w-full text-sm border-collapse" style={{ tableLayout: "fixed" }}>
+                  <colgroup>
+                    <col style={{ width: "28px" }} />
+                    <col />
+                    <col style={{ width: "70px" }} />
+                    <col style={{ width: "40px" }} />
+                    <col style={{ width: "72px" }} />
+                  </colgroup>
                   <thead>
                     <tr className="border-b-2 border-gray-300">
-                      <th className="text-left py-2 px-2 text-xs font-bold text-gray-500 uppercase">#</th>
-                      <th className="text-left py-2 px-2 text-xs font-bold text-gray-500 uppercase">Ürün</th>
-                      <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Birim</th>
-                      <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Adet</th>
-                      <th className="text-right py-2 px-2 text-xs font-bold text-gray-500 uppercase">Toplam</th>
+                      <th className="text-left py-2 px-1 text-xs font-bold text-gray-500 uppercase">#</th>
+                      <th className="text-left py-2 px-2 text-xs font-bold text-gray-500 uppercase">Ürün Adı</th>
+                      <th className="text-right py-2 px-1 text-xs font-bold text-gray-500 uppercase">Birim</th>
+                      <th className="text-right py-2 px-1 text-xs font-bold text-gray-500 uppercase">Adet</th>
+                      <th className="text-right py-2 px-1 text-xs font-bold text-gray-500 uppercase">Toplam</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1518,32 +1535,25 @@ export default function Accounting() {
                             rowIdx += 1;
                             return (
                               <tr key={p.name} className="border-b border-gray-100">
-                                <td className="py-2 px-2 text-gray-400">{rowIdx}</td>
-                                <td className="py-2 px-2 font-semibold text-gray-800 break-words">{p.name}</td>
-                                <td className="py-2 px-2 text-right text-gray-500">{formatCurrencyInt(p.unitPrice)}</td>
-                                <td className="py-2 px-2 text-right font-bold text-gray-800">{p.qty}</td>
-                                <td className="py-2 px-2 text-right font-bold text-gray-800">{formatCurrencyInt(p.total)}</td>
+                                <td className="py-2 px-1 text-gray-400 text-xs">{rowIdx}</td>
+                                <td className="py-2 px-2 font-semibold text-gray-800 break-words leading-tight">{p.name}</td>
+                                <td className="py-2 px-1 text-right text-gray-500 text-xs tabular-nums">{formatCurrencyInt(p.unitPrice)}</td>
+                                <td className="py-2 px-1 text-right font-bold text-gray-800 text-xs tabular-nums">{p.qty}</td>
+                                <td className="py-2 px-1 text-right font-bold text-gray-800 text-xs tabular-nums">{formatCurrencyInt(p.total)}</td>
                               </tr>
                             );
                           })}
                           <tr key={`mst-${group.label}`} className="bg-gray-50 border-b-2 border-gray-300">
                             <td colSpan={3} className="py-1.5 px-2 text-xs text-gray-500 italic">{group.label} ara toplam</td>
-                            <td className="py-1.5 px-2 text-right font-bold text-gray-700">{group.qty}</td>
-                            <td className="py-1.5 px-2 text-right font-bold text-gray-700">{formatCurrencyInt(group.subtotal)}</td>
+                            <td className="py-1.5 px-1 text-right font-bold text-gray-700 text-xs tabular-nums">{group.qty}</td>
+                            <td className="py-1.5 px-1 text-right font-bold text-gray-700 text-xs tabular-nums">{formatCurrencyInt(group.subtotal)}</td>
                           </tr>
                         </>
                       ));
                     })()}
                   </tbody>
-                  <tfoot>
-                    <tr className="border-t-2 border-violet-400 bg-violet-50">
-                      <td colSpan={3} className="py-3 px-2 font-black text-violet-600 text-base">Genel Toplam</td>
-                      <td className="py-3 px-2 text-right font-black text-gray-800">{zGroupedReport.reduce((a, g) => a + g.qty, 0)}</td>
-                      <td className="py-3 px-2 text-right font-black text-violet-600 text-base">{formatCurrencyInt(zGrandTotal)}</td>
-                    </tr>
-                  </tfoot>
                 </table>
-                {/* Platform özeti */}
+                {/* Özet */}
                 <div className="mt-4 border-t border-gray-200 pt-3 space-y-1 font-mono text-sm text-black">
                   <div className="flex justify-between text-xs text-gray-500 pb-1">
                     <span>Nakit Tahsilat</span><span>{formatCurrencyInt(zStats.cash)}</span>
@@ -1578,6 +1588,10 @@ export default function Accounting() {
                   )}
                   <div className="flex justify-between font-black text-sm border-t border-gray-800 pt-2 mt-1">
                     <span>TOPLAM CİRO</span><span>{formatCurrencyInt(zStats.total)}</span>
+                  </div>
+                  <div className="flex justify-between font-black text-sm border-t-2 border-black pt-2 mt-2 bg-gray-50 rounded px-2 py-2">
+                    <span>GENEL TOPLAM ({zGroupedReport.reduce((a, g) => a + g.qty, 0)} adet)</span>
+                    <span>{formatCurrencyInt(zGrandTotal)}</span>
                   </div>
                 </div>
               </div>
