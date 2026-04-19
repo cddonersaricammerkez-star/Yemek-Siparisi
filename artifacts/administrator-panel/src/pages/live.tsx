@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
 import { logout } from "@/App";
 import {
-  ShieldCheck, LogOut, Settings, Globe, ExternalLink,
+  ShieldCheck, LogOut, Settings,
   PanelLeftClose, PanelLeftOpen, LayoutDashboard,
   BarChart3, Archive, Megaphone, Activity,
   RefreshCw, Loader2, Clock, Store, Utensils,
@@ -286,12 +286,6 @@ export default function LivePage() {
           {sidebarItem("Raporlar", <BarChart3 className="w-4 h-4" />, () => navigate("/reports"))}
           {sidebarItem("Yedek / Arşiv", <Archive className="w-4 h-4" />, () => navigate("/backup"))}
           {sidebarItem("Ayarlar", <Settings className="w-4 h-4" />, () => navigate("/settings"))}
-          <a href={`https://${PROD}`} target="_blank" rel="noopener noreferrer" title="Canlı Site"
-            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all no-underline ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
-          >
-            <Globe className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
-          </a>
         </nav>
         <div className="px-2 py-4 border-t border-sidebar-border">
           <button onClick={handleLogout} title="Çıkış Yap"

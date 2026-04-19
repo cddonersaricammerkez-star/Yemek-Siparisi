@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Store, Plus, Pencil, Trash2, AlertTriangle, Phone, MapPin, User,
   ExternalLink, LogOut, ShieldCheck, X,
-  LayoutDashboard, RefreshCw, Globe, PowerOff, Power, Loader2, Settings,
+  LayoutDashboard, RefreshCw, PowerOff, Power, Loader2, Settings,
   PanelLeftClose, PanelLeftOpen, BarChart3, Archive, Hash, Building2, TrendingUp, CheckCircle2, DoorOpen, Megaphone, Activity
 } from "lucide-react";
 
@@ -389,16 +389,6 @@ export default function DashboardPage() {
             <Settings className="w-4 h-4 flex-shrink-0" />
             {!collapsed && "Ayarlar"}
           </div>
-          <a
-            href={`https://${PROD}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Canlı Site"
-            className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all no-underline ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
-          >
-            <Globe className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
-          </a>
         </nav>
 
         <div className="px-2 py-4 border-t border-sidebar-border">

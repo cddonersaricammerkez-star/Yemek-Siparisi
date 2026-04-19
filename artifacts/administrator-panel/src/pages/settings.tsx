@@ -4,8 +4,8 @@ import { logout } from "@/App";
 import { useToast } from "@/hooks/use-toast";
 import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
-  ShieldCheck, LogOut, LayoutDashboard, Globe, Activity,
-  ExternalLink, Settings, Download, Copy, Check, QrCode,
+  ShieldCheck, LogOut, LayoutDashboard, Activity,
+  Settings, Download, Copy, Check, QrCode,
   Smartphone, PanelLeftClose, PanelLeftOpen, BarChart3, Archive,
   Palette, KeyRound, Image, Lock, Eye, EyeOff, RefreshCw,
   Bike, Save, ChevronDown, ChevronUp, Store, Vault, Unlock, Phone, Mail,
@@ -139,16 +139,6 @@ function SidebarNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
         {item("Raporlar", <BarChart3 className="w-4 h-4" />, () => navigate("/reports"))}
         {item("Yedek / Arşiv", <Archive className="w-4 h-4" />, () => navigate("/backup"))}
         {item("Ayarlar", <Settings className="w-4 h-4" />, () => {}, true)}
-        <a
-          href={`https://${PROD}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Canlı Site"
-          className={`flex items-center rounded-xl text-slate-400 hover:text-white hover:bg-sidebar-accent text-sm cursor-pointer transition-all no-underline ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}
-        >
-          <Globe className="w-4 h-4 flex-shrink-0" />
-          {!collapsed && <><span>Canlı Site</span><ExternalLink className="w-3 h-3 ml-auto" /></>}
-        </a>
       </nav>
       <div className="px-2 py-4 border-t border-sidebar-border">
         <button

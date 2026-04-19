@@ -852,7 +852,6 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         {navItem("Raporlar", <BarChart3 className="w-4 h-4 flex-shrink-0" />, "/reports", true)}
         {navItem("Yedek / Arşiv", <Archive className="w-4 h-4 flex-shrink-0" />, "/backup")}
         {navItem("Ayarlar", <Settings className="w-4 h-4 flex-shrink-0" />, "/settings")}
-        {navItem("Canlı Site", <Globe className="w-4 h-4 flex-shrink-0" />, null, false, `https://${PROD}`)}
       </nav>
       <div className="px-2 py-4 border-t border-sidebar-border">
         <button onClick={() => { logout(); window.location.href = "/login"; }} title="Çıkış Yap" className={`w-full flex items-center rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-900/20 text-sm transition-colors ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"}`}>
