@@ -940,7 +940,7 @@ export default function Orders() {
     const rawTotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
     const discountAmt = Math.max(0, Math.min(parseFloat(platformDiscount) || 0, rawTotal));
     const totalPrice = rawTotal - discountAmt;
-    const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformContactCode ? `İletisimKodu:${platformContactCode.trim()}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", discountAmt > 0 ? `İndirim:${discountAmt}` : "", platformNote].filter(Boolean).join(" ");
+    const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformContactCode ? `İletisimKodu:${platformContactCode.trim()}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", discountAmt > 0 ? `DISC:${discountAmt}` : "", platformNote].filter(Boolean).join(" ");
     const phone = rawPhone(platformPhone) || "05000000000";
     setPlatformSubmitting(true);
     try {
@@ -1189,13 +1189,13 @@ export default function Orders() {
     const platformName = platformMatch ? platformMatch[1] : null;
     const contactCodeMatch = rawNote.match(/İletisimKodu:(\S+)/);
     const contactCode = contactCodeMatch ? contactCodeMatch[1] : null;
-    const platformDiscountMatch = rawNote.match(/İndirim:([\d.]+)/);
+    const platformDiscountMatch = rawNote.match(/DISC:([\d.]+)/);
     const platformDiscountAmt = platformDiscountMatch ? parseFloat(platformDiscountMatch[1]) : 0;
     const cleanNote = rawNote
       .replace(/^\[[^\]]+\]\s*/, "")
       .replace(/#\S+\s*/, "")
       .replace(/İletisimKodu:\S+\s*/, "")
-      .replace(/İndirim:\S+\s*/, "")
+      .replace(/DISC:\S+\s*/g, "")
       .replace(/Müşteri:\s*\S+(\s+\S+)?\s*/g, "")
       .trim();
     const platformSupportPhone = platformName ? (() => {
