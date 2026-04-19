@@ -24,6 +24,7 @@ import commissionRatesRouter from "./commission-rates";
 import appConfigRouter from "./app-config";
 import addressBookRouter from "./address-book";
 import garsonNotificationsRouter from "./garson-notifications";
+import kasaRouter from "./kasa";
 
 const router: IRouter = Router();
 
@@ -52,5 +53,6 @@ router.use(commissionRatesRouter);
 router.use(appConfigRouter);
 router.use("/address-book", addressBookRouter);
 router.use(garsonNotificationsRouter);
+router.use(kasaRouter);
 
 export default router;

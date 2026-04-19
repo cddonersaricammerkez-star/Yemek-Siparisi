@@ -29,6 +29,7 @@ import RestaurantsPage from "@/pages/restaurants";
 import CourierMap from "@/pages/courier-map";
 import QrMenuPage from "@/pages/qr-menu";
 import CampaignsPage from "@/pages/campaigns";
+import Kasa from "@/pages/kasa";
 
 const queryClient = new QueryClient();
 
@@ -60,6 +61,7 @@ function Router({ user, onLogout }: { user: AdminUser; onLogout: () => void }) {
         <Route path="/restaurants" component={RestaurantsPage} />
         <Route path="/qr-menu" component={QrMenuPage} />
         <Route path="/campaigns" component={CampaignsPage} />
+        <Route path="/kasa" component={Kasa} />
         <Route path="/settings">
           {() => <Settings currentUserId={user.id} currentUser={user} />}
         </Route>

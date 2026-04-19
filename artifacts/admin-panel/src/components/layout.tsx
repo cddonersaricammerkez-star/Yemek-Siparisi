@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, ShoppingBag, PieChart, MenuSquare,
-  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, ChevronDown, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash, Route, Phone
+  BellRing, Bike, Users, LogOut, BarChart2, Menu, X, ChevronRight, Clock, Power, Tag, Share2, Calculator, UserCog, Zap, Settings, MessageSquare, UtensilsCrossed, Package, BookUser, ChevronDown, MapPin, QrCode, Copy, Smartphone, Send, PanelLeftClose, PanelLeftOpen, Hash, Route, Phone, Vault
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -38,6 +38,7 @@ const NAV_ENTRIES: NavEntry[] = [
     icon: PieChart,
     children: [
       { href: "/accounting", label: "Raporlar", icon: PieChart },
+      { href: "/kasa", label: "Kasa", icon: Vault },
       { href: "/cost-table", label: "Maliyet Tablosu", icon: Calculator },
       { href: "/personnel", label: "Personel", icon: UserCog },
     ],

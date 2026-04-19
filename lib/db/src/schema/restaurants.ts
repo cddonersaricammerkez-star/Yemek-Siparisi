@@ -326,6 +326,20 @@ export const commissionRatesTable = pgTable("commission_rates", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const kasaEntriesTable = pgTable("kasa_entries", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  date: text("date").notNull(),
+  nakit: real("nakit").notNull().default(0),
+  kart: real("kart").notNull().default(0),
+  masraflar: real("masraflar").notNull().default(0),
+  masrafNot: text("masraf_not"),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type KasaEntry = typeof kasaEntriesTable.$inferSelect;
+
 export type CommissionRate = typeof commissionRatesTable.$inferSelect;
 
 export type Restaurant = typeof restaurantsTable.$inferSelect;
