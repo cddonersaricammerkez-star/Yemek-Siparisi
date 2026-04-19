@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, X, Printer, Banknote, CreditCard,
   Loader2, AlertCircle, Trash2, CheckCircle, Phone, MapPin, UserCheck,
-  History, ChevronLeft
+  History, ChevronLeft, Search
 } from "lucide-react";
 import QRCode from "qrcode";
 import { formatCurrency, formatPhone, rawPhone } from "@/lib/format";
@@ -169,10 +169,15 @@ export default function Paket() {
       .catch(() => { setMenuError(true); setMenuLoading(false); });
   }, []);
 
+  const [searchQuery, setSearchQuery] = useState("");
+
   const categories = [...new Set(menuItems.map((m: any) => m.category))];
-  const filteredMenu = activeCategory
-    ? menuItems.filter((m: any) => m.category === activeCategory)
-    : menuItems;
+  const filteredMenu = menuItems.filter((m: any) => {
+    const catOk = activeCategory === null || m.category === activeCategory;
+    const q = searchQuery.trim().toLowerCase();
+    const nameOk = q === "" || m.name?.toLowerCase().includes(q);
+    return catOk && nameOk;
+  });
 
   const addToCart = useCallback((item: any) => {
     setCart(prev => {
@@ -537,6 +542,28 @@ ${qrBlock}
 
         {/* LEFT — Menu picker */}
         <div className="lg:col-span-3 bg-card border border-border/50 rounded-2xl flex flex-col overflow-hidden shadow-subtle">
+          {/* Search bar */}
+          <div className="px-4 pt-3 pb-2 flex-shrink-0">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Ürün ara…"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Category tabs */}
           <div className="flex flex-wrap gap-2 px-4 py-3 flex-shrink-0 border-b border-border/40 overflow-y-auto max-h-[88px]">
             <button
