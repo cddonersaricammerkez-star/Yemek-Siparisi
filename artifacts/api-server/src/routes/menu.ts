@@ -155,6 +155,26 @@ router.patch("/menu-items/:id/discount", async (req, res) => {
   }
 });
 
+router.patch("/menu-items/category-availability", async (req, res) => {
+  try {
+    const schema = z.object({
+      restaurantId: z.number().int(),
+      category: z.string().min(1),
+      available: z.boolean(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Geçersiz veri" }); return; }
+    const { restaurantId, category, available } = parsed.data;
+    await db
+      .update(menuItemsTable)
+      .set({ available })
+      .where(and(eq(menuItemsTable.restaurantId, restaurantId), eq(menuItemsTable.category, category)));
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Sunucu hatası" });
+  }
+});
+
 router.delete("/menu-items/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);

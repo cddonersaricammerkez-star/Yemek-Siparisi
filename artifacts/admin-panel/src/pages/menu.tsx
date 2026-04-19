@@ -131,6 +131,14 @@ export default function Menu() {
     form.reset({ name: "", description: "", price: undefined, discountPrice: "", campaignLabel: "", category: "", available: true });
   };
 
+  const handleAddForCategory = (category: string) => {
+    setEditingId(null);
+    setCurrentImageUrl(null);
+    setPreviewSrc(null);
+    form.reset({ name: "", description: "", price: undefined, discountPrice: "", campaignLabel: "", category, available: true });
+    setIsModalOpen(true);
+  };
+
   const handleEdit = (item: any) => {
     setEditingId(item.id);
     setCurrentImageUrl(item.imageUrl ?? null);
@@ -339,25 +347,35 @@ export default function Menu() {
                       </span>
                     )}
                   </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); toggleCategoryAvailability(category, items); }}
-                    disabled={isCatLoading}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 flex-shrink-0 shadow-sm active:scale-95 ${
-                      allActive
-                        ? "bg-red-500 hover:bg-red-600 text-white"
-                        : "bg-emerald-500 hover:bg-emerald-600 text-white"
-                    }`}
-                    title={allActive ? "Tüm ürünleri pasif yap" : "Tüm ürünleri aktif yap"}
-                  >
-                    {isCatLoading ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : allActive ? (
-                      <EyeOff className="w-3 h-3" />
-                    ) : (
-                      <Eye className="w-3 h-3" />
-                    )}
-                    {allActive ? "Kapat" : "Aç"}
-                  </button>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleAddForCategory(category); }}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex-shrink-0 shadow-sm active:scale-95 bg-primary hover:bg-primary/90 text-white"
+                      title={`${category} kategorisine ürün ekle`}
+                    >
+                      <Plus className="w-3 h-3" />
+                      Ekle
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); toggleCategoryAvailability(category, items); }}
+                      disabled={isCatLoading}
+                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 flex-shrink-0 shadow-sm active:scale-95 ${
+                        allActive
+                          ? "bg-red-500 hover:bg-red-600 text-white"
+                          : "bg-emerald-500 hover:bg-emerald-600 text-white"
+                      }`}
+                      title={allActive ? "Tüm ürünleri pasif yap" : "Tüm ürünleri aktif yap"}
+                    >
+                      {isCatLoading ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : allActive ? (
+                        <EyeOff className="w-3 h-3" />
+                      ) : (
+                        <Eye className="w-3 h-3" />
+                      )}
+                      {allActive ? "Kapat" : "Aç"}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Items Table */}
