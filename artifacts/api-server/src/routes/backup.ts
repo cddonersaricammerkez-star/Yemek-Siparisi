@@ -352,6 +352,7 @@ async function syncSequences() {
 // ─── GET /api/backup/full/:restaurantId ──────────────────────────────────────
 // TAM yedek: restoran için tüm verileri dışa aktar (admin panel kullanır)
 router.get("/backup/full/:restaurantId", async (req: Request, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
   const restaurantId = parseInt(req.params["restaurantId"] ?? "");
   if (isNaN(restaurantId)) { res.status(400).json({ error: "Geçersiz restoran ID" }); return; }
 
@@ -438,6 +439,7 @@ router.get("/backup/full/:restaurantId", async (req: Request, res: Response) => 
 // ─── POST /api/backup/full/restore ──────────────────────────────────────────
 // TAM geri yükleme — sütun adlarını doğrudan veri satırından okur (şemadan bağımsız)
 router.post("/backup/full/restore", async (req: Request, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
   const body = req.body as any;
   if (!body || !body.version || !body.data || !body.restaurantId) {
     res.status(400).json({ error: "Geçersiz yedek dosyası formatı" });

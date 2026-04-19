@@ -7,7 +7,7 @@ import {
   PanelLeftClose, PanelLeftOpen, LayoutDashboard,
   BarChart3, Download, Trash2, Upload, RefreshCw,
   Loader2, AlertTriangle, CheckCircle2, Archive,
-  Store, ChevronDown, Activity
+  Store, ChevronDown, Activity, Database
 } from "lucide-react";
 
 const API = "/api";
@@ -22,9 +22,33 @@ type BackupMeta = {
   exportedAt: string;
   restaurantId: number;
   restaurantName: string;
-  dateFrom: string | null;
-  dateTo: string | null;
+  dateFrom?: string | null;
+  dateTo?: string | null;
   counts: Record<string, number>;
+};
+
+const COUNT_LABELS: Record<string, string> = {
+  restaurant: "Restoran",
+  menuItems: "Menü Öğesi",
+  menuCategories: "Kategori",
+  menuOptions: "Seçenek",
+  couriers: "Kurye",
+  personnel: "Personel",
+  workingHours: "Çalışma Saati",
+  socialLinks: "Sosyal Link",
+  campaigns: "Kampanya",
+  kasaEntries: "Kasa Kaydı",
+  addressBook: "Adres Defteri",
+  cashCollections: "Tahsilat",
+  appConfigs: "Uygulama Ayarı",
+  commissionRates: "Komisyon",
+  orders: "Sipariş",
+  orderMessages: "Mesaj",
+  ratings: "Değerlendirme",
+  courierRatings: "Kurye Değ.",
+  courierTransfers: "Transfer",
+  courierNotifications: "Bildirim",
+  courierNotificationReads: "Bildm. Okunma",
 };
 
 export default function BackupPage() {
@@ -34,6 +58,8 @@ export default function BackupPage() {
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
+
+  // date filters only for delete
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -68,17 +94,12 @@ export default function BackupPage() {
   const selectedRestaurant = restaurants.find(r => String(r.id) === selectedId);
   const restaurantLabel = selectedRestaurant ? selectedRestaurant.name : "—";
 
+  // ── Tam Yedek Al (version 2) ─────────────────────────────────────────────
   async function handleExport() {
     if (!selectedId) return;
     setExporting(true);
     try {
-      let url = `${API}/backup/restaurant-orders/${selectedId}`;
-      const params = new URLSearchParams();
-      if (dateFrom) params.set("dateFrom", dateFrom);
-      if (dateTo) params.set("dateTo", dateTo);
-      if (params.toString()) url += "?" + params.toString();
-
-      const res = await fetch(url, { headers: SUPER_HEADER });
+      const res = await fetch(`${API}/backup/full/${selectedId}`, { headers: SUPER_HEADER });
       if (!res.ok) throw new Error(await res.text());
 
       const blob = await res.blob();
@@ -86,10 +107,10 @@ export default function BackupPage() {
       link.href = URL.createObjectURL(blob);
       const cd = res.headers.get("content-disposition") ?? "";
       const match = cd.match(/filename="([^"]+)"/);
-      link.download = match ? match[1] : `yedek-${selectedId}.json`;
+      link.download = match ? match[1] : `cd-yedek-${selectedId}.json`;
       link.click();
       URL.revokeObjectURL(link.href);
-      toast({ title: "Dışa aktarma tamamlandı", description: `${restaurantLabel} verisi indirildi.` });
+      toast({ title: "Yedek alındı", description: `${restaurantLabel} — tüm veriler indirildi.` });
     } catch (err) {
       toast({ title: "Dışa aktarma hatası", description: String(err), variant: "destructive" });
     } finally {
@@ -97,6 +118,7 @@ export default function BackupPage() {
     }
   }
 
+  // ── Verileri Sil ─────────────────────────────────────────────────────────
   async function handleDelete() {
     if (!selectedId) return;
     setDeleting(true);
@@ -124,6 +146,7 @@ export default function BackupPage() {
     }
   }
 
+  // ── Dosya Seç (Geri Yükleme Önizlemesi) ─────────────────────────────────
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -133,8 +156,11 @@ export default function BackupPage() {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target?.result as string);
-        if (parsed.version === 1 && parsed.counts) setPreviewMeta(parsed as BackupMeta);
-        else toast({ title: "Geçersiz dosya", description: "Bu bir yedek dosyası değil.", variant: "destructive" });
+        if ((parsed.version === 1 || parsed.version === 2) && parsed.counts) {
+          setPreviewMeta(parsed as BackupMeta);
+        } else {
+          toast({ title: "Geçersiz dosya", description: "Bu bir yedek dosyası değil.", variant: "destructive" });
+        }
       } catch {
         toast({ title: "Dosya okunamadı", variant: "destructive" });
       }
@@ -142,23 +168,33 @@ export default function BackupPage() {
     reader.readAsText(f);
   }
 
+  // ── Geri Yükle ───────────────────────────────────────────────────────────
   async function handleRestore() {
     if (!restoreFile || !previewMeta) return;
     setRestoring(true);
     try {
       const text = await restoreFile.text();
       const payload = JSON.parse(text);
-      const res = await fetch(`${API}/backup/restore`, {
+
+      // version 2 → full restore, version 1 → orders-only restore
+      const endpoint = payload.version === 2
+        ? `${API}/backup/full/restore`
+        : `${API}/backup/restore`;
+
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { ...SUPER_HEADER, "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Hata");
-      const r = data.restored;
+
+      const totals = Object.values(data.restored ?? {}).reduce(
+        (sum: number, v) => sum + (typeof v === "number" ? v : 0), 0
+      );
       toast({
         title: "Geri yükleme tamamlandı",
-        description: `${r.orders} sipariş, ${r.orderMessages} mesaj, ${r.ratings} değerlendirme geri yüklendi.`,
+        description: `${totals} kayıt başarıyla geri yüklendi.`,
       });
       setRestoreFile(null);
       setPreviewMeta(null);
@@ -232,35 +268,21 @@ export default function BackupPage() {
             <h1 className="text-2xl font-bold">Yedek / Arşiv</h1>
           </div>
 
-          {/* ── Restoran + Tarih Filtresi ─────────────────── */}
+          {/* ── Restoran Seçimi ───────────────────────────── */}
           <div className="rounded-xl border bg-card p-5 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2">
               <Store size={16} className="text-orange-500" />
-              Restoran ve Dönem Seçimi
+              Restoran Seçimi
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="relative">
-                <select value={selectedId} onChange={e => setSelectedId(e.target.value)}
-                  className="w-full appearance-none border rounded-lg px-3 py-2 text-sm bg-background pr-8">
-                  <option value="">— Restoran Seçin —</option>
-                  {restaurants.map(r => (
-                    <option key={r.id} value={r.id}>{r.name}</option>
-                  ))}
-                </select>
-                <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-              </div>
-              <div>
-                <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
-                  placeholder="Başlangıç tarihi"
-                  className="w-full border rounded-lg px-3 py-2 text-sm bg-background" />
-                <p className="text-xs text-muted-foreground mt-1 ml-1">Başlangıç (boş = tümü)</p>
-              </div>
-              <div>
-                <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
-                  placeholder="Bitiş tarihi"
-                  className="w-full border rounded-lg px-3 py-2 text-sm bg-background" />
-                <p className="text-xs text-muted-foreground mt-1 ml-1">Bitiş (dahil)</p>
-              </div>
+            <div className="relative max-w-xs">
+              <select value={selectedId} onChange={e => setSelectedId(e.target.value)}
+                className="w-full appearance-none border rounded-lg px-3 py-2 text-sm bg-background pr-8">
+                <option value="">— Restoran Seçin —</option>
+                {restaurants.map(r => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+              <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             </div>
             {selectedRestaurant?.authorizedName && (
               <p className="text-xs text-muted-foreground">
@@ -269,33 +291,98 @@ export default function BackupPage() {
             )}
           </div>
 
-          {/* ── Dışa Aktar ───────────────────────────────── */}
+          {/* ── Tam Yedek Al ─────────────────────────────── */}
           <div className="rounded-xl border bg-card p-5 space-y-3">
             <h2 className="font-semibold text-base flex items-center gap-2">
-              <Download size={16} className="text-blue-500" />
-              Dışa Aktar (Yedek Al)
+              <Database size={16} className="text-blue-500" />
+              Tam Yedek Al
             </h2>
             <p className="text-sm text-muted-foreground">
-              Seçili restorana ait tüm sipariş verisini (mesajlar, değerlendirmeler, transferler dahil) JSON dosyası olarak indirir.
+              Seçili restorana ait <strong>tüm verileri</strong> tek bir JSON dosyasında indirir: menü, kategoriler, seçenekler, personel, kuryeler, siparişler, mesajlar, değerlendirmeler, kasa kayıtları, kampanyalar, uygulama ayarları ve daha fazlası.
             </p>
             <button
               onClick={handleExport}
               disabled={!selectedId || exporting}
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors">
               {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
-              {exporting ? "İndiriliyor…" : "JSON Olarak İndir"}
+              {exporting ? "Hazırlanıyor…" : "Tam Yedek İndir (JSON)"}
             </button>
           </div>
 
-          {/* ── Sil ──────────────────────────────────────── */}
+          {/* ── Geri Yükle ───────────────────────────────── */}
+          <div className="rounded-xl border bg-card p-5 space-y-3">
+            <h2 className="font-semibold text-base flex items-center gap-2">
+              <Upload size={16} className="text-green-600" />
+              Yedekten Geri Yükle
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Daha önce alınan JSON yedek dosyasını seçin. Mevcut kayıtlara dokunulmaz; yalnızca eksik veriler eklenir (ON CONFLICT DO NOTHING).
+            </p>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleFileSelect}
+              className="block w-full text-sm text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-orange-100 file:text-orange-700 hover:file:bg-orange-200 cursor-pointer"
+            />
+
+            {previewMeta && (
+              <div className="rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-green-700 dark:text-green-400 text-sm font-medium">
+                  <CheckCircle2 size={15} />
+                  Dosya doğrulandı
+                </div>
+                <div className="text-sm space-y-1">
+                  <div><span className="text-muted-foreground">Restoran:</span> <strong>{previewMeta.restaurantName}</strong></div>
+                  <div><span className="text-muted-foreground">Dışa aktarılma:</span> {new Date(previewMeta.exportedAt).toLocaleString("tr-TR")}</div>
+                  <div><span className="text-muted-foreground">Format:</span> <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">v{previewMeta.version}</span>{previewMeta.version === 1 && <span className="ml-2 text-amber-600 text-xs">Eski format — yalnızca siparişler</span>}</div>
+                  {previewMeta.dateFrom && <div><span className="text-muted-foreground">Dönem:</span> {previewMeta.dateFrom} – {previewMeta.dateTo}</div>}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {Object.entries(previewMeta.counts)
+                    .filter(([, v]) => (v as number) > 0)
+                    .map(([key, val]) => (
+                      <div key={key} className="bg-white dark:bg-background rounded-lg p-2 text-center border">
+                        <div className="text-lg font-bold text-orange-500">{val as number}</div>
+                        <div className="text-xs text-muted-foreground">{COUNT_LABELS[key] ?? key}</div>
+                      </div>
+                    ))}
+                </div>
+                <button
+                  onClick={handleRestore}
+                  disabled={restoring}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors">
+                  {restoring ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                  {restoring ? "Geri yükleniyor…" : "Geri Yükle"}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* ── Sipariş Verilerini Sil ────────────────────── */}
           <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-900 p-5 space-y-3">
             <h2 className="font-semibold text-base flex items-center gap-2 text-red-600 dark:text-red-400">
               <Trash2 size={16} />
-              Verileri Sil
+              Sipariş Verilerini Sil
             </h2>
             <p className="text-sm text-muted-foreground">
-              Seçili restorana ait sipariş verilerini <strong>kalıcı olarak siler</strong>. Önce yedek almanız tavsiye edilir.
+              Seçili restorana ait sipariş verilerini <strong>kalıcı olarak siler</strong>. Önce tam yedek almanız tavsiye edilir. Menü, personel ve ayarlar etkilenmez.
             </p>
+
+            {/* Tarih filtresi sadece bu bölümde */}
+            <div className="grid grid-cols-2 gap-3 max-w-sm">
+              <div>
+                <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 text-sm bg-background" />
+                <p className="text-xs text-muted-foreground mt-1 ml-1">Başlangıç (boş = tümü)</p>
+              </div>
+              <div>
+                <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 text-sm bg-background" />
+                <p className="text-xs text-muted-foreground mt-1 ml-1">Bitiş (dahil)</p>
+              </div>
+            </div>
 
             {!confirmDelete ? (
               <button
@@ -340,69 +427,8 @@ export default function BackupPage() {
               </div>
             )}
           </div>
-
-          {/* ── Geri Yükle ───────────────────────────────── */}
-          <div className="rounded-xl border bg-card p-5 space-y-3">
-            <h2 className="font-semibold text-base flex items-center gap-2">
-              <Upload size={16} className="text-green-600" />
-              Geri Yükle
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Önceden alınan JSON yedek dosyasını seçin. Mevcut kayıtlara dokunulmaz, sadece eksik veriler eklenir.
-            </p>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleFileSelect}
-              className="block w-full text-sm text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-orange-100 file:text-orange-700 hover:file:bg-orange-200 cursor-pointer"
-            />
-
-            {previewMeta && (
-              <div className="rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-green-700 dark:text-green-400 text-sm font-medium">
-                  <CheckCircle2 size={15} />
-                  Dosya doğrulandı
-                </div>
-                <div className="text-sm space-y-1">
-                  <div><span className="text-muted-foreground">Restoran:</span> <strong>{previewMeta.restaurantName}</strong></div>
-                  <div><span className="text-muted-foreground">Dışa aktarılma:</span> {new Date(previewMeta.exportedAt).toLocaleString("tr-TR")}</div>
-                  {previewMeta.dateFrom && <div><span className="text-muted-foreground">Dönem:</span> {previewMeta.dateFrom} – {previewMeta.dateTo}</div>}
-                  <div className="pt-1 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {Object.entries(previewMeta.counts).map(([key, val]) => (
-                      <div key={key} className="bg-white dark:bg-background rounded-lg p-2 text-center border">
-                        <div className="text-lg font-bold text-orange-500">{val}</div>
-                        <div className="text-xs text-muted-foreground">{labelForKey(key)}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <button
-                  onClick={handleRestore}
-                  disabled={restoring}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors mt-2">
-                  {restoring ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-                  {restoring ? "Geri yükleniyor…" : "Geri Yükle"}
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       </main>
     </div>
   );
-}
-
-function labelForKey(key: string): string {
-  const map: Record<string, string> = {
-    orders: "Sipariş",
-    orderMessages: "Mesaj",
-    ratings: "Değ.",
-    courierRatings: "Kurye Değ.",
-    courierTransfers: "Transfer",
-    courierNotifications: "Bildirim",
-    courierNotificationReads: "Bildm. Okunma",
-  };
-  return map[key] ?? key;
 }
