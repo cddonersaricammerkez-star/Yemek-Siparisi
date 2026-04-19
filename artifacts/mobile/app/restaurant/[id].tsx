@@ -250,9 +250,7 @@ export default function RestaurantScreen() {
     );
   }
 
-  const flatData = groupIntoFlat(
-    (restaurant.menuItems ?? []).filter((m: MenuItem) => (m as any).isAvailable !== false)
-  );
+  const flatData = groupIntoFlat(restaurant.menuItems ?? []);
 
   return (
     <View style={styles.container}>
@@ -456,8 +454,9 @@ export default function RestaurantScreen() {
           const price = (mi as any).discountedPrice ?? mi.price;
           const originalPrice = (mi as any).discountedPrice ? mi.price : null;
           const imgSrc = itemImageUrl((mi as any).imageUrl);
+          const isUnavailable = (mi as any).available === false;
           return (
-            <View style={styles.menuCard}>
+            <View style={[styles.menuCard, isUnavailable && { opacity: 0.55 }]}>
               <View style={styles.menuThumb}>
                 {imgSrc ? (
                   <Image
@@ -471,20 +470,30 @@ export default function RestaurantScreen() {
               </View>
 
               <View style={styles.menuInfo}>
-                <Text style={styles.menuName}>{mi.name}</Text>
+                <Text style={[styles.menuName, isUnavailable && { color: C.textSecondary }]}>{mi.name}</Text>
                 {mi.description ? (
                   <Text style={styles.menuDesc} numberOfLines={2}>{mi.description}</Text>
                 ) : null}
-                <View style={styles.menuPriceRow}>
-                  <Text style={styles.menuPrice}>{price.toFixed(2)}₺</Text>
-                  {originalPrice && (
-                    <Text style={styles.menuOriginalPrice}>{originalPrice.toFixed(2)}₺</Text>
-                  )}
-                </View>
+                {isUnavailable ? (
+                  <View style={styles.soldOutBadge}>
+                    <Text style={styles.soldOutText}>Ürün Tükendi</Text>
+                  </View>
+                ) : (
+                  <View style={styles.menuPriceRow}>
+                    <Text style={styles.menuPrice}>{price.toFixed(2)}₺</Text>
+                    {originalPrice && (
+                      <Text style={styles.menuOriginalPrice}>{originalPrice.toFixed(2)}₺</Text>
+                    )}
+                  </View>
+                )}
               </View>
 
               <View style={styles.menuActions}>
-                {qty > 0 ? (
+                {isUnavailable ? (
+                  <View style={[styles.addBtn, { backgroundColor: "#e5e7eb" }]}>
+                    <Feather name="plus" size={20} color="#9ca3af" />
+                  </View>
+                ) : qty > 0 ? (
                   <View style={styles.qtyRow}>
                     <Pressable
                       style={styles.qtyBtn}
@@ -804,6 +813,8 @@ const styles = StyleSheet.create({
   menuDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: C.textSecondary, marginBottom: 5, lineHeight: 16 },
   menuPriceRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   menuPrice: { fontSize: 15, fontFamily: "Inter_700Bold", color: C.tint },
+  soldOutBadge: { alignSelf: "flex-start", backgroundColor: "#fee2e2", borderRadius: 99, paddingHorizontal: 8, paddingVertical: 3, marginTop: 2 },
+  soldOutText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#ef4444" },
   menuOriginalPrice: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
