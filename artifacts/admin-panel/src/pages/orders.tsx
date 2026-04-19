@@ -379,6 +379,8 @@ export default function Orders() {
   const [paymentChanging, setPaymentChanging] = useState(false);
   const [viewDate, setViewDate] = useState<string>(todayStr());
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [callCourierOpen, setCallCourierOpen] = useState(false);
+  const [callCourierLoading, setCallCourierLoading] = useState<number | null>(null);
   const [historyDays, setHistoryDays] = useState<{ date: string; total: string; revenue: string }[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [addItemsOpen, setAddItemsOpen] = useState(false);
@@ -699,6 +701,23 @@ export default function Orders() {
       .then(r => r.json())
       .then(data => { setHistoryDays(Array.isArray(data) ? data : []); setHistoryLoading(false); })
       .catch(() => setHistoryLoading(false));
+  };
+
+  const callCourier = async (courierId: number) => {
+    setCallCourierLoading(courierId);
+    try {
+      await fetch("/api/courier-notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courierId, message: "Restorana Gidin" }),
+      });
+      toast({ title: "Bildirim gönderildi", description: "Kuryeye bildirim iletildi" });
+      setCallCourierOpen(false);
+    } catch {
+      toast({ title: "Hata", description: "Bildirim gönderilemedi", variant: "destructive" });
+    } finally {
+      setCallCourierLoading(null);
+    }
   };
 
   // Telefonsuz/adressiz counter (tezgah) siparişleri sipariş yönetiminde gösterme — raporlarda kalır
@@ -1313,6 +1332,13 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
           >
             <History className="w-4 h-4" />
             Geçmiş Siparişler
+          </button>
+          <button
+            onClick={() => setCallCourierOpen(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold text-sm transition-colors dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-900/40"
+          >
+            <Bike className="w-4 h-4" />
+            Kurye Çağır
           </button>
         </div>
       </div>
@@ -1996,6 +2022,70 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
             </>
           );
         })()}
+      </AnimatePresence>
+
+      {/* Kurye Çağır Modalı */}
+      <AnimatePresence>
+        {callCourierOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            onClick={(e) => e.target === e.currentTarget && setCallCourierOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              transition={{ type: "spring", damping: 20, stiffness: 300 }}
+              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6"
+            >
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center">
+                    <Bike className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-foreground">Kurye Çağır</h2>
+                    <p className="text-sm text-muted-foreground">Kurye paneline "Restorana Gidin" bildirimi gönderilir</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setCallCourierOpen(false)}
+                  className="w-8 h-8 rounded-lg hover:bg-secondary flex items-center justify-center transition-colors"
+                >
+                  <X className="w-4 h-4 text-muted-foreground" />
+                </button>
+              </div>
+              <div className="space-y-2">
+                {couriers.filter(c => c.isActive).length === 0 && (
+                  <p className="text-center text-sm text-muted-foreground py-4">Aktif kurye bulunamadı</p>
+                )}
+                {couriers.filter(c => c.isActive).map(courier => (
+                  <button
+                    key={courier.id}
+                    onClick={() => callCourier(courier.id)}
+                    disabled={callCourierLoading !== null}
+                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border border-border hover:bg-amber-50 hover:border-amber-300 dark:hover:bg-amber-950/30 dark:hover:border-amber-700 transition-all text-left group disabled:opacity-60"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-secondary group-hover:bg-amber-100 dark:group-hover:bg-amber-900/40 flex items-center justify-center transition-colors flex-shrink-0">
+                      {callCourierLoading === courier.id ? (
+                        <Loader2 className="w-4 h-4 text-amber-600 animate-spin" />
+                      ) : (
+                        <Bike className="w-4 h-4 text-muted-foreground group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm text-foreground">{courier.firstName} {courier.lastName}</p>
+                      <p className="text-xs text-muted-foreground">{courier.phone}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* History Modal */}
