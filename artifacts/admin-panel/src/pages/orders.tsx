@@ -940,7 +940,7 @@ export default function Orders() {
     const rawTotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
     const discountAmt = Math.max(0, Math.min(parseFloat(platformDiscount) || 0, rawTotal));
     const totalPrice = rawTotal - discountAmt;
-    const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformContactCode ? `İletisimKodu:${platformContactCode.trim()}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", platformNote].filter(Boolean).join(" ");
+    const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformContactCode ? `İletisimKodu:${platformContactCode.trim()}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", discountAmt > 0 ? `İndirim:${discountAmt}` : "", platformNote].filter(Boolean).join(" ");
     const phone = rawPhone(platformPhone) || "05000000000";
     setPlatformSubmitting(true);
     try {
@@ -1189,10 +1189,13 @@ export default function Orders() {
     const platformName = platformMatch ? platformMatch[1] : null;
     const contactCodeMatch = rawNote.match(/İletisimKodu:(\S+)/);
     const contactCode = contactCodeMatch ? contactCodeMatch[1] : null;
+    const platformDiscountMatch = rawNote.match(/İndirim:([\d.]+)/);
+    const platformDiscountAmt = platformDiscountMatch ? parseFloat(platformDiscountMatch[1]) : 0;
     const cleanNote = rawNote
       .replace(/^\[[^\]]+\]\s*/, "")
       .replace(/#\S+\s*/, "")
       .replace(/İletisimKodu:\S+\s*/, "")
+      .replace(/İndirim:\S+\s*/, "")
       .replace(/Müşteri:\s*\S+(\s+\S+)?\s*/g, "")
       .trim();
     const platformSupportPhone = platformName ? (() => {
@@ -1254,6 +1257,10 @@ ${(order as any).discountPercent ? `<table>
 <tr class="total-row" style="text-decoration:line-through;opacity:0.5"><td>ARA TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr>
 <tr><td style="font-size:${fs - 1}px">İndirim (%${(order as any).discountPercent})</td><td style="text-align:right;font-size:${fs - 1}px">-${fmt(order.totalPrice * (order as any).discountPercent / 100)}</td></tr>
 <tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice * (1 - (order as any).discountPercent / 100))}</td></tr>
+</table>` : platformDiscountAmt > 0 ? `<table>
+<tr class="total-row" style="text-decoration:line-through;opacity:0.5"><td>ARA TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice + platformDiscountAmt)}</td></tr>
+<tr><td style="font-size:${fs - 1}px">İndirim</td><td style="text-align:right;font-size:${fs - 1}px">-${fmt(platformDiscountAmt)}</td></tr>
+<tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr>
 </table>` : `<table><tr class="total-row"><td>TOPLAM</td><td style="text-align:right">${fmt(order.totalPrice)}</td></tr></table>`}
 <div class="divider"></div>
 ${(order as any).orderType === "salon" ? "" : `<div class="address">Adres: ${order.deliveryAddress}</div>`}
