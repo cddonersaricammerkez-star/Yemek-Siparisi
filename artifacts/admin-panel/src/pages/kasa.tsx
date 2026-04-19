@@ -106,9 +106,10 @@ export default function Kasa() {
     setLoading(true);
     try {
       const r = await fetch(`${API}/admin/kasa?restaurantId=${restaurantId}`);
+      if (!r.ok) { toast({ title: "Veriler yüklenemedi", variant: "destructive" }); return; }
       const data = await r.json();
       setEntries(Array.isArray(data) ? data : []);
-    } catch { toast({ title: "Veriler yüklenemedi", variant: "destructive" }); }
+    } catch { toast({ title: "Bağlantı hatası — veriler yüklenemedi", variant: "destructive" }); }
     finally { setLoading(false); }
   };
 
@@ -136,14 +137,21 @@ export default function Kasa() {
     try {
       const payload = { restaurantId, date: form.date, nakit: parseFloat(form.nakit) || 0, kart: parseFloat(form.kart) || 0, masraflar: parseFloat(form.masraflar) || 0, masrafNot: form.masrafNot || null, note: form.note || null };
       if (editingEntry) {
-        await fetch(`${API}/admin/kasa/${editingEntry.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        const r = await fetch(`${API}/admin/kasa/${editingEntry.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        if (!r.ok) { const err = await r.json().catch(() => ({})); toast({ title: err.error || "Güncellenemedi", variant: "destructive" }); return; }
+        const updated: KasaEntry = await r.json();
+        setEntries(prev => prev.map(e => e.id === updated.id ? updated : e));
         toast({ title: "Kayıt güncellendi" });
       } else {
-        await fetch(`${API}/admin/kasa`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        const r = await fetch(`${API}/admin/kasa`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        if (!r.ok) { const err = await r.json().catch(() => ({})); toast({ title: err.error || "Kaydedilemedi", variant: "destructive" }); return; }
+        const created: KasaEntry = await r.json();
+        setEntries(prev => [...prev, created]);
         toast({ title: "Kayıt eklendi" });
       }
-      setModalOpen(false); fetchEntries();
-    } catch { toast({ title: "Kaydedilemedi", variant: "destructive" }); }
+      setModalOpen(false);
+      fetchEntries();
+    } catch { toast({ title: "Bağlantı hatası — kayıt yapılamadı", variant: "destructive" }); }
     finally { setSaving(false); }
   };
 
@@ -163,7 +171,7 @@ export default function Kasa() {
   const sortedEntries = [...periodEntries].sort((a, b) => a.date.localeCompare(b.date));
 
   const totals = sortedEntries.reduce(
-    (a, e) => ({ nakit: a.nakit + e.nakit, kart: a.kart + e.kart, masraflar: a.masraflar + e.masraflar }),
+    (a, e) => ({ nakit: a.nakit + Number(e.nakit), kart: a.kart + Number(e.kart), masraflar: a.masraflar + Number(e.masraflar) }),
     { nakit: 0, kart: 0, masraflar: 0 }
   );
   const net = totals.nakit + totals.kart - totals.masraflar;
