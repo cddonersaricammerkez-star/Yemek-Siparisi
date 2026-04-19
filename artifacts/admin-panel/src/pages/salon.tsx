@@ -138,6 +138,7 @@ export default function Salon() {
   const [confirmClear, setConfirmClear] = useState<number | null>(null);
   const [checkoutTable, setCheckoutTable] = useState<number | null>(null);
   const [checkoutPayment, setCheckoutPayment] = useState<"cash" | "card">("cash");
+  const [salonSplitCount, setSalonSplitCount] = useState<number | null>(null);
   const [garsonTable, setGarsonTable] = useState<ApiTable | null>(null);
   const [garsonCheckoutPayment, setGarsonCheckoutPayment] = useState<"cash" | "card">("cash");
   const [garsonCheckoutLoading, setGarsonCheckoutLoading] = useState(false);
@@ -347,6 +348,11 @@ export default function Salon() {
     setTables(loadTablesForZone(activeZone));
     setActiveTable(null);
   }, [activeZone]);
+
+  // Masa kapanınca böl seçimini sıfırla
+  useEffect(() => {
+    setSalonSplitCount(null);
+  }, [activeTable]);
 
   const updateTables = useCallback((next: TablesState) => {
     setTables(next);
@@ -1258,12 +1264,37 @@ ${waiterLine}
                       )}
                     </div>
 
-                    {/* Total */}
+                    {/* Total + Hesabı Böl */}
                     {activeData && activeData.items.length > 0 && (
-                      <div className="flex-shrink-0 px-4 py-3 border-t border-border">
-                        <div className="flex justify-between items-center">
+                      <div className="flex-shrink-0 border-t border-border">
+                        <div className="flex justify-between items-center px-4 py-3">
                           <span className="text-sm font-bold text-foreground">Toplam</span>
                           <span className="text-base font-bold text-primary">{formatCurrency(tableTotal(activeData))}</span>
+                        </div>
+                        {/* Hesabı Böl */}
+                        <div className="px-4 pb-3 space-y-2">
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Hesabı Böl</p>
+                          <div className="flex flex-wrap gap-1">
+                            {[2,3,4,5,6,7,8,9,10].map(n => (
+                              <button
+                                key={n}
+                                onClick={() => setSalonSplitCount(prev => prev === n ? null : n)}
+                                className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
+                                  salonSplitCount === n
+                                    ? "bg-primary text-white shadow-sm scale-105"
+                                    : "bg-secondary border border-border text-foreground hover:border-primary/40 hover:text-primary"
+                                }`}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </div>
+                          {salonSplitCount !== null && (
+                            <div className="rounded-xl bg-primary/10 border border-primary/20 px-3 py-2 flex items-center justify-between">
+                              <span className="text-xs font-semibold text-muted-foreground">{salonSplitCount} kişi · kişi başı</span>
+                              <span className="text-sm font-bold text-primary">{formatCurrency(Math.ceil(tableTotal(activeData) / salonSplitCount))}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
