@@ -251,6 +251,22 @@ export default function Accounting() {
 
   const printZRaporu = () => {
     const dateLabel = salonDate ? format(parseISO(salonDate), "dd MMMM yyyy", { locale: tr }) : "Tüm Günler";
+    // Platform dağılımı (API siparişlerinden hesapla)
+    const platformPrintMap = new Map<string, number>();
+    validOrders
+      .filter(o => !salonDate || toLocalDateStr((o as any).createdAt) === salonDate)
+      .forEach((o: any) => {
+        const note = (o.note ?? "") as string;
+        const match = note.match(/^\[([^\]]+)\]/);
+        if (match) {
+          const platform = match[1];
+          platformPrintMap.set(platform, (platformPrintMap.get(platform) ?? 0) + o.totalPrice);
+        }
+      });
+    const platformPrintStats = Array.from(platformPrintMap.entries())
+      .map(([name, total]) => ({ name, total }))
+      .sort((a, b) => b.total - a.total);
+
     const salonRows = salonDateFiltered.map(o => `<tr>
       <td>Masa ${o.tableNum}</td>
       <td>${format(new Date(o.closedAt), "HH:mm", { locale: tr })}</td>
@@ -319,6 +335,19 @@ export default function Accounting() {
         </tr></tfoot>
       </table>`
     }
+
+    ${platformPrintStats.length > 0 ? `
+    <h3>PLATFORM DAĞILIMI (bilgi amaçlı)</h3>
+    <table>
+      <tbody>
+        ${platformPrintStats.map(p => `<tr>
+          <td>${p.name.toLowerCase().includes("yemeksepeti") ? "Yemeksepeti 🍽️" : p.name.toLowerCase().includes("trendyol") ? "Trendyol 🛍️" : p.name.toLowerCase().includes("getir") ? "Getir ⚡" : p.name}</td>
+          <td></td>
+          <td></td>
+          <td class="r" style="font-weight:bold">${fmt(p.total)} ₺</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>` : ""}
 
     <table style="margin-top:16px">
       <tfoot>
@@ -411,6 +440,21 @@ export default function Accounting() {
   }, [zFilteredOrders]);
 
   const zGrandTotal = useMemo(() => zProductReport.reduce((a, p) => a + p.total, 0), [zProductReport]);
+
+  const platformStats = useMemo(() => {
+    const map = new Map<string, number>();
+    zFilteredOrders.forEach(o => {
+      const note = ((o as any).note ?? "") as string;
+      const match = note.match(/^\[([^\]]+)\]/);
+      if (match) {
+        const platform = match[1];
+        map.set(platform, (map.get(platform) ?? 0) + o.totalPrice);
+      }
+    });
+    return Array.from(map.entries())
+      .map(([name, total]) => ({ name, total }))
+      .sort((a, b) => b.total - a.total);
+  }, [zFilteredOrders]);
 
   const handleZPrint = () => {
     const el = zPrintRef.current;
@@ -963,6 +1007,22 @@ export default function Accounting() {
           </div>
         )}
 
+        {/* Platform Dağılımı */}
+        {zFilteredOrders.length > 0 && platformStats.length > 0 && (
+          <div className="mb-6 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20 p-4">
+            <p className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider mb-3">Platform Satışları (bilgi amaçlı)</p>
+            <div className="flex flex-wrap gap-3">
+              {platformStats.map(p => (
+                <div key={p.name} className="flex items-center gap-2.5 bg-white dark:bg-card rounded-xl border border-violet-200 dark:border-violet-700 px-4 py-2.5 shadow-sm">
+                  <span className="text-base">{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"}</span>
+                  <span className="font-bold text-sm text-foreground">{p.name}</span>
+                  <span className="text-sm font-black text-violet-600 dark:text-violet-400">{formatCurrencyInt(p.total)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Ürün tablosu */}
         {zFilteredOrders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
@@ -1259,6 +1319,19 @@ export default function Accounting() {
             <div className="summary-row"><span>Nakit Tahsilat</span><span>{formatCurrencyInt(zStats.cash)}</span></div>
             <div className="summary-row"><span>Kredi Kartı Tahsilat</span><span>{formatCurrencyInt(zStats.card)}</span></div>
             <div className="summary-row"><span>Online Tahsilat</span><span>{formatCurrencyInt(zStats.online)}</span></div>
+            {platformStats.length > 0 && (
+              <>
+                <div className="summary-row" style={{ borderTop: "1px dashed #ccc", marginTop: "4px", paddingTop: "4px", color: "#555", fontSize: "10px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                  <span>Platform Dağılımı (bilgi amaçlı)</span>
+                </div>
+                {platformStats.map(p => (
+                  <div key={p.name} className="summary-row" style={{ paddingLeft: "10px" }}>
+                    <span>{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"} {p.name}</span>
+                    <span>{formatCurrencyInt(p.total)}</span>
+                  </div>
+                ))}
+              </>
+            )}
             <div className="summary-row bold"><span>TOPLAM CİRO</span><span>{formatCurrencyInt(zStats.total)}</span></div>
           </div>
         </div>
@@ -1359,6 +1432,32 @@ export default function Accounting() {
                     </tr>
                   </tfoot>
                 </table>
+                {/* Platform özeti */}
+                <div className="mt-4 border-t border-gray-200 pt-3 space-y-1 font-mono text-sm text-black">
+                  <div className="flex justify-between text-xs text-gray-500 pb-1">
+                    <span>Nakit Tahsilat</span><span>{formatCurrencyInt(zStats.cash)}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-gray-500">
+                    <span>Kart Tahsilat</span><span>{formatCurrencyInt(zStats.card)}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-gray-500">
+                    <span>Online Tahsilat</span><span>{formatCurrencyInt(zStats.online)}</span>
+                  </div>
+                  {platformStats.length > 0 && (
+                    <>
+                      <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pt-2 border-t border-dashed border-gray-200">Platform Dağılımı (bilgi amaçlı)</div>
+                      {platformStats.map(p => (
+                        <div key={p.name} className="flex justify-between text-xs text-gray-600 pl-3">
+                          <span>{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"} {p.name}</span>
+                          <span className="font-bold">{formatCurrencyInt(p.total)}</span>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                  <div className="flex justify-between font-black text-sm border-t border-gray-800 pt-2 mt-1">
+                    <span>TOPLAM CİRO</span><span>{formatCurrencyInt(zStats.total)}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
