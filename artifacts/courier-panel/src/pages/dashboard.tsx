@@ -156,6 +156,86 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
   const knownOnTheWayIds = useRef<Set<number>>(new Set());
   const isFirstFetch = useRef(true);
 
+  // ── Teslimat Gecikmesi Uyarısı ─────────────────────────────────────────────
+  const [overdueOrders, setOverdueOrders] = useState<Order[]>([]);
+  const lastAlertAt = useRef<Map<number, number>>(new Map()); // orderId → timestamp
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<Set<number>>(new Set());
+
+  function playUrgentSound() {
+    try {
+      const ctx = new AudioContext();
+      // Hızlı 4 bip sesi
+      [0, 0.18, 0.36, 0.54].forEach(t => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = "square";
+        osc.frequency.setValueAtTime(900, ctx.currentTime + t);
+        gain.gain.setValueAtTime(0, ctx.currentTime + t);
+        gain.gain.linearRampToValueAtTime(0.35, ctx.currentTime + t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.16);
+        osc.start(ctx.currentTime + t);
+        osc.stop(ctx.currentTime + t + 0.17);
+      });
+      setTimeout(() => ctx.close(), 2000);
+    } catch {}
+  }
+
+  function speakDeliveryAlert(orderIds: number[]) {
+    try {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const text = orderIds.length === 1
+        ? `Dikkat! ${orderIds[0]} numaralı siparişin teslimat saati geldi, henüz teslim edilmedi.`
+        : `Dikkat! ${orderIds.length} siparişin teslimat saati geçti, henüz teslim edilmedi.`;
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "tr-TR";
+      utter.rate = 0.9;
+      utter.volume = 1;
+      window.speechSynthesis.speak(utter);
+    } catch {}
+  }
+
+  // Her 30 sn'de gecikmeli teslimat kontrolü
+  useEffect(() => {
+    const check = () => {
+      const now = Date.now();
+      const overdue = orders.filter(o => {
+        if (o.status === "delivered" || o.status === "rejected") return false;
+        let deadlineMs: number | null = null;
+        if (o.estimatedDeliveryMinutes) {
+          const base = new Date(o.createdAt).getTime();
+          deadlineMs = base + o.estimatedDeliveryMinutes * 60 * 1000;
+        } else if (o.scheduledDeliveryTime) {
+          // "HH:MM" formatını bugünün tarihiyle birleştir
+          const [hh, mm] = o.scheduledDeliveryTime.split(":").map(Number);
+          const d = new Date(o.createdAt);
+          d.setHours(hh, mm, 0, 0);
+          deadlineMs = d.getTime();
+        }
+        if (!deadlineMs) return false;
+        return now > deadlineMs;
+      });
+
+      setOverdueOrders(overdue);
+
+      // Her 3 dakikada bir sesli uyarı
+      const toAlert = overdue.filter(o => {
+        const last = lastAlertAt.current.get(o.id) ?? 0;
+        return now - last >= 3 * 60 * 1000;
+      });
+      if (toAlert.length > 0) {
+        toAlert.forEach(o => lastAlertAt.current.set(o.id, now));
+        playUrgentSound();
+        setTimeout(() => speakDeliveryAlert(toAlert.map(o => o.id)), 700);
+      }
+    };
+
+    check(); // İlk kontrol
+    const interval = setInterval(check, 30_000);
+    return () => clearInterval(interval);
+  }, [orders]);
+
   const updateLocationNow = useCallback(() => {
     if (!navigator.geolocation) return;
     setLocationUpdating(true);
@@ -764,6 +844,49 @@ export default function Dashboard({ courier, onLogout, darkMode, onToggleDark }:
             <div>
               <p className="font-bold text-sm">Restoran Şu An Kapalı</p>
               <p className="text-xs text-red-100">Çalışma saatleri dışında — yeni sipariş alınamaz</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Gecikmiş Teslimat Uyarısı */}
+      {overdueOrders.filter(o => !dismissedAlertIds.has(o.id)).length > 0 && (
+        <div className="sticky top-[65px] z-50 max-w-lg mx-auto px-4 pt-2">
+          <div className="bg-red-600 text-white rounded-2xl px-4 py-3 shadow-lg shadow-red-600/40 border-2 border-red-400 animate-pulse">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-black text-sm">⚠️ TESLİMAT SAATİ GEÇTİ!</p>
+                {overdueOrders.filter(o => !dismissedAlertIds.has(o.id)).map(o => {
+                  let deadlineStr = "";
+                  if (o.estimatedDeliveryMinutes) {
+                    const base = new Date(o.createdAt);
+                    base.setMinutes(base.getMinutes() + o.estimatedDeliveryMinutes);
+                    deadlineStr = `${String(base.getHours()).padStart(2,"0")}:${String(base.getMinutes()).padStart(2,"0")}`;
+                  } else if (o.scheduledDeliveryTime) {
+                    deadlineStr = o.scheduledDeliveryTime;
+                  }
+                  return (
+                    <p key={o.id} className="text-xs text-red-100 mt-0.5">
+                      Sipariş #{o.id} — {deadlineStr} teslimat bekleniyor
+                    </p>
+                  );
+                })}
+                <p className="text-[10px] text-red-200 mt-1">Her 3 dakikada uyarı tekrarlanır</p>
+              </div>
+              <button
+                onClick={() => setDismissedAlertIds(prev => {
+                  const next = new Set(prev);
+                  overdueOrders.forEach(o => next.add(o.id));
+                  return next;
+                })}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors flex-shrink-0"
+                title="Kapat"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>
