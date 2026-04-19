@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate, formatPhone, rawPhone } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search, Layers, Globe } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, ChevronDown, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search, Layers, Globe } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { loadItemOptions, saveItemOptions } from "./salon";
@@ -424,6 +424,8 @@ export default function Orders() {
   const [platformDiscount, setPlatformDiscount] = useState("");
   const [platformPayment, setPlatformPayment] = useState<"online" | "cash" | "card">("online");
   const [platformSubmitting, setPlatformSubmitting] = useState(false);
+  const [menuPickerOpenIdx, setMenuPickerOpenIdx] = useState<number>(-1);
+  const [menuPickerSearch, setMenuPickerSearch] = useState("");
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
@@ -3313,13 +3315,80 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
                 <div className="space-y-2">
                   {platformItems.map((item, idx) => (
                     <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={item.name}
-                        onChange={e => setPlatformItems(prev => prev.map((p, i) => i === idx ? { ...p, name: e.target.value } : p))}
-                        placeholder="Ürün adı"
-                        className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
-                      />
+                      {/* Menü seçici */}
+                      <div className="flex-1 relative">
+                        <button
+                          type="button"
+                          onClick={() => { setMenuPickerOpenIdx(menuPickerOpenIdx === idx ? -1 : idx); setMenuPickerSearch(""); }}
+                          className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-left focus:outline-none focus:ring-2 focus:ring-violet-400 flex items-center justify-between gap-2"
+                        >
+                          <span className={item.name ? "text-foreground" : "text-muted-foreground"}>{item.name || "Ürün seç..."}</span>
+                          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                        </button>
+                        {menuPickerOpenIdx === idx && (
+                          <>
+                          <div className="fixed inset-0 z-40" onClick={() => setMenuPickerOpenIdx(-1)} />
+                          <div className="absolute left-0 top-full mt-1 z-50 bg-popover border border-border rounded-xl shadow-xl w-72 max-h-72 flex flex-col overflow-hidden">
+                            <div className="p-2 border-b border-border flex-shrink-0">
+                              <div className="relative">
+                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={menuPickerSearch}
+                                  onChange={e => setMenuPickerSearch(e.target.value)}
+                                  placeholder="Ara..."
+                                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                                />
+                              </div>
+                            </div>
+                            <div className="overflow-y-auto flex-1">
+                              {(() => {
+                                const filtered = menuItemsList.filter((m: any) =>
+                                  m.available !== false &&
+                                  m.name.toLowerCase().includes(menuPickerSearch.toLowerCase())
+                                );
+                                const cats = [...new Set(filtered.map((m: any) => m.category as string))];
+                                if (filtered.length === 0) return (
+                                  <p className="p-4 text-sm text-center text-muted-foreground">Ürün bulunamadı</p>
+                                );
+                                return cats.map(cat => (
+                                  <div key={cat}>
+                                    <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/50 sticky top-0">{cat}</p>
+                                    {filtered.filter((m: any) => m.category === cat).map((m: any) => (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setPlatformItems(prev => prev.map((p, i) => i === idx ? { ...p, name: m.name, price: String(m.price) } : p));
+                                          setMenuPickerOpenIdx(-1);
+                                        }}
+                                        className="w-full px-3 py-2 text-left hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors flex items-center justify-between gap-2"
+                                      >
+                                        <span className="text-sm">{m.name}</span>
+                                        <span className="text-xs font-semibold text-violet-600 flex-shrink-0">₺{m.price}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                ));
+                              })()}
+                            </div>
+                            <div className="p-2 border-t border-border flex-shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPlatformItems(prev => prev.map((p, i) => i === idx ? { ...p, name: menuPickerSearch } : p));
+                                  setMenuPickerOpenIdx(-1);
+                                }}
+                                className="w-full px-3 py-1.5 rounded-lg border border-dashed border-violet-400 text-xs text-violet-600 font-semibold hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors text-center"
+                              >
+                                {menuPickerSearch ? `"${menuPickerSearch}" olarak ekle` : "Manuel gir"}
+                              </button>
+                            </div>
+                          </div>
+                          </>
+                        )}
+                      </div>
                       <input
                         type="number"
                         min="1"
