@@ -197,14 +197,14 @@ export default function Paket() {
 
   const total = cartTotal(cart);
 
-  // Müşteri arama: önce yerel rehber, sonra API
+  // Müşteri arama: önce yerel rehber, sonra adres defteri DB, sonra sipariş geçmişi
   const lookupCustomer = useCallback(async (phoneVal: string) => {
     const normalized = rawPhone(phoneVal.trim());
     if (!normalized || normalized.length < 10) { setCustomerFound(false); return; }
 
     lookupRef.current = normalized;
 
-    // 1. Yerel rehber
+    // 1. Yerel rehber (hızlı cache)
     const book = loadCustomerBook();
     if (book[normalized]) {
       setAddress(book[normalized]);
@@ -212,25 +212,54 @@ export default function Paket() {
       return;
     }
 
-    // 2. API'den son sipariş adresi
+    // 2. Adres defteri DB'sinden (telefon haritası)
+    try {
+      const mapRaw = localStorage.getItem("cd_phone_addr_map");
+      if (mapRaw) {
+        const map: Record<string, string> = JSON.parse(mapRaw);
+        if (map[normalized]) {
+          setAddress(map[normalized]);
+          setCustomerFound(true);
+          saveCustomerBook({ ...loadCustomerBook(), [normalized]: map[normalized] });
+          return;
+        }
+      }
+    } catch {}
+
+    // 3. Adres defteri DB'sinden direkt sorgula
     setLookingUp(true);
     setCustomerFound(false);
     try {
+      const abRes = await fetch(`/api/address-book/lookup?restaurantId=${restaurantId}&phone=${encodeURIComponent(normalized)}`);
+      if (lookupRef.current !== normalized) return;
+      if (abRes.ok) {
+        const record = await abRes.json();
+        if (record && (record.homeAddress || record.workAddress)) {
+          const addr = record.homeAddress || record.workAddress;
+          setAddress(addr);
+          setCustomerFound(true);
+          saveCustomerBook({ ...loadCustomerBook(), [normalized]: addr });
+          return;
+        }
+      }
+    } catch {}
+
+    // 4. Sipariş geçmişinden son adres
+    try {
       const res = await fetch(`/api/orders/history?phone=${encodeURIComponent(normalized)}`);
-      if (lookupRef.current !== normalized) return; // stale request
+      if (lookupRef.current !== normalized) return;
       if (res.ok) {
         const orders = await res.json();
         if (Array.isArray(orders) && orders.length > 0 && orders[0].deliveryAddress) {
           setAddress(orders[0].deliveryAddress);
           setCustomerFound(true);
-          // Yerel rehbere de kaydet
           const updated = { ...loadCustomerBook(), [normalized]: orders[0].deliveryAddress };
           saveCustomerBook(updated);
         }
       }
     } catch {}
     finally { if (lookupRef.current === normalized) setLookingUp(false); }
-  }, []);
+  }, [restaurantId]);
 
   const handlePhoneBlur = () => lookupCustomer(phone);
 
@@ -333,6 +362,12 @@ ${qrBlock}
     if (phoneTrimmed && addressTrimmed) {
       const book = loadCustomerBook();
       saveCustomerBook({ ...book, [phoneTrimmed]: addressTrimmed });
+      // Adres defteri DB'sine de kaydet (kalıcı, cihazdan bağımsız)
+      fetch("/api/address-book/sync-phone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, phone: phoneTrimmed, homeAddress: addressTrimmed }),
+      }).catch(() => {});
     }
 
     const localOrder: PaketOrder = {
