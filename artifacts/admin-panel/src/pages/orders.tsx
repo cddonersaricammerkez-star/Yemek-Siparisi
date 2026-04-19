@@ -584,6 +584,15 @@ export default function Orders() {
   }, []);
 
   useEffect(() => {
+    if (platformMenuOpen && menuItemsList.length === 0) {
+      fetch(`/api/menu-items?restaurantId=${restaurantId}`)
+        .then(r => r.json())
+        .then(d => setMenuItemsList(Array.isArray(d) ? d : []))
+        .catch(() => {});
+    }
+  }, [platformMenuOpen]);
+
+  useEffect(() => {
     const fetch_ = async () => {
       try {
         const res = await fetch("/api/admin/unread-messages");
