@@ -58,7 +58,7 @@ export default function Menu() {
           minOrderAmount: parseFloat(rest.minimumOrderAmount ?? "0"),
           busy: rest.isBusy ?? false,
         });
-        if (rest.menuItems) setMenuItems(rest.menuItems.filter((i: MenuItem) => i.available));
+        if (rest.menuItems) setMenuItems(rest.menuItems);
       }
       if (marq?.text) setMarquee(marq.text);
       setLoading(false);
@@ -248,26 +248,36 @@ export default function Menu() {
                   const qty = getQty(item.id);
                   const effectivePrice = item.discountPrice ?? item.price;
                   return (
-                    <div key={item.id} className="bg-card border border-border rounded-2xl p-3.5 flex items-start gap-3">
+                    <div key={item.id} className={`bg-card border rounded-2xl p-3.5 flex items-start gap-3 ${!item.available ? "border-border opacity-60" : "border-border"}`}>
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-foreground text-sm leading-tight">{item.name}</p>
+                        <p className={`font-semibold text-sm leading-tight ${!item.available ? "text-muted-foreground" : "text-foreground"}`}>{item.name}</p>
                         {item.description && (
                           <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{item.description}</p>
                         )}
-                        {item.campaignLabel && (
+                        {item.campaignLabel && item.available && (
                           <span className="inline-block mt-1 text-[10px] font-bold text-white bg-primary px-2 py-0.5 rounded-full">
                             {item.campaignLabel}
                           </span>
                         )}
                         <div className="flex items-center gap-2 mt-1.5">
-                          <span className="font-bold text-primary text-sm">{formatPrice(effectivePrice)}</span>
-                          {item.discountPrice && (
-                            <span className="text-xs text-muted-foreground line-through">{formatPrice(item.price)}</span>
+                          {item.available ? (
+                            <>
+                              <span className="font-bold text-primary text-sm">{formatPrice(effectivePrice)}</span>
+                              {item.discountPrice && (
+                                <span className="text-xs text-muted-foreground line-through">{formatPrice(item.price)}</span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-xs font-semibold text-red-500 bg-red-50 px-2 py-0.5 rounded-full">Ürün Tükendi</span>
                           )}
                         </div>
                       </div>
                       <div className="flex-shrink-0">
-                        {qty === 0 ? (
+                        {!item.available ? (
+                          <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center">
+                            <Plus className="w-4 h-4 text-muted-foreground opacity-40" />
+                          </div>
+                        ) : qty === 0 ? (
                           <button
                             onClick={() => handleAdd(item)}
                             className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm active:scale-95 transition-transform"
