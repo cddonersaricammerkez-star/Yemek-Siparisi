@@ -1240,7 +1240,21 @@ export default function Orders() {
 <div class="divider"></div>
 <div class="info">Sipariş No : #${(order as any).monthlyNumber ?? (order as any).dailyNumber ?? order.id}</div>
 <div class="info">Tarih      : ${dateStr} ${timeStr}</div>
-${(order as any).scheduledDeliveryTime ? `<div class="info" style="font-weight:900;font-size:${fs + 1}px;border:1px dashed #000;padding:2px 4px;margin:4px 0">TESLİMAT   : ${(order as any).scheduledDeliveryTime}</div>` : ""}
+${(() => {
+      const scheduled: string | undefined = (order as any).scheduledDeliveryTime;
+      const estMins: number | undefined = (order as any).estimatedDeliveryMinutes;
+      if (scheduled) {
+        return `<div class="info" style="font-weight:900;font-size:${fs + 1}px;border:1px dashed #000;padding:2px 4px;margin:4px 0">TESLİMAT   : ${scheduled}</div>`;
+      } else if (estMins) {
+        const base = new Date(order.createdAt);
+        base.setMinutes(base.getMinutes() + estMins);
+        const hh = String(base.getHours()).padStart(2, "0");
+        const mm = String(base.getMinutes()).padStart(2, "0");
+        const label = estMins < 60 ? `${estMins} dk` : "1 saat";
+        return `<div class="info" style="font-weight:900;font-size:${fs + 1}px;border:1px dashed #000;padding:2px 4px;margin:4px 0">TESLİMAT   : ${hh}:${mm} (${label})</div>`;
+      }
+      return "";
+    })()}
 ${(order as any).orderType === "salon" ? `<div style="font-size:${fs + 4}px;font-weight:900;letter-spacing:1px;border:2px solid #000;padding:4px 8px;margin:4px 0;text-align:center">MASA ${(order as any).tableNumber ?? "?"}</div>` : `<div class="info">Telefon    : ${formatPhone(order.phoneNumber)}</div>`}
 <div class="divider"></div>
 <table>
