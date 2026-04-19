@@ -967,7 +967,7 @@ export default function ReportsPage() {
   useEffect(() => {
     fetch(`${API}/restaurants`, { headers: SUPER_HEADER })
       .then(r => r.ok ? r.json() : [])
-      .then((list: { id: number; name: string }[]) => setAllRestaurants(list))
+      .then((list: any[]) => setAllRestaurants(list))
       .catch(() => {});
   }, []);
 
@@ -1088,6 +1088,63 @@ export default function ReportsPage() {
     { name: "Müşteri Uyg.", count: data.musteriApp.stats.total, teslim: data.musteriApp.stats.delivered, iptal: data.musteriApp.stats.rejected, fill: TYPE_COLORS.musteriApp },
     { name: "Kurye", count: data.kurye.stats.total, teslim: data.kurye.stats.delivered, iptal: data.kurye.stats.rejected, fill: TYPE_COLORS.kurye },
   ] : [];
+
+  // Restoran bazlı karşılaştırma
+  const restaurantMap2: Record<string, { id: number; name: string; orders: Order[] }> = {};
+  if (data && restaurantId === "all") {
+    const allOrd = [...data.masa.orders, ...data.salonPaket.orders, ...data.musteriApp.orders, ...data.kurye.orders];
+    allOrd.forEach(o => {
+      const key = String(o.restaurantId);
+      if (!restaurantMap2[key]) restaurantMap2[key] = { id: o.restaurantId, name: o.restaurantName, orders: [] };
+      restaurantMap2[key].orders.push(o);
+    });
+  }
+  const restaurantTableData = Object.values(restaurantMap2)
+    .map(({ id, name, orders }) => {
+      const total = orders.length;
+      const delivered = orders.filter(o => o.status === "delivered").length;
+      const rejected = orders.filter(o => o.status === "rejected").length;
+      const active = orders.filter(o => o.status !== "delivered" && o.status !== "rejected").length;
+      const revenue = orders.filter(o => o.status === "delivered").reduce((s, o) => s + Number(o.totalPrice), 0);
+      const rate = total > 0 ? Math.round((delivered / total) * 100) : 0;
+      const avg = delivered > 0 ? revenue / delivered : 0;
+      return { id, name, total, delivered, rejected, active, revenue, rate, avg };
+    })
+    .sort((a, b) => b.total - a.total);
+
+  // Günlük sipariş trendi
+  const dailyMap: Record<string, { total: number; delivered: number; revenue: number }> = {};
+  if (data) {
+    const allOrd2 = [...data.masa.orders, ...data.salonPaket.orders, ...data.musteriApp.orders, ...data.kurye.orders];
+    allOrd2.forEach(o => {
+      const day = o.createdAt.slice(0, 10);
+      if (!dailyMap[day]) dailyMap[day] = { total: 0, delivered: 0, revenue: 0 };
+      dailyMap[day].total++;
+      if (o.status === "delivered") { dailyMap[day].delivered++; dailyMap[day].revenue += Number(o.totalPrice); }
+    });
+  }
+  const dailyTrendData = Object.entries(dailyMap)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, v]) => ({
+      date: new Date(date + "T12:00:00").toLocaleDateString("tr-TR", { day: "2-digit", month: "short" }),
+      Toplam: v.total,
+      Teslim: v.delivered,
+    }));
+
+  // Saatlik sipariş dağılımı
+  const hourlyMap: Record<number, number> = {};
+  if (data) {
+    const allOrd3 = [...data.masa.orders, ...data.salonPaket.orders, ...data.musteriApp.orders, ...data.kurye.orders];
+    allOrd3.forEach(o => {
+      const h = new Date(o.createdAt).getHours();
+      hourlyMap[h] = (hourlyMap[h] || 0) + 1;
+    });
+  }
+  const hourlyData = Array.from({ length: 24 }, (_, i) => ({
+    hour: `${String(i).padStart(2, "0")}`,
+    siparis: hourlyMap[i] || 0,
+  }));
+  const peakHour = hourlyData.reduce((best, cur) => cur.siparis > best.siparis ? cur : best, hourlyData[0]);
 
   const inputCls = "px-3 py-1.5 rounded-xl border border-border bg-card text-sm text-foreground font-medium focus:outline-none focus:ring-2 focus:ring-primary/40";
 
@@ -1267,6 +1324,96 @@ export default function ReportsPage() {
             </div>
           )}
 
+          {/* Restoran Karşılaştırma Tablosu */}
+          {data && restaurantId === "all" && restaurantTableData.length > 0 && (
+            <div className="bg-card border border-border rounded-2xl overflow-hidden">
+              <div className="flex items-center gap-3 px-5 py-4 border-b border-border">
+                <Building2 className="w-5 h-5 text-primary" />
+                <div className="flex-1">
+                  <p className="font-bold text-foreground">Restoran Karşılaştırması</p>
+                  <p className="text-xs text-muted-foreground">{restaurantTableData.length} restoran · Seçili dönem performansı · Siparişe göre sıralı</p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted/40 text-muted-foreground text-xs border-b border-border">
+                      <th className="px-4 py-2.5 text-left font-semibold">#</th>
+                      <th className="px-4 py-2.5 text-left font-semibold">Restoran</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Sipariş</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Teslim</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">İptal</th>
+                      <th className="px-4 py-2.5 text-left font-semibold">Başarı Oranı</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Teslim Cirosu</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Ort. Sipariş</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {restaurantTableData.map((r, i) => (
+                      <tr key={r.id} className="border-b border-border hover:bg-muted/20 transition-colors">
+                        <td className="px-4 py-3">
+                          <span className={`w-6 h-6 inline-flex items-center justify-center rounded-lg text-xs font-bold ${i === 0 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" : i === 1 ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400" : i === 2 ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" : "bg-muted text-muted-foreground"}`}>
+                            {i + 1}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            onClick={() => { setRestaurantId(String(r.id)); setRestIdSearch(String(r.id)); }}
+                            className="text-sm font-semibold text-foreground hover:text-primary transition-colors text-left"
+                          >
+                            {r.name}
+                          </button>
+                          <p className="text-[10px] text-muted-foreground">ID: {r.id}</p>
+                        </td>
+                        <td className="px-4 py-3 text-right font-bold text-foreground">{r.total}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-emerald-600">{r.delivered}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-red-500">{r.rejected}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden min-w-[50px]">
+                              <div
+                                className={`h-full rounded-full transition-all ${r.rate >= 80 ? "bg-emerald-500" : r.rate >= 60 ? "bg-yellow-500" : "bg-red-500"}`}
+                                style={{ width: `${r.rate}%` }}
+                              />
+                            </div>
+                            <span className={`text-xs font-semibold w-9 text-right ${r.rate >= 80 ? "text-emerald-600" : r.rate >= 60 ? "text-yellow-600" : "text-red-500"}`}>{r.rate}%</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold text-foreground">{fmtPrice(r.revenue)}</td>
+                        <td className="px-4 py-3 text-right text-sm text-muted-foreground">{r.delivered > 0 ? fmtPrice(r.avg) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-muted/30 border-t-2 border-border">
+                      <td className="px-4 py-3" />
+                      <td className="px-4 py-3 text-sm font-bold text-foreground">GENEL TOPLAM</td>
+                      <td className="px-4 py-3 text-right font-bold text-foreground">{restaurantTableData.reduce((s, r) => s + r.total, 0)}</td>
+                      <td className="px-4 py-3 text-right font-bold text-emerald-600">{restaurantTableData.reduce((s, r) => s + r.delivered, 0)}</td>
+                      <td className="px-4 py-3 text-right font-bold text-red-500">{restaurantTableData.reduce((s, r) => s + r.rejected, 0)}</td>
+                      <td className="px-4 py-3">
+                        {(() => {
+                          const tot = restaurantTableData.reduce((s, r) => s + r.total, 0);
+                          const del = restaurantTableData.reduce((s, r) => s + r.delivered, 0);
+                          const rate = tot > 0 ? Math.round((del / tot) * 100) : 0;
+                          return <span className={`text-xs font-bold ${rate >= 80 ? "text-emerald-600" : rate >= 60 ? "text-yellow-600" : "text-red-500"}`}>{rate}%</span>;
+                        })()}
+                      </td>
+                      <td className="px-4 py-3 text-right font-bold text-foreground">{fmtPrice(restaurantTableData.reduce((s, r) => s + r.revenue, 0))}</td>
+                      <td className="px-4 py-3 text-right text-sm text-muted-foreground">
+                        {(() => {
+                          const totalDel = restaurantTableData.reduce((s, r) => s + r.delivered, 0);
+                          const totalRev = restaurantTableData.reduce((s, r) => s + r.revenue, 0);
+                          return totalDel > 0 ? fmtPrice(totalRev / totalDel) : "—";
+                        })()}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Category Cards + Charts */}
           {data && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1332,6 +1479,78 @@ export default function ReportsPage() {
                   <Bar dataKey="iptal" name="İptal" fill="#ef4444" radius={[4,4,0,0]} />
                 </BarChart>
               </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Günlük Trend + Saatlik Yoğunluk */}
+          {data && grandTotal > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+              {/* Günlük Sipariş Trendi */}
+              <div className="bg-card border border-border rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-1">
+                  <TrendingUp className="w-4 h-4 text-primary" />
+                  <p className="text-sm font-bold text-foreground">Günlük Sipariş Trendi</p>
+                </div>
+                <p className="text-xs text-muted-foreground mb-4">
+                  {dailyTrendData.length > 0 ? `${dailyTrendData.length} günlük veri` : "Bugüne ait veri"}
+                </p>
+                {dailyTrendData.length > 1 ? (
+                  <ResponsiveContainer width="100%" height={200}>
+                    <BarChart data={dailyTrendData} barCategoryGap="25%">
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} interval={Math.max(0, Math.floor(dailyTrendData.length / 10) - 1)} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                      <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid hsl(var(--border))", fontSize: 12 }} />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Bar dataKey="Toplam" fill="#3b82f6" radius={[4,4,0,0]} />
+                      <Bar dataKey="Teslim" fill="#10b981" radius={[4,4,0,0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-[200px] flex flex-col items-center justify-center text-muted-foreground gap-2">
+                    <TrendingUp className="w-8 h-8 opacity-20" />
+                    <p className="text-sm">Trend grafiği için en az 2 günlük veri gerekli</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Saatlik Sipariş Yoğunluğu */}
+              <div className="bg-card border border-border rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-1">
+                  <Clock className="w-4 h-4 text-primary" />
+                  <p className="text-sm font-bold text-foreground">Saatlik Sipariş Yoğunluğu</p>
+                </div>
+                <p className="text-xs text-muted-foreground mb-4">
+                  En yoğun saat: <span className="font-semibold text-foreground">{peakHour.hour}:00</span>
+                  {peakHour.siparis > 0 && <span className="ml-1">({peakHour.siparis} sipariş)</span>}
+                </p>
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={hourlyData} barCategoryGap="5%">
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                    <XAxis
+                      dataKey="hour"
+                      tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }}
+                      axisLine={false}
+                      tickLine={false}
+                      interval={1}
+                    />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      contentStyle={{ borderRadius: 10, border: "1px solid hsl(var(--border))", fontSize: 12 }}
+                      formatter={(v: any) => [v, "Sipariş"]}
+                      labelFormatter={(label) => `${label}:00 – ${label}:59`}
+                    />
+                    <Bar
+                      dataKey="siparis"
+                      name="Sipariş"
+                      radius={[3,3,0,0]}
+                      fill="#a855f7"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
             </div>
           )}
 
