@@ -252,7 +252,7 @@ export default function Accounting() {
   const printZRaporu = () => {
     const dateLabel = salonDate ? format(parseISO(salonDate), "dd MMMM yyyy", { locale: tr }) : "Tüm Günler";
     // Platform dağılımı (API siparişlerinden hesapla)
-    const platformPrintMap = new Map<string, number>();
+    const platformPrintMap = new Map<string, { cash: number; card: number; online: number; total: number }>();
     validOrders
       .filter(o => !salonDate || toLocalDateStr((o as any).createdAt) === salonDate)
       .forEach((o: any) => {
@@ -260,11 +260,17 @@ export default function Accounting() {
         const match = note.match(/^\[([^\]]+)\]/);
         if (match) {
           const platform = match[1];
-          platformPrintMap.set(platform, (platformPrintMap.get(platform) ?? 0) + o.totalPrice);
+          const pm = (o.paymentMethod ?? "") as string;
+          const ex = platformPrintMap.get(platform) ?? { cash: 0, card: 0, online: 0, total: 0 };
+          ex.total += o.totalPrice;
+          if (pm === "cash") ex.cash += o.totalPrice;
+          else if (pm === "card") ex.card += o.totalPrice;
+          else ex.online += o.totalPrice;
+          platformPrintMap.set(platform, ex);
         }
       });
     const platformPrintStats = Array.from(platformPrintMap.entries())
-      .map(([name, total]) => ({ name, total }))
+      .map(([name, s]) => ({ name, cash: s.cash, card: s.card, online: s.online, total: s.total }))
       .sort((a, b) => b.total - a.total);
 
     const salonRows = salonDateFiltered.map(o => `<tr>
@@ -339,13 +345,25 @@ export default function Accounting() {
     ${platformPrintStats.length > 0 ? `
     <h3>PLATFORM DAĞILIMI (bilgi amaçlı)</h3>
     <table>
+      <thead><tr>
+        <th>Platform</th><th class="r">Nakit</th><th class="r">Kredi Kartı</th><th class="r">Online</th><th class="r">Toplam</th>
+      </tr></thead>
       <tbody>
-        ${platformPrintStats.map(p => `<tr>
-          <td>${p.name.toLowerCase().includes("yemeksepeti") ? "Yemeksepeti 🍽️" : p.name.toLowerCase().includes("trendyol") ? "Trendyol 🛍️" : p.name.toLowerCase().includes("getir") ? "Getir ⚡" : p.name}</td>
-          <td></td>
-          <td></td>
+        ${platformPrintStats.map(p => `
+        <tr>
+          <td style="font-weight:bold">${p.name.toLowerCase().includes("yemeksepeti") ? "🍽️ Yemeksepeti" : p.name.toLowerCase().includes("trendyol") ? "🛍️ Trendyol" : p.name.toLowerCase().includes("getir") ? "⚡ Getir" : p.name}</td>
+          <td class="r">${p.cash > 0 ? fmt(p.cash) + " ₺" : "—"}</td>
+          <td class="r">${p.card > 0 ? fmt(p.card) + " ₺" : "—"}</td>
+          <td class="r">${p.online > 0 ? fmt(p.online) + " ₺" : "—"}</td>
           <td class="r" style="font-weight:bold">${fmt(p.total)} ₺</td>
         </tr>`).join("")}
+        ${platformPrintStats.length > 1 ? `<tr style="border-top:2px solid #000;font-weight:bold">
+          <td>Platform Toplam</td>
+          <td class="r">${platformPrintStats.reduce((a,p)=>a+p.cash,0) > 0 ? fmt(platformPrintStats.reduce((a,p)=>a+p.cash,0))+" ₺" : "—"}</td>
+          <td class="r">${platformPrintStats.reduce((a,p)=>a+p.card,0) > 0 ? fmt(platformPrintStats.reduce((a,p)=>a+p.card,0))+" ₺" : "—"}</td>
+          <td class="r">${platformPrintStats.reduce((a,p)=>a+p.online,0) > 0 ? fmt(platformPrintStats.reduce((a,p)=>a+p.online,0))+" ₺" : "—"}</td>
+          <td class="r">${fmt(platformPrintStats.reduce((a,p)=>a+p.total,0))} ₺</td>
+        </tr>` : ""}
       </tbody>
     </table>` : ""}
 
@@ -442,19 +460,32 @@ export default function Accounting() {
   const zGrandTotal = useMemo(() => zProductReport.reduce((a, p) => a + p.total, 0), [zProductReport]);
 
   const platformStats = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, { cash: number; card: number; online: number; total: number }>();
     zFilteredOrders.forEach(o => {
       const note = ((o as any).note ?? "") as string;
       const match = note.match(/^\[([^\]]+)\]/);
       if (match) {
         const platform = match[1];
-        map.set(platform, (map.get(platform) ?? 0) + o.totalPrice);
+        const pm = (o as any).paymentMethod ?? "";
+        const ex = map.get(platform) ?? { cash: 0, card: 0, online: 0, total: 0 };
+        ex.total += o.totalPrice;
+        if (pm === "cash") ex.cash += o.totalPrice;
+        else if (pm === "card") ex.card += o.totalPrice;
+        else ex.online += o.totalPrice;
+        map.set(platform, ex);
       }
     });
     return Array.from(map.entries())
-      .map(([name, total]) => ({ name, total }))
+      .map(([name, s]) => ({ name, cash: s.cash, card: s.card, online: s.online, total: s.total }))
       .sort((a, b) => b.total - a.total);
   }, [zFilteredOrders]);
+
+  const platformTotals = useMemo(() => ({
+    cash: platformStats.reduce((a, p) => a + p.cash, 0),
+    card: platformStats.reduce((a, p) => a + p.card, 0),
+    online: platformStats.reduce((a, p) => a + p.online, 0),
+    total: platformStats.reduce((a, p) => a + p.total, 0),
+  }), [platformStats]);
 
   const handleZPrint = () => {
     const el = zPrintRef.current;
@@ -1011,14 +1042,43 @@ export default function Accounting() {
         {zFilteredOrders.length > 0 && platformStats.length > 0 && (
           <div className="mb-6 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20 p-4">
             <p className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider mb-3">Platform Satışları (bilgi amaçlı)</p>
-            <div className="flex flex-wrap gap-3">
-              {platformStats.map(p => (
-                <div key={p.name} className="flex items-center gap-2.5 bg-white dark:bg-card rounded-xl border border-violet-200 dark:border-violet-700 px-4 py-2.5 shadow-sm">
-                  <span className="text-base">{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"}</span>
-                  <span className="font-bold text-sm text-foreground">{p.name}</span>
-                  <span className="text-sm font-black text-violet-600 dark:text-violet-400">{formatCurrencyInt(p.total)}</span>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-violet-200 dark:border-violet-700">
+                    <th className="text-left pb-2 pr-4 text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wide">Platform</th>
+                    <th className="text-right pb-2 px-3 text-xs font-bold text-green-600 dark:text-green-400 uppercase tracking-wide">Nakit</th>
+                    <th className="text-right pb-2 px-3 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide">Kredi Kartı</th>
+                    <th className="text-right pb-2 px-3 text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wide">Online</th>
+                    <th className="text-right pb-2 pl-3 text-xs font-bold text-violet-700 dark:text-violet-300 uppercase tracking-wide">Toplam</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {platformStats.map(p => (
+                    <tr key={p.name} className="border-b border-violet-100 dark:border-violet-900/40 last:border-0">
+                      <td className="py-2 pr-4 font-semibold text-foreground">
+                        <span className="mr-1.5">{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"}</span>
+                        {p.name}
+                      </td>
+                      <td className="py-2 px-3 text-right text-green-700 dark:text-green-300 font-medium">{p.cash > 0 ? formatCurrencyInt(p.cash) : <span className="text-muted-foreground/40">—</span>}</td>
+                      <td className="py-2 px-3 text-right text-blue-700 dark:text-blue-300 font-medium">{p.card > 0 ? formatCurrencyInt(p.card) : <span className="text-muted-foreground/40">—</span>}</td>
+                      <td className="py-2 px-3 text-right text-purple-700 dark:text-purple-300 font-medium">{p.online > 0 ? formatCurrencyInt(p.online) : <span className="text-muted-foreground/40">—</span>}</td>
+                      <td className="py-2 pl-3 text-right font-black text-violet-700 dark:text-violet-300">{formatCurrencyInt(p.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                {platformStats.length > 1 && (
+                  <tfoot>
+                    <tr className="border-t-2 border-violet-300 dark:border-violet-600">
+                      <td className="pt-2 pr-4 font-black text-violet-700 dark:text-violet-300 text-xs uppercase tracking-wide">Platform Toplam</td>
+                      <td className="pt-2 px-3 text-right font-bold text-green-700 dark:text-green-300">{platformTotals.cash > 0 ? formatCurrencyInt(platformTotals.cash) : <span className="text-muted-foreground/40">—</span>}</td>
+                      <td className="pt-2 px-3 text-right font-bold text-blue-700 dark:text-blue-300">{platformTotals.card > 0 ? formatCurrencyInt(platformTotals.card) : <span className="text-muted-foreground/40">—</span>}</td>
+                      <td className="pt-2 px-3 text-right font-bold text-purple-700 dark:text-purple-300">{platformTotals.online > 0 ? formatCurrencyInt(platformTotals.online) : <span className="text-muted-foreground/40">—</span>}</td>
+                      <td className="pt-2 pl-3 text-right font-black text-violet-800 dark:text-violet-200 text-base">{formatCurrencyInt(platformTotals.total)}</td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
             </div>
           </div>
         )}
@@ -1325,11 +1385,22 @@ export default function Accounting() {
                   <span>Platform Dağılımı (bilgi amaçlı)</span>
                 </div>
                 {platformStats.map(p => (
-                  <div key={p.name} className="summary-row" style={{ paddingLeft: "10px" }}>
-                    <span>{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"} {p.name}</span>
-                    <span>{formatCurrencyInt(p.total)}</span>
+                  <div key={p.name}>
+                    <div className="summary-row" style={{ paddingLeft: "10px", fontWeight: "bold" }}>
+                      <span>{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"} {p.name}</span>
+                      <span>{formatCurrencyInt(p.total)}</span>
+                    </div>
+                    {p.cash > 0 && <div className="summary-row" style={{ paddingLeft: "20px", fontSize: "10px", color: "#555" }}><span>↳ Nakit</span><span>{formatCurrencyInt(p.cash)}</span></div>}
+                    {p.card > 0 && <div className="summary-row" style={{ paddingLeft: "20px", fontSize: "10px", color: "#555" }}><span>↳ Kredi Kartı</span><span>{formatCurrencyInt(p.card)}</span></div>}
+                    {p.online > 0 && <div className="summary-row" style={{ paddingLeft: "20px", fontSize: "10px", color: "#555" }}><span>↳ Online</span><span>{formatCurrencyInt(p.online)}</span></div>}
                   </div>
                 ))}
+                {platformStats.length > 1 && (
+                  <div className="summary-row" style={{ paddingLeft: "10px", borderTop: "1px solid #ddd", marginTop: "2px", paddingTop: "2px", fontWeight: "bold", color: "#6d28d9" }}>
+                    <span>Platform Genel Toplam</span>
+                    <span>{formatCurrencyInt(platformTotals.total)}</span>
+                  </div>
+                )}
               </>
             )}
             <div className="summary-row bold"><span>TOPLAM CİRO</span><span>{formatCurrencyInt(zStats.total)}</span></div>
@@ -1447,11 +1518,22 @@ export default function Accounting() {
                     <>
                       <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pt-2 border-t border-dashed border-gray-200">Platform Dağılımı (bilgi amaçlı)</div>
                       {platformStats.map(p => (
-                        <div key={p.name} className="flex justify-between text-xs text-gray-600 pl-3">
-                          <span>{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"} {p.name}</span>
-                          <span className="font-bold">{formatCurrencyInt(p.total)}</span>
+                        <div key={p.name} className="pl-2 mt-1">
+                          <div className="flex justify-between text-xs text-gray-700 font-bold">
+                            <span>{p.name.toLowerCase().includes("yemeksepeti") ? "🍽️" : p.name.toLowerCase().includes("trendyol") ? "🛍️" : p.name.toLowerCase().includes("getir") ? "⚡" : "🌐"} {p.name}</span>
+                            <span>{formatCurrencyInt(p.total)}</span>
+                          </div>
+                          {p.cash > 0 && <div className="flex justify-between text-[10px] text-green-600 pl-3"><span>↳ Nakit</span><span>{formatCurrencyInt(p.cash)}</span></div>}
+                          {p.card > 0 && <div className="flex justify-between text-[10px] text-blue-600 pl-3"><span>↳ Kredi Kartı</span><span>{formatCurrencyInt(p.card)}</span></div>}
+                          {p.online > 0 && <div className="flex justify-between text-[10px] text-purple-600 pl-3"><span>↳ Online</span><span>{formatCurrencyInt(p.online)}</span></div>}
                         </div>
                       ))}
+                      {platformStats.length > 1 && (
+                        <div className="flex justify-between text-xs font-bold text-violet-700 border-t border-gray-200 pt-1 mt-1 pl-2">
+                          <span>Platform Genel Toplam</span>
+                          <span>{formatCurrencyInt(platformTotals.total)}</span>
+                        </div>
+                      )}
                     </>
                   )}
                   <div className="flex justify-between font-black text-sm border-t border-gray-800 pt-2 mt-1">
