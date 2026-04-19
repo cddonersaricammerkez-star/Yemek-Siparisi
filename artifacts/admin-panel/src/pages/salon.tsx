@@ -353,6 +353,47 @@ export default function Salon() {
     saveTablesForZone(activeZone, next);
   }, [activeZone]);
 
+  // ─── Garson → Admin merge: API'de garson ürün eklediyse local state'e yansıt ──
+  const skipMergeRef = useRef(false);
+  useEffect(() => {
+    if (skipMergeRef.current) return;
+    const localKeys = Object.keys(tables).map(Number);
+    if (localKeys.length === 0) return;
+    let changed = false;
+    const newTables = { ...tables };
+    for (const tableNum of localKeys) {
+      const localData = newTables[tableNum];
+      if (!localData || localData.items.length === 0) continue;
+      const apiTable = apiTables.find(
+        t => t.tableNumber === tableNum && (t.salonZone ?? "salon") === activeZone
+      );
+      if (!apiTable || !Array.isArray(apiTable.items)) continue;
+      // API'de olup local'de olmayan ürünler = garson ekledi
+      const newFromApi = apiTable.items.filter(
+        (ai: ApiOrderItem) => !localData.items.some(li => li.id === ai.menuItemId)
+      );
+      if (newFromApi.length > 0) {
+        newTables[tableNum] = {
+          items: [
+            ...localData.items,
+            ...newFromApi.map((ai: ApiOrderItem) => ({
+              id: ai.menuItemId,
+              name: ai.name,
+              price: ai.price,
+              qty: ai.quantity,
+            })),
+          ],
+        };
+        changed = true;
+      }
+    }
+    if (changed) {
+      skipMergeRef.current = true;
+      updateTables(newTables);
+      skipMergeRef.current = false;
+    }
+  }, [apiTables]); // eslint-disable-line
+
   // ─── API sync: admin lokal masaları garson paneline yansıt ────────────────
   const syncTimers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
@@ -375,7 +416,7 @@ export default function Salon() {
         await fetch(`/api/salon/tables/${tableNum}/order`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ restaurantId, items: apiItems, salonZone: syncZone }),
+          body: JSON.stringify({ restaurantId, items: apiItems, salonZone: syncZone, mode: "replace" }),
         }).catch(() => {});
       }
       refetchApiTables();

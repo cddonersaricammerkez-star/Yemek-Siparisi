@@ -1216,13 +1216,14 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
       note: z.string().optional(),
       waiterName: z.string().optional(),
       salonZone: z.string().optional().default("salon"),
+      mode: z.enum(["replace", "append"]).optional().default("append"),
     }).safeParse(req.body);
 
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz sipariş verisi" }); return;
     }
 
-    const { restaurantId, items, note, waiterName, salonZone } = parsed.data;
+    const { restaurantId, items, note, waiterName, salonZone, mode } = parsed.data;
 
     // Bu masa + zone için açık sipariş var mı?
     const [existing] = await db
@@ -1239,9 +1240,23 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
       );
 
     if (existing) {
-      // Mevcut siparişi TAMAMEN güncellemek için gelen items'ı direkt kullan (garson)
-      // veya admin lokal sync için mevcut ürünlerle birleştir
-      const newItems = items; // Admin sync: gelen liste en güncel hali
+      let newItems: any[];
+      if (mode === "replace") {
+        // Admin sync: gelen liste, tam ve güncel hali
+        newItems = items;
+      } else {
+        // Garson ekleme: mevcut ürünlere yeni ürünleri ekle/miktarını artır
+        const existingItems: any[] = Array.isArray(existing.items) ? existing.items : [];
+        newItems = [...existingItems];
+        for (const incoming of items) {
+          const idx = newItems.findIndex((it: any) => it.menuItemId === incoming.menuItemId);
+          if (idx >= 0) {
+            newItems[idx] = { ...newItems[idx], quantity: newItems[idx].quantity + incoming.quantity };
+          } else {
+            newItems.push(incoming);
+          }
+        }
+      }
       const newTotal = newItems.reduce((sum: number, it: any) => sum + it.price * it.quantity, 0);
       const [updated] = await db
         .update(ordersTable)
