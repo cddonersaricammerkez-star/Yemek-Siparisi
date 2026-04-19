@@ -1041,7 +1041,47 @@ export default function Accounting() {
         {/* Platform Dağılımı */}
         {zFilteredOrders.length > 0 && platformStats.length > 0 && (
           <div className="mb-6 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20 p-4">
-            <p className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider mb-3">Platform Satışları (bilgi amaçlı)</p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider">Platform Satışları (bilgi amaçlı)</p>
+              <button
+                onClick={() => {
+                  const icon = (name: string) => name.toLowerCase().includes("yemeksepeti") ? "🍽️ Yemeksepeti" : name.toLowerCase().includes("trendyol") ? "🛍️ Trendyol" : name.toLowerCase().includes("getir") ? "⚡ Getir" : name;
+                  const fmtP = (n: number) => n > 0 ? n.toLocaleString("tr-TR", { minimumFractionDigits: 2 }) + " ₺" : "—";
+                  const rows = platformStats.map(p => `<tr>
+                    <td style="padding:5px 8px;font-weight:bold;border-bottom:1px dotted #ddd">${icon(p.name)}</td>
+                    <td style="padding:5px 8px;text-align:right;border-bottom:1px dotted #ddd;color:#15803d">${fmtP(p.cash)}</td>
+                    <td style="padding:5px 8px;text-align:right;border-bottom:1px dotted #ddd;color:#1d4ed8">${fmtP(p.card)}</td>
+                    <td style="padding:5px 8px;text-align:right;border-bottom:1px dotted #ddd;color:#7e22ce">${fmtP(p.online)}</td>
+                    <td style="padding:5px 8px;text-align:right;border-bottom:1px dotted #ddd;font-weight:bold">${fmtP(p.total)}</td>
+                  </tr>`).join("");
+                  const totalRow = platformStats.length > 1 ? `<tr style="border-top:2px solid #000;font-weight:bold">
+                    <td style="padding:6px 8px">Platform Toplam</td>
+                    <td style="padding:6px 8px;text-align:right">${fmtP(platformTotals.cash)}</td>
+                    <td style="padding:6px 8px;text-align:right">${fmtP(platformTotals.card)}</td>
+                    <td style="padding:6px 8px;text-align:right">${fmtP(platformTotals.online)}</td>
+                    <td style="padding:6px 8px;text-align:right">${fmtP(platformTotals.total)}</td>
+                  </tr>` : "";
+                  const label = zStart === zEnd ? zStart : `${zStart} – ${zEnd}`;
+                  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Platform Satışları</title>
+                  <style>@page{margin:8mm 10mm;size:auto}*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px}h2{font-size:14px;font-weight:bold;margin-bottom:2px}p.sub{font-size:10px;color:#555;margin-bottom:10px}table{width:100%;border-collapse:collapse}th{text-align:left;padding:5px 8px;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;border-top:2px solid #000;border-bottom:1px solid #000}th.r{text-align:right}</style>
+                  </head><body>
+                  <h2>Platform Satışları</h2>
+                  <p class="sub">${label}</p>
+                  <table><thead><tr><th>Platform</th><th class="r">Nakit</th><th class="r">Kredi Kartı</th><th class="r">Online</th><th class="r">Toplam</th></tr></thead>
+                  <tbody>${rows}${totalRow}</tbody></table>
+                  <script>window.onload=()=>{window.print();window.onafterprint=()=>window.close();}<\/script>
+                  </body></html>`;
+                  const win = window.open("", "_blank");
+                  if (!win) return;
+                  win.document.write(html);
+                  win.document.close();
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-all shadow-sm"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Yazdır
+              </button>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
