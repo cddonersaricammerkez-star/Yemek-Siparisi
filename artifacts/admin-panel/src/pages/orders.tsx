@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency, formatDate, formatPhone, rawPhone } from "@/lib/format";
 import { StatusBadge } from "./dashboard";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search } from "lucide-react";
+import { MapPin, Phone, CreditCard, MessageSquare, AlertCircle, Loader2, XCircle, X, Bike, Printer, History, ChevronRight, Pencil, Check, AlertTriangle, MessageCircle, Send, Timer, Trash2, Lock, Plus, Minus, ShoppingBag, ClipboardList, FileText, Search, Layers, Globe } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loadPrinterSettings } from "./settings";
 import { loadItemOptions, saveItemOptions } from "./salon";
@@ -410,6 +410,18 @@ export default function Orders() {
   const [modalNewOption, setModalNewOption] = useState("");
   const [manualOptionsSearch, setManualOptionsSearch] = useState("");
   const [manualSubmitting, setManualSubmitting] = useState(false);
+
+  // Platformlar Modal
+  const [platformsOpen, setPlatformsOpen] = useState(false);
+  const [platformSelected, setPlatformSelected] = useState<string | null>(null);
+  const [platformRefNo, setPlatformRefNo] = useState("");
+  const [platformCustomerName, setPlatformCustomerName] = useState("");
+  const [platformAddress, setPlatformAddress] = useState("");
+  const [platformPhone, setPlatformPhone] = useState("");
+  const [platformItems, setPlatformItems] = useState<{name: string; price: string; quantity: number}[]>([{ name: "", price: "", quantity: 1 }]);
+  const [platformNote, setPlatformNote] = useState("");
+  const [platformPayment, setPlatformPayment] = useState<"online" | "cash" | "card">("online");
+  const [platformSubmitting, setPlatformSubmitting] = useState(false);
   const [manualMenuItems, setManualMenuItems] = useState<any[]>([]);
   const [manualMenuLoading, setManualMenuLoading] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
@@ -893,6 +905,70 @@ export default function Orders() {
     }
   };
 
+  const openPlatforms = () => {
+    setPlatformSelected(null);
+    setPlatformRefNo("");
+    setPlatformCustomerName("");
+    setPlatformAddress("");
+    setPlatformPhone("");
+    setPlatformItems([{ name: "", price: "", quantity: 1 }]);
+    setPlatformNote("");
+    setPlatformPayment("online");
+    setPlatformsOpen(true);
+  };
+
+  const submitPlatformOrder = async () => {
+    const validItems = platformItems.filter(i => i.name.trim() && parseFloat(i.price) > 0);
+    if (!platformAddress.trim()) {
+      toast({ title: "Adres zorunlu", description: "Teslimat adresini girin.", variant: "destructive" });
+      return;
+    }
+    if (validItems.length === 0) {
+      toast({ title: "Ürün girin", description: "En az bir geçerli ürün satırı olmalıdır.", variant: "destructive" });
+      return;
+    }
+    const items = validItems.map((i, idx) => ({
+      menuItemId: -(1000 + idx),
+      name: i.name.trim(),
+      price: parseFloat(i.price),
+      quantity: i.quantity,
+    }));
+    const totalPrice = items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const noteStr = [platformSelected ? `[${platformSelected}]` : "", platformRefNo ? `#${platformRefNo}` : "", platformCustomerName ? `Müşteri: ${platformCustomerName}` : "", platformNote].filter(Boolean).join(" ");
+    const phone = rawPhone(platformPhone) || "05000000000";
+    setPlatformSubmitting(true);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phoneNumber: phone,
+          restaurantId,
+          items,
+          deliveryAddress: platformAddress.trim(),
+          paymentMethod: platformPayment,
+          totalPrice,
+          note: noteStr || undefined,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast({ title: "Hata", description: err.error ?? "Sipariş oluşturulamadı.", variant: "destructive" });
+        return;
+      }
+      const created = await res.json();
+      addAdminCreatedOrder(created.id);
+      setPlatformsOpen(false);
+      refetch();
+      toast({ title: `${platformSelected ?? "Platform"} siparişi eklendi`, description: `#${created.monthlyNumber ?? created.id} · ${formatCurrency(totalPrice)}` });
+      setTimeout(() => printOrder(created), 400);
+    } catch {
+      toast({ title: "Bağlantı hatası", variant: "destructive" });
+    } finally {
+      setPlatformSubmitting(false);
+    }
+  };
+
   const adjustManualPick = (menuItemId: number, delta: number) => {
     setManualPicked(prev => {
       const current = prev[menuItemId] ?? 0;
@@ -1325,6 +1401,13 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
           >
             <ClipboardList className="w-4 h-4" />
             Yeni Sipariş
+          </button>
+          <button
+            onClick={openPlatforms}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-700 font-semibold text-sm transition-colors dark:border-violet-700 dark:bg-violet-950/40 dark:text-violet-400 dark:hover:bg-violet-900/40"
+          >
+            <Layers className="w-4 h-4" />
+            Platformlar
           </button>
           <button
             onClick={() => { setHistoryOpen(true); loadHistory(); }}
@@ -3058,6 +3141,216 @@ ${(order as any).orderType !== "salon" && order.deliveryAddress ? (() => {
             </motion.div>
           </>
         )}
+      {/* Platformlar Modalı */}
+      {platformsOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={{ scale: 0.92, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.92, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 350, damping: 30 }}
+            className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden"
+            style={{ maxHeight: "92vh" }}
+          >
+            {/* Başlık */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-950/40 flex items-center justify-center">
+                  <Layers className="w-5 h-5 text-violet-600" />
+                </div>
+                <div>
+                  <h2 className="font-bold text-foreground">Platformlar</h2>
+                  <p className="text-xs text-muted-foreground">Yemeksepeti · Trendyol · Getir</p>
+                </div>
+              </div>
+              <button onClick={() => setPlatformsOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors">
+                <X className="w-4 h-4 text-muted-foreground" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+              {/* Platform Seçimi */}
+              <div>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">Platform Seçin</p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {[
+                    { id: "Yemeksepeti", color: "bg-orange-500", border: "border-orange-400", text: "text-white", label: "Yemeksepeti", emoji: "🍽️" },
+                    { id: "Trendyol Yemek", color: "bg-orange-400", border: "border-orange-300", text: "text-white", label: "Trendyol", emoji: "🛍️" },
+                    { id: "Getir Yemek", color: "bg-purple-600", border: "border-purple-500", text: "text-white", label: "Getir", emoji: "⚡" },
+                  ].map(p => (
+                    <button
+                      key={p.id}
+                      onClick={() => setPlatformSelected(prev => prev === p.id ? null : p.id)}
+                      className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 font-bold text-sm transition-all ${
+                        platformSelected === p.id
+                          ? `${p.color} ${p.border} ${p.text} shadow-md scale-[1.03]`
+                          : "border-border bg-secondary text-foreground hover:border-violet-300"
+                      }`}
+                    >
+                      <span className="text-xl">{p.emoji}</span>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Sipariş Bilgileri */}
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Sipariş Bilgileri</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Sipariş No</label>
+                    <input
+                      type="text"
+                      value={platformRefNo}
+                      onChange={e => setPlatformRefNo(e.target.value)}
+                      placeholder="#123456"
+                      className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">Müşteri Adı</label>
+                    <input
+                      type="text"
+                      value={platformCustomerName}
+                      onChange={e => setPlatformCustomerName(e.target.value)}
+                      placeholder="Ad Soyad"
+                      className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground block mb-1">Teslimat Adresi <span className="text-destructive">*</span></label>
+                  <input
+                    type="text"
+                    value={platformAddress}
+                    onChange={e => setPlatformAddress(e.target.value)}
+                    placeholder="Mahalle, sokak, bina no..."
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground block mb-1">Telefon (opsiyonel)</label>
+                  <input
+                    type="tel"
+                    value={platformPhone}
+                    onChange={e => setPlatformPhone(e.target.value)}
+                    placeholder="05XXXXXXXXX"
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  />
+                </div>
+              </div>
+
+              {/* Ürünler */}
+              <div>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">Ürünler <span className="text-destructive">*</span></p>
+                <div className="space-y-2">
+                  {platformItems.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={e => setPlatformItems(prev => prev.map((p, i) => i === idx ? { ...p, name: e.target.value } : p))}
+                        placeholder="Ürün adı"
+                        className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        value={item.quantity}
+                        onChange={e => setPlatformItems(prev => prev.map((p, i) => i === idx ? { ...p, quantity: Math.max(1, parseInt(e.target.value) || 1) } : p))}
+                        className="w-14 px-2 py-2 rounded-xl border border-border bg-background text-sm text-center focus:outline-none focus:ring-2 focus:ring-violet-400"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.price}
+                        onChange={e => setPlatformItems(prev => prev.map((p, i) => i === idx ? { ...p, price: e.target.value } : p))}
+                        placeholder="₺"
+                        className="w-24 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                      />
+                      {platformItems.length > 1 && (
+                        <button
+                          onClick={() => setPlatformItems(prev => prev.filter((_, i) => i !== idx))}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-destructive hover:bg-destructive/10 transition-colors flex-shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setPlatformItems(prev => [...prev, { name: "", price: "", quantity: 1 }])}
+                  className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-violet-600 hover:text-violet-700 transition-colors"
+                >
+                  <Plus className="w-4 h-4" /> Ürün Ekle
+                </button>
+                {(() => {
+                  const total = platformItems.filter(i => parseFloat(i.price) > 0).reduce((s, i) => s + parseFloat(i.price) * i.quantity, 0);
+                  return total > 0 ? (
+                    <div className="mt-3 flex items-center justify-between bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 rounded-xl px-4 py-2.5">
+                      <span className="text-sm font-semibold text-violet-700 dark:text-violet-400">Toplam</span>
+                      <span className="text-base font-bold text-violet-700 dark:text-violet-400">{formatCurrency(total)}</span>
+                    </div>
+                  ) : null;
+                })()}
+              </div>
+
+              {/* Ödeme & Not */}
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Ödeme Yöntemi</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {([["online", "💳 Online"], ["cash", "💵 Nakit"], ["card", "🏧 Kart"]] as const).map(([val, label]) => (
+                    <button
+                      key={val}
+                      onClick={() => setPlatformPayment(val)}
+                      className={`py-2.5 rounded-xl border-2 text-sm font-bold transition-all ${platformPayment === val ? "border-violet-400 bg-violet-50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-400" : "border-border text-muted-foreground hover:border-violet-300"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground block mb-1">Not (opsiyonel)</label>
+                  <textarea
+                    value={platformNote}
+                    onChange={e => setPlatformNote(e.target.value)}
+                    placeholder="Sipariş notu..."
+                    rows={2}
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 resize-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Alt Butonlar */}
+            <div className="flex-shrink-0 px-5 py-4 border-t border-border space-y-2">
+              <button
+                onClick={submitPlatformOrder}
+                disabled={platformSubmitting}
+                className="w-full py-3.5 rounded-xl bg-violet-600 text-white font-bold text-sm hover:bg-violet-700 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+              >
+                {platformSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                {platformSubmitting ? "Ekleniyor..." : "Siparişi Ekle & Yazdır"}
+              </button>
+              <button
+                onClick={() => setPlatformsOpen(false)}
+                className="w-full py-2.5 rounded-xl border border-border text-muted-foreground text-sm font-semibold hover:bg-secondary transition-colors"
+              >
+                İptal
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+
       </AnimatePresence>
     </div>
   );
