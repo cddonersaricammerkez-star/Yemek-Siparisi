@@ -338,6 +338,17 @@ export const kasaEntriesTable = pgTable("kasa_entries", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const announcementsTable = pgTable("announcements", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").references(() => restaurantsTable.id), // null = tüm restoranlar
+  message: text("message").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at"),
+});
+
+export type Announcement = typeof announcementsTable.$inferSelect;
+
 export type KasaEntry = typeof kasaEntriesTable.$inferSelect;
 
 export type CommissionRate = typeof commissionRatesTable.$inferSelect;

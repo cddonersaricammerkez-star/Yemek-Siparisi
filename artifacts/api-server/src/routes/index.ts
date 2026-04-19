@@ -25,6 +25,7 @@ import appConfigRouter from "./app-config";
 import addressBookRouter from "./address-book";
 import garsonNotificationsRouter from "./garson-notifications";
 import kasaRouter from "./kasa";
+import announcementsRouter from "./announcements";
 
 const router: IRouter = Router();
 
@@ -54,5 +55,6 @@ router.use(appConfigRouter);
 router.use("/address-book", addressBookRouter);
 router.use(garsonNotificationsRouter);
 router.use(kasaRouter);
+router.use(announcementsRouter);
 
 export default router;

@@ -230,6 +230,66 @@ function NavList({
   );
 }
 
+type AnnouncementItem = { id: number; message: string };
+
+function AnnouncementsTicker({ restaurantId }: { restaurantId: number }) {
+  const [items, setItems] = useState<AnnouncementItem[]>([]);
+  const [dismissed, setDismissed] = useState(false);
+
+  const fetch_ = () => {
+    fetch(`/api/announcements?restaurantId=${restaurantId}`)
+      .then(r => r.json())
+      .then(d => { if (Array.isArray(d) && d.length > 0) { setItems(d); setDismissed(false); } else { setItems([]); } })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    fetch_();
+    const id = setInterval(fetch_, 5 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [restaurantId]);
+
+  if (dismissed || items.length === 0) return null;
+
+  const text = items.map(i => i.message).join("   ·   ");
+  const doubled = `${text}   ·   ${text}`;
+
+  return (
+    <div className="flex-shrink-0 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 flex items-center gap-0 overflow-hidden relative">
+      <style>{`
+        @keyframes ticker-scroll {
+          0%   { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        .ticker-track {
+          display: flex;
+          white-space: nowrap;
+          animation: ticker-scroll linear infinite;
+          animation-duration: ${Math.max(15, text.length * 0.07)}s;
+          will-change: transform;
+        }
+        .ticker-track:hover { animation-play-state: paused; }
+      `}</style>
+      <div className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 border-r border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 z-10">
+        <svg className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M18 3a1 1 0 00-1.447-.894L8.763 6H5a3 3 0 000 6h.28l1.771 5.316A1 1 0 008 18h1a1 1 0 001-1v-4.382l6.553 3.276A1 1 0 0018 15V3z" clipRule="evenodd"/></svg>
+        <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">Duyuru</span>
+      </div>
+      <div className="flex-1 overflow-hidden">
+        <div className="ticker-track">
+          <span className="px-6 py-2 text-xs font-medium text-amber-800 dark:text-amber-200">{doubled}</span>
+        </div>
+      </div>
+      <button
+        onClick={() => setDismissed(true)}
+        className="flex-shrink-0 px-2 py-2 text-amber-500 hover:text-amber-700 dark:hover:text-amber-300 transition-colors z-10"
+        title="Kapat"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export function Layout({ children, user, onLogout }: { children: React.ReactNode; user: AdminUser; onLogout: () => void }) {
   const [location] = useLocation();
   const [bellFlash, setBellFlash] = useState(false);
@@ -902,6 +962,9 @@ export function Layout({ children, user, onLogout }: { children: React.ReactNode
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Announcements Ticker */}
+        <AnnouncementsTicker restaurantId={restaurantId} />
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-auto">
