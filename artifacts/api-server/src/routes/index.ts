@@ -23,6 +23,7 @@ import backupRouter from "./backup";
 import commissionRatesRouter from "./commission-rates";
 import appConfigRouter from "./app-config";
 import addressBookRouter from "./address-book";
+import garsonNotificationsRouter from "./garson-notifications";
 
 const router: IRouter = Router();
 
@@ -50,5 +51,6 @@ router.use(backupRouter);
 router.use(commissionRatesRouter);
 router.use(appConfigRouter);
 router.use("/address-book", addressBookRouter);
+router.use(garsonNotificationsRouter);
 
 export default router;

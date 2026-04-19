@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   UtensilsCrossed, Plus, Minus, Trash2, Printer,
   CreditCard, Banknote, CheckCircle, X, ChefHat,
   RefreshCw, ShoppingBag, AlertCircle, StickyNote,
-  ArrowLeft, FileText, LogOut, Search, Check
+  ArrowLeft, FileText, LogOut, Search, Check, BellRing
 } from "lucide-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 
@@ -39,6 +40,14 @@ type TableOrder = {
   totalPrice: number;
   status: string;
   createdAt: string;
+};
+
+type GarsonNotif = {
+  id: number;
+  restaurantId: number;
+  tableNumber: number | null;
+  message: string;
+  sentAt: string;
 };
 
 type OverlayState =
@@ -103,6 +112,45 @@ export default function Home() {
     setOverlay({ mode: "closed" });
     setPendingItems([]);
   }
+
+  // ─── Garson Bildirimleri ──────────────────────────────────────────────────
+  const [activeNotif, setActiveNotif] = useState<GarsonNotif | null>(null);
+  const notifQueueRef = useRef<GarsonNotif[]>([]);
+  const notifShownIdsRef = useRef<Set<number>>(new Set());
+
+  const dismissNotif = useCallback(async (notif: GarsonNotif) => {
+    try {
+      await fetch(`${API}/garson-notifications/${notif.id}/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ waiterName }),
+      });
+    } catch {}
+    notifQueueRef.current = notifQueueRef.current.filter(n => n.id !== notif.id);
+    setActiveNotif(notifQueueRef.current[0] ?? null);
+  }, [waiterName]);
+
+  useEffect(() => {
+    if (!waiterName) return;
+    const fetchNotifs = async () => {
+      try {
+        const r = await fetch(
+          `${API}/garson-notifications/unread?waiterName=${encodeURIComponent(waiterName)}&restaurantId=${restaurantId}`
+        );
+        const data = await r.json();
+        if (!Array.isArray(data)) return;
+        const newNotifs = data.filter((n: GarsonNotif) => !notifShownIdsRef.current.has(n.id));
+        if (newNotifs.length > 0) {
+          newNotifs.forEach((n: GarsonNotif) => notifShownIdsRef.current.add(n.id));
+          notifQueueRef.current = [...notifQueueRef.current, ...newNotifs];
+          setActiveNotif(prev => prev ?? notifQueueRef.current[0] ?? null);
+        }
+      } catch {}
+    };
+    fetchNotifs();
+    const id = setInterval(fetchNotifs, 5000);
+    return () => clearInterval(id);
+  }, [waiterName, restaurantId]);
 
   const showToast = useCallback((msg: string, type: "ok" | "err" = "ok") => {
     setToast({ msg, type });
@@ -898,6 +946,70 @@ ${rows}
           </div>
         </div>
       )}
+
+      {/* ─── Sipariş Hazır Bildirimi ──────────────────────────────────────── */}
+      <AnimatePresence>
+        {activeNotif && waiterName && (
+          <>
+            <motion.div
+              key="notif-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[80] bg-black/40 backdrop-blur-sm"
+            />
+            <motion.div
+              key="notif-card"
+              initial={{ opacity: 0, y: -30, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -30, scale: 0.95 }}
+              transition={{ type: "spring", stiffness: 380, damping: 28 }}
+              className="fixed inset-0 z-[81] flex items-start justify-center pt-8 px-4"
+              style={{ pointerEvents: "none" }}
+            >
+              <div
+                className="w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl"
+                style={{ pointerEvents: "auto" }}
+              >
+                {/* Header */}
+                <div className="bg-amber-500 px-5 py-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                    <BellRing className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white font-bold text-base leading-tight">Sipariş Hazır!</p>
+                    <p className="text-white/80 text-xs">Admin sizi çağırıyor</p>
+                  </div>
+                  {notifQueueRef.current.length > 1 && (
+                    <span className="text-white/80 text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full">
+                      {notifQueueRef.current.length} bildirim
+                    </span>
+                  )}
+                </div>
+
+                {/* Body */}
+                <div className="bg-card border-x border-amber-200 dark:border-amber-800/30 px-5 py-4">
+                  <p className="text-foreground font-semibold text-sm">{activeNotif.message}</p>
+                  <p className="text-muted-foreground text-xs mt-1">
+                    {new Date(activeNotif.sentAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+
+                {/* Actions */}
+                <div className="bg-card border border-amber-200 dark:border-amber-800/30 border-t-0 px-5 pb-5 pt-3 flex gap-2 rounded-b-2xl">
+                  <button
+                    onClick={() => dismissNotif(activeNotif)}
+                    className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold transition-colors flex items-center justify-center gap-2 active:scale-95"
+                  >
+                    <Check className="w-4 h-4" />
+                    Anlaşıldı, Gidiyorum
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

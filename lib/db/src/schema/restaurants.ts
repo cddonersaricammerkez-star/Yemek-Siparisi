@@ -208,6 +208,21 @@ export const courierNotificationReadsTable = pgTable("courier_notification_reads
   readAt: timestamp("read_at").defaultNow().notNull(),
 });
 
+export const garsonNotificationsTable = pgTable("garson_notifications", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  tableNumber: integer("table_number"),
+  message: text("message").notNull(),
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+});
+
+export const garsonNotificationReadsTable = pgTable("garson_notification_reads", {
+  id: serial("id").primaryKey(),
+  notificationId: integer("notification_id").notNull().references(() => garsonNotificationsTable.id),
+  waiterName: varchar("waiter_name", { length: 100 }).notNull(),
+  readAt: timestamp("read_at").defaultNow().notNull(),
+});
+
 export const menuOptionsTable = pgTable("menu_options", {
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),

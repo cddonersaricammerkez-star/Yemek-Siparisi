@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   UtensilsCrossed, Plus, Minus, X, Printer, Trash2,
   ShoppingBag, Loader2, AlertCircle, Banknote, CreditCard, CheckCircle, ChefHat, FileText, Pencil,
-  History, CalendarDays, LayoutGrid, Search
+  History, CalendarDays, LayoutGrid, Search, Bell, BellRing
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
@@ -147,6 +147,59 @@ export default function Salon() {
   const [garsonEditUpdating, setGarsonEditUpdating] = useState(false);
   const { apiTables, refetchApiTables } = useApiTables(restaurantId);
   const { toast } = useToast();
+
+  // ─── Garson Çağır ─────────────────────────────────────────────────────────
+  const [garsonCagirOpen, setGarsonCagirOpen] = useState(false);
+  const [garsonCagirTable, setGarsonCagirTable] = useState<number | null>(null);
+  const [garsonCagirLoading, setGarsonCagirLoading] = useState(false);
+
+  const garsonCagir = async () => {
+    if (garsonCagirTable === null) return;
+    setGarsonCagirLoading(true);
+    try {
+      const message = `Masa ${garsonCagirTable} siparişi hazır! Lütfen teslim edin.`;
+      const r = await fetch("/api/garson-notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, tableNumber: garsonCagirTable, message }),
+      });
+      if (!r.ok) throw new Error();
+      toast({ title: "Bildirim gönderildi", description: `Masa ${garsonCagirTable} için tüm garsonlara bildirim gönderildi.` });
+      setGarsonCagirOpen(false);
+      setGarsonCagirTable(null);
+    } catch {
+      toast({ title: "Hata", description: "Bildirim gönderilemedi", variant: "destructive" });
+    } finally {
+      setGarsonCagirLoading(false);
+    }
+  };
+
+  // Tüm dolu masalar (local + API, salon zone için birleşik)
+  const allOccupiedTables = useMemo(() => {
+    const result: { tableNum: number; source: "local" | "api"; label: string }[] = [];
+    // Local tables (all zones)
+    for (const zoneId of ZONE_IDS) {
+      const zTables = zoneId === activeZone ? tables : loadTablesForZone(zoneId);
+      Object.keys(zTables).forEach(numStr => {
+        const num = Number(numStr);
+        const data = zTables[num];
+        if (data && data.items.length > 0) {
+          const label = ZONE_LABELS[zoneId] !== "Salon" ? `${ZONE_LABELS[zoneId]} - Masa ${num}` : `Masa ${num}`;
+          if (!result.find(r => r.tableNum === num && r.source === "local")) {
+            result.push({ tableNum: num, source: "local", label });
+          }
+        }
+      });
+    }
+    // API tables (garson açtığı) — only if not already in local
+    apiTables.forEach(t => {
+      const alreadyLocal = result.find(r => r.tableNum === t.tableNumber && r.source === "local");
+      if (!alreadyLocal) {
+        result.push({ tableNum: t.tableNumber, source: "api", label: `Masa ${t.tableNumber}${t.waiterName ? ` (${t.waiterName})` : ""}` });
+      }
+    });
+    return result.sort((a, b) => a.tableNum - b.tableNum);
+  }, [tables, apiTables, activeZone]);
 
   // ─── Ürün Opsiyonları ────────────────────────────────────────────────────
   const [optionItemId, setOptionItemId] = useState<number | null>(null);
@@ -710,21 +763,31 @@ ${waiterLine}
           <h1 className="text-3xl font-display font-bold text-foreground">Salon</h1>
           <p className="text-muted-foreground mt-1">Masalara tıklayarak sipariş ekleyin ve adisyon çıkarın</p>
         </div>
-        <div className="flex items-center gap-1 bg-secondary/60 rounded-xl p-1 flex-shrink-0">
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Garson Çağır Butonu */}
           <button
-            onClick={() => setActiveView("tables")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeView === "tables" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            onClick={() => { setGarsonCagirTable(null); setGarsonCagirOpen(true); }}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold transition-all shadow-sm shadow-amber-500/30"
           >
-            <UtensilsCrossed className="w-4 h-4" />
-            Masalar
+            <BellRing className="w-4 h-4" />
+            Garson Çağır
           </button>
-          <button
-            onClick={() => setActiveView("history")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeView === "history" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            <History className="w-4 h-4" />
-            Geçmiş Kayıtlar
-          </button>
+          <div className="flex items-center gap-1 bg-secondary/60 rounded-xl p-1">
+            <button
+              onClick={() => setActiveView("tables")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeView === "tables" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <UtensilsCrossed className="w-4 h-4" />
+              Masalar
+            </button>
+            <button
+              onClick={() => setActiveView("history")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${activeView === "history" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <History className="w-4 h-4" />
+              Geçmiş Kayıtlar
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1721,6 +1784,110 @@ ${waiterLine}
       </AnimatePresence>
       </>
       )}
+
+      {/* ─── Garson Çağır Modal ─────────────────────────────────────────────── */}
+      <AnimatePresence>
+        {garsonCagirOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => { setGarsonCagirOpen(false); setGarsonCagirTable(null); }}
+              className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ type: "spring", stiffness: 350, damping: 28 }}
+              className="fixed inset-0 z-[91] flex items-center justify-center p-4"
+              style={{ pointerEvents: "none" }}
+            >
+              <div
+                className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
+                style={{ pointerEvents: "auto" }}
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-amber-500/10">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-amber-500/20 flex items-center justify-center">
+                      <BellRing className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-foreground text-base">Garson Çağır</h3>
+                      <p className="text-xs text-muted-foreground">Tüm garsonlara "sipariş hazır" bildirimi gönderilir</p>
+                    </div>
+                  </div>
+                  <button onClick={() => { setGarsonCagirOpen(false); setGarsonCagirTable(null); }} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors">
+                    <X className="w-4 h-4 text-muted-foreground" />
+                  </button>
+                </div>
+
+                {/* Body */}
+                <div className="p-5 space-y-4">
+                  <p className="text-sm text-muted-foreground">Siparişi hazır olan masayı seçin:</p>
+
+                  {allOccupiedTables.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
+                      <UtensilsCrossed className="w-8 h-8 text-muted-foreground opacity-30" />
+                      <p className="text-sm text-muted-foreground">Şu an açık masa yok</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto">
+                      {allOccupiedTables.map(({ tableNum, label }) => (
+                        <button
+                          key={`${tableNum}-${label}`}
+                          onClick={() => setGarsonCagirTable(garsonCagirTable === tableNum ? null : tableNum)}
+                          className={`flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 font-semibold text-sm transition-all ${
+                            garsonCagirTable === tableNum
+                              ? "bg-amber-500 border-amber-500 text-white shadow-md shadow-amber-500/30"
+                              : "bg-secondary/40 border-border text-foreground hover:border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+                          }`}
+                        >
+                          <UtensilsCrossed className="w-4 h-4 mb-1 opacity-70" />
+                          <span className="text-xs leading-tight text-center">{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {garsonCagirTable !== null && (
+                    <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5">
+                      <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                        <Bell className="w-3.5 h-3.5" />
+                        Masa {garsonCagirTable} için tüm garsonlara bildirim gönderilecek
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div className="flex gap-2 px-5 pb-5">
+                  <button
+                    onClick={() => { setGarsonCagirOpen(false); setGarsonCagirTable(null); }}
+                    className="flex-1 py-2.5 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    İptal
+                  </button>
+                  <button
+                    onClick={garsonCagir}
+                    disabled={garsonCagirTable === null || garsonCagirLoading}
+                    className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors flex items-center justify-center gap-2"
+                  >
+                    {garsonCagirLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <BellRing className="w-4 h-4" />
+                    )}
+                    Garson Çağır
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
