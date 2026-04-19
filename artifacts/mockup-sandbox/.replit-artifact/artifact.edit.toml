@@ -1,0 +1,20 @@
+kind = "web"
+  previewPath = "/siparis/"
+  title = "ÇD Döner GO — Sipariş"
+  version = "1.0.0"
+  id = "XegfDyZt7HqfW2Bb8Ghoy"
+
+  [[services]]
+  localPort = 8082
+  name = "web"
+  paths = ["/siparis/"]
+
+  [services.env]
+  PORT = "8082"
+  BASE_PATH = "/siparis/"
+
+  [services.development]
+  run = "pnpm --filter @workspace/mockup-sandbox run dev"
+
+  [services.production]
+  run = "pnpm --filter @workspace/mockup-sandbox run build && pnpm --filter @workspace/mockup-sandbox run serve"

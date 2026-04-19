@@ -209,7 +209,7 @@ export default function DataViewerPage() {
           })}
         </nav>
         <div className="p-2 border-t border-white/10 space-y-1">
-          <a href={`https://${PROD}/siparis`} target="_blank" rel="noreferrer"
+          <a href={`${window.location.origin}/siparis/`} target="_blank" rel="noreferrer"
             className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-white/70 hover:bg-white/10 hover:text-white transition-colors">
             <Globe size={18} />{!collapsed && <span>Sipariş Sitesi</span>}
           </a>
