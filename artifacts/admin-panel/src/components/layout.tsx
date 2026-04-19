@@ -107,7 +107,6 @@ function NavList({
             );
           }
           const isActive = location === entry.href;
-          const isPending = entry.href === "/orders" && pendingCount > 0;
           return (
             <Link key={entry.href} href={entry.href} onClick={onNavigate}>
               <div
@@ -119,11 +118,6 @@ function NavList({
                 }`}
               >
                 <entry.icon className="w-5 h-5 flex-shrink-0" />
-                {isPending && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center text-[9px] text-white font-bold shadow">
-                    {pendingCount > 9 ? "9+" : pendingCount}
-                  </span>
-                )}
               </div>
             </Link>
           );
@@ -194,7 +188,6 @@ function NavList({
         }
 
         const isActive = location === entry.href;
-        const isPending = entry.href === "/orders" && pendingCount > 0;
         return (
           <Link key={entry.href} href={entry.href} onClick={onNavigate}>
             <div
@@ -210,19 +203,7 @@ function NavList({
                 <entry.icon className={`w-4 h-4 ${isActive ? "text-white" : "text-sidebar-foreground/60 group-hover:text-primary"}`} />
               </div>
               <span className={`flex-1 text-[13px] font-medium`}>{entry.label}</span>
-              {isPending && (
-                <motion.span
-                  key={pendingCount}
-                  initial={{ scale: 0.5, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold shadow ${
-                    isActive ? "bg-white text-primary" : "bg-primary text-white"
-                  }`}
-                >
-                  {pendingCount}
-                </motion.span>
-                )}
-              </div>
+            </div>
           </Link>
         );
       })}
