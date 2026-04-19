@@ -142,6 +142,26 @@ export default function Home() {
   }
 
   // ─── Garson Bildirimleri ──────────────────────────────────────────────────
+  const playNotifSound = useCallback(() => {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      [[0, 660], [0.18, 880], [0.36, 660]].forEach(([t, freq]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + t);
+        gain.gain.setValueAtTime(0, ctx.currentTime + t);
+        gain.gain.linearRampToValueAtTime(0.45, ctx.currentTime + t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + t);
+        osc.stop(ctx.currentTime + t + 0.18);
+      });
+      setTimeout(() => ctx.close(), 2000);
+    } catch {}
+  }, []);
+
   const [activeNotif, setActiveNotif] = useState<GarsonNotif | null>(null);
   const notifQueueRef = useRef<GarsonNotif[]>([]);
   const notifShownIdsRef = useRef<Set<number>>(new Set());
@@ -172,6 +192,7 @@ export default function Home() {
           newNotifs.forEach((n: GarsonNotif) => notifShownIdsRef.current.add(n.id));
           notifQueueRef.current = [...notifQueueRef.current, ...newNotifs];
           setActiveNotif(prev => prev ?? notifQueueRef.current[0] ?? null);
+          playNotifSound();
         }
       } catch {}
     };
