@@ -87,6 +87,7 @@ export default function RestaurantScreen() {
   const [marqueeText, setMarqueeText] = useState("");
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [showTrackModal, setShowTrackModal] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const rejectionShownRef = useRef(false);
   const [isRestaurantOpen, setIsRestaurantOpen] = useState(true);
   const [nextOpenTime, setNextOpenTime] = useState<string | null>(null);
@@ -457,7 +458,10 @@ export default function RestaurantScreen() {
           const isUnavailable = (mi as any).available === false;
           return (
             <View style={[styles.menuCard, isUnavailable && { opacity: 0.55 }]}>
-              <View style={styles.menuThumb}>
+              <Pressable
+                onPress={() => imgSrc && setLightboxImage(imgSrc)}
+                style={styles.menuThumb}
+              >
                 {imgSrc ? (
                   <Image
                     source={{ uri: imgSrc }}
@@ -467,7 +471,7 @@ export default function RestaurantScreen() {
                 ) : (
                   <Text style={styles.menuThumbEmoji}>🍽️</Text>
                 )}
-              </View>
+              </Pressable>
 
               <View style={styles.menuInfo}>
                 <Text style={[styles.menuName, isUnavailable && { color: C.textSecondary }]}>{mi.name}</Text>
