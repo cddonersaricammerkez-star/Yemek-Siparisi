@@ -103,6 +103,7 @@ export default function Home() {
   const [tablesLoading, setTablesLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("Tümü");
   const [showHesap, setShowHesap] = useState(false);
+  const [splitCount, setSplitCount] = useState<number | null>(null);
   const [pendingItems, setPendingItems] = useState<OrderItem[]>([]);
   const [overlay, setOverlay] = useState<OverlayState>({ mode: "closed" });
   const [itemModal, setItemModal] = useState<{ item: MenuItem; qty: number; note: string; selectedOptions: string[] } | null>(null);
@@ -434,6 +435,8 @@ ${rows}
     setOverlay({ mode: "closed" });
     setPendingItems([]);
     setSelectedCategory("Tümü");
+    setShowHesap(false);
+    setSplitCount(null);
   }
 
   const overlayTableNum =
@@ -799,6 +802,32 @@ ${rows}
                     <div className="flex justify-between items-center pt-2 border-t border-emerald-200 dark:border-emerald-800 mt-1">
                       <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Toplam</span>
                       <span className="text-base font-bold text-emerald-700 dark:text-emerald-400">{formatCurrencyInt(tableTotal_)}</span>
+                    </div>
+
+                    {/* Hesabı Böl */}
+                    <div className="pt-2 border-t border-emerald-200 dark:border-emerald-800">
+                      <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider mb-2">Hesabı Böl</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[2,3,4,5,6,7,8,9,10].map(n => (
+                          <button
+                            key={n}
+                            onClick={() => setSplitCount(prev => prev === n ? null : n)}
+                            className={`w-9 h-9 rounded-xl text-sm font-bold transition-all ${
+                              splitCount === n
+                                ? "bg-emerald-600 text-white shadow-md scale-105"
+                                : "bg-white dark:bg-emerald-900/40 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-800/50"
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                      {splitCount !== null && (
+                        <div className="mt-3 rounded-2xl bg-emerald-600 text-white px-4 py-3 flex items-center justify-between shadow-md">
+                          <span className="text-sm font-semibold opacity-90">{splitCount} kişi × kişi başı</span>
+                          <span className="text-xl font-bold">{formatCurrencyInt(Math.ceil(tableTotal_ / splitCount))}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
