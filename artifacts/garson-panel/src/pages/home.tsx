@@ -145,20 +145,25 @@ export default function Home() {
   const playNotifSound = useCallback(() => {
     try {
       const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      [[0, 660], [0.18, 880], [0.36, 660]].forEach(([t, freq]) => {
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-6, ctx.currentTime);
+      compressor.ratio.setValueAtTime(4, ctx.currentTime);
+      compressor.connect(ctx.destination);
+      // Çift bip: kısa-kısa, yüksek ve keskin
+      [[0, 1046], [0.22, 1046], [0.44, 1318]].forEach(([t, freq]) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = "sine";
+        osc.type = "square";
         osc.frequency.setValueAtTime(freq, ctx.currentTime + t);
         gain.gain.setValueAtTime(0, ctx.currentTime + t);
-        gain.gain.linearRampToValueAtTime(0.45, ctx.currentTime + t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.16);
+        gain.gain.linearRampToValueAtTime(0.75, ctx.currentTime + t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.18);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(compressor);
         osc.start(ctx.currentTime + t);
-        osc.stop(ctx.currentTime + t + 0.18);
+        osc.stop(ctx.currentTime + t + 0.2);
       });
-      setTimeout(() => ctx.close(), 2000);
+      setTimeout(() => ctx.close(), 2500);
     } catch {}
   }, []);
 
