@@ -182,19 +182,18 @@ export default function Salon() {
     setTables(prev => {
       const data = prev[tableNum];
       if (!data) return prev;
-      return {
-        ...prev,
-        [tableNum]: {
-          items: data.items.map(i => {
-            if (i.id !== itemId) return i;
-            const current = i.options ?? [];
-            const next = current.includes(option)
-              ? current.filter(o => o !== option)
-              : [...current, option];
-            return { ...i, options: next.length > 0 ? next : undefined };
-          }),
-        },
-      };
+      const newItems = data.items.map(i => {
+        if (i.id !== itemId) return i;
+        const current = i.options ?? [];
+        const next = current.includes(option)
+          ? current.filter(o => o !== option)
+          : [...current, option];
+        return { ...i, options: next.length > 0 ? next : undefined };
+      });
+      const newState = { ...prev, [tableNum]: { items: newItems } };
+      saveTablesForZone(activeZone, newState);
+      syncLocalToApi(tableNum, newItems);
+      return newState;
     });
   };
 
@@ -300,6 +299,34 @@ export default function Salon() {
     setTables(next);
     saveTablesForZone(activeZone, next);
   }, [activeZone]);
+
+  // ─── API sync: admin lokal masaları garson paneline yansıt ────────────────
+  const syncTimers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+
+  const syncLocalToApi = useCallback((tableNum: number, items: TableItem[]) => {
+    if (activeZone !== "salon") return; // sadece salon zone API ile konuşur
+    if (syncTimers.current[tableNum]) clearTimeout(syncTimers.current[tableNum]);
+    syncTimers.current[tableNum] = setTimeout(async () => {
+      if (items.length === 0) {
+        // ürün kalmadıysa masayı API'den de sil
+        await fetch(`/api/salon/tables/${tableNum}?restaurantId=${restaurantId}`, { method: "DELETE" }).catch(() => {});
+      } else {
+        const apiItems = items.map(it => ({
+          menuItemId: it.id,
+          name: it.name,
+          quantity: it.qty,
+          price: it.price,
+          ...(it.options?.length ? { options: it.options } : {}),
+        }));
+        await fetch(`/api/salon/tables/${tableNum}/order`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ restaurantId, items: apiItems }),
+        }).catch(() => {});
+      }
+      refetchApiTables();
+    }, 600);
+  }, [activeZone, restaurantId, refetchApiTables]);
 
   const fetchMenu = useCallback(async () => {
     if (menuItems.length > 0) return;
@@ -408,8 +435,15 @@ export default function Salon() {
   };
 
   const openTable = (num: number) => {
-    // Önce garson API'sinde açık mı bak
-    const apiT = apiTables.find(t => t.tableNumber === num);
+    // Önce lokalde açık mı bak (admin'in kendi açtığı masa)
+    const localData = tables[num];
+    if (localData && localData.items.length > 0) {
+      setActiveTable(num);
+      fetchMenu();
+      return;
+    }
+    // Garson API'sinde açık mı bak
+    const apiT = activeZone === "salon" ? apiTables.find(t => t.tableNumber === num) : undefined;
     if (apiT) {
       setGarsonCheckoutPayment("cash");
       setGarsonTable(apiT);
@@ -432,6 +466,7 @@ export default function Salon() {
       nextItems = [...prev.items, { id: item.id, name: item.name, qty: 1, price }];
     }
     updateTables({ ...tables, [tableNum]: { items: nextItems } });
+    syncLocalToApi(tableNum, nextItems);
   };
 
   const changeQty = (tableNum: number, itemId: number, delta: number) => {
@@ -446,11 +481,13 @@ export default function Salon() {
     } else {
       updateTables(next);
     }
+    syncLocalToApi(tableNum, nextItems);
   };
 
   const clearTable = (tableNum: number) => {
     const { [tableNum]: _, ...rest } = tables;
     updateTables(rest);
+    syncLocalToApi(tableNum, []); // masayı API'den de sil
     setConfirmClear(null);
     if (activeTable === tableNum) setActiveTable(null);
     toast({ title: `Masa ${tableNum} temizlendi` });
@@ -461,7 +498,7 @@ export default function Salon() {
     setCheckoutTable(tableNum);
   };
 
-  const confirmCheckout = (paymentMethod: "cash" | "card") => {
+  const confirmCheckout = async (paymentMethod: "cash" | "card") => {
     const tableNum = checkoutTable;
     if (tableNum === null) return;
     const data = tables[tableNum];
@@ -480,6 +517,14 @@ export default function Salon() {
     updateTables(rest);
     setCheckoutTable(null);
     setActiveTable(null);
+    // API'de açık masa varsa onu da kapat (garson panelinden silinsin)
+    if (activeZone === "salon") {
+      fetch(`/api/salon/tables/${tableNum}/checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, paymentMethod }),
+      }).then(() => refetchApiTables()).catch(() => {});
+    }
     toast({
       title: `Masa ${tableNum} hesabı alındı`,
       description: `${formatCurrency(total)} · ${paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}`,
