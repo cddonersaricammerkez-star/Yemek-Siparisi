@@ -3,7 +3,7 @@ import { useRestaurant } from "@/context/RestaurantContext";
 import { useToast } from "@/hooks/use-toast";
 import {
   format, startOfWeek, endOfWeek, startOfMonth, endOfMonth,
-  startOfYear, endOfYear, parseISO, isWithinInterval, parse
+  startOfYear, endOfYear, startOfDay, endOfDay, parseISO, isWithinInterval, parse
 } from "date-fns";
 import { tr } from "date-fns/locale";
 import {
@@ -43,7 +43,7 @@ function fmt(n: number) {
 function getPeriodRange(period: Period, referenceDate: Date, customFrom: string, customTo: string): { from: Date; to: Date } {
   switch (period) {
     case "gunluk":
-      return { from: referenceDate, to: referenceDate };
+      return { from: startOfDay(referenceDate), to: endOfDay(referenceDate) };
     case "haftalik":
       return { from: startOfWeek(referenceDate, { locale: tr }), to: endOfWeek(referenceDate, { locale: tr }) };
     case "aylik":
@@ -51,8 +51,8 @@ function getPeriodRange(period: Period, referenceDate: Date, customFrom: string,
     case "yillik":
       return { from: startOfYear(referenceDate), to: endOfYear(referenceDate) };
     case "ozel": {
-      const f = customFrom ? parse(customFrom, "yyyy-MM-dd", new Date()) : startOfMonth(referenceDate);
-      const t = customTo ? parse(customTo, "yyyy-MM-dd", new Date()) : endOfMonth(referenceDate);
+      const f = customFrom ? startOfDay(parse(customFrom, "yyyy-MM-dd", new Date())) : startOfMonth(referenceDate);
+      const t = customTo ? endOfDay(parse(customTo, "yyyy-MM-dd", new Date())) : endOfMonth(referenceDate);
       return { from: f, to: t };
     }
   }
