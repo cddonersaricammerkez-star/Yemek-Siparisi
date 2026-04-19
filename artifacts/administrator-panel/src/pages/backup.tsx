@@ -7,7 +7,7 @@ import {
   PanelLeftClose, PanelLeftOpen, LayoutDashboard,
   BarChart3, Download, Trash2, Upload, RefreshCw,
   Loader2, AlertTriangle, CheckCircle2, Archive,
-  Store, ChevronDown, Activity, Database
+  Store, ChevronDown, Activity, FileSearch, Database
 } from "lucide-react";
 
 const API = "/api";
@@ -210,6 +210,7 @@ export default function BackupPage() {
     { path: "/", icon: LayoutDashboard, label: "Restoranlar" },
     { path: "/live", icon: Activity, label: "Canlı İzleme" },
     { path: "/reports", icon: BarChart3, label: "Raporlar" },
+    { path: "/data-viewer", icon: FileSearch, label: "Veri İnceleme" },
     { path: "/backup", icon: Archive, label: "Yedek / Arşiv" },
     { path: "/settings", icon: Settings, label: "Ayarlar" },
   ];

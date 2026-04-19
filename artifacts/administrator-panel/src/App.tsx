@@ -8,6 +8,7 @@ import ReportsPage from "@/pages/reports";
 import BackupPage from "@/pages/backup";
 import AnnouncementsPage from "@/pages/announcements";
 import LivePage from "@/pages/live";
+import DataViewerPage from "@/pages/data-viewer";
 
 const AUTH_KEY = "administrator_panel_auth";
 const USERNAME = "muratsen";
@@ -47,6 +48,7 @@ function Router() {
       <Route path="/backup" component={() => <ProtectedRoute component={BackupPage} />} />
       <Route path="/announcements" component={() => <ProtectedRoute component={AnnouncementsPage} />} />
       <Route path="/live" component={() => <ProtectedRoute component={LivePage} />} />
+      <Route path="/data-viewer" component={() => <ProtectedRoute component={DataViewerPage} />} />
       <Route path="/" component={() => <ProtectedRoute component={DashboardPage} />} />
       <Route component={NotFound} />
     </Switch>

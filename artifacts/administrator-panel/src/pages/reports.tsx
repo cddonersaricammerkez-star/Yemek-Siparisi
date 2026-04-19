@@ -11,7 +11,7 @@ import {
   CalendarDays, Store, Filter, Printer, CheckCircle2,
   TrendingUp, Banknote, CreditCard, Wifi, Package,
   Users, MapPin, Table2, Activity, Receipt, Calculator,
-  Building2, Minus, BadgePercent, Search, Hash, Map, X,
+  Building2, Minus, BadgePercent, Search, Hash, Map, X, FileSearch,
 } from "lucide-react";
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -849,6 +849,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       <nav className="flex-1 px-2 py-4 space-y-1">
         {navItem("Restoranlar", <LayoutDashboard className="w-4 h-4 flex-shrink-0" />, "/")}
         {navItem("Canlı İzleme", <Activity className="w-4 h-4 flex-shrink-0" />, "/live")}
+        {navItem("Veri İnceleme", <FileSearch className="w-4 h-4 flex-shrink-0" />, "/data-viewer")}
         {navItem("Raporlar", <BarChart3 className="w-4 h-4 flex-shrink-0" />, "/reports", true)}
         {navItem("Yedek / Arşiv", <Archive className="w-4 h-4 flex-shrink-0" />, "/backup")}
         {navItem("Ayarlar", <Settings className="w-4 h-4 flex-shrink-0" />, "/settings")}

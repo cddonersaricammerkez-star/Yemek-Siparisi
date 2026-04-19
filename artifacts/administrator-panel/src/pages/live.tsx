@@ -4,7 +4,7 @@ import { logout } from "@/App";
 import {
   ShieldCheck, LogOut, Settings,
   PanelLeftClose, PanelLeftOpen, LayoutDashboard,
-  BarChart3, Archive, Megaphone, Activity,
+  BarChart3, Archive, Megaphone, Activity, FileSearch,
   RefreshCw, Loader2, Clock, Store, Utensils,
   Truck, Smartphone, ShoppingBag, Package, CheckCircle2,
   AlertTriangle, Wifi, WifiOff, ChevronDown, ChevronUp,
@@ -282,6 +282,7 @@ export default function LivePage() {
         <nav className="flex-1 px-2 py-4 space-y-1">
           {sidebarItem("Restoranlar", <LayoutDashboard className="w-4 h-4" />, () => navigate("/"))}
           {sidebarItem("Canlı İzleme", <Activity className="w-4 h-4" />, () => navigate("/live"), true)}
+          {sidebarItem("Veri İnceleme", <FileSearch className="w-4 h-4" />, () => navigate("/data-viewer"))}
           {sidebarItem("Duyurular", <Megaphone className="w-4 h-4" />, () => navigate("/announcements"))}
           {sidebarItem("Raporlar", <BarChart3 className="w-4 h-4" />, () => navigate("/reports"))}
           {sidebarItem("Yedek / Arşiv", <Archive className="w-4 h-4" />, () => navigate("/backup"))}
