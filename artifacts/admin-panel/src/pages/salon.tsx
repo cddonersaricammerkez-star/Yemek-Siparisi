@@ -350,9 +350,9 @@ export default function Salon() {
   }, [activeZone]);
 
   // Masa kapanınca böl seçimini sıfırla
-  useEffect(() => {
-    setSalonSplitCount(null);
-  }, [activeTable]);
+  useEffect(() => { setSalonSplitCount(null); }, [activeTable]);
+  useEffect(() => { setSalonSplitCount(null); }, [garsonTable]);
+  useEffect(() => { setSalonSplitCount(null); }, [garsonEditTable]);
 
   const updateTables = useCallback((next: TablesState) => {
     setTables(next);
@@ -1573,7 +1573,32 @@ ${waiterLine}
 
                 {/* Alt: Hesap Al */}
                 {garsonEditTable.items.length > 0 && (
-                  <div className="flex-shrink-0 border-t border-border px-5 py-4">
+                  <div className="flex-shrink-0 border-t border-border px-5 py-4 space-y-3">
+                    {/* Hesabı Böl */}
+                    <div>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Hesabı Böl</p>
+                      <div className="flex flex-wrap gap-1 mb-2">
+                        {[2,3,4,5,6,7,8,9,10].map(n => (
+                          <button
+                            key={n}
+                            onClick={() => setSalonSplitCount(prev => prev === n ? null : n)}
+                            className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
+                              salonSplitCount === n
+                                ? "bg-emerald-600 text-white shadow-md scale-105"
+                                : "bg-secondary border border-border text-foreground hover:border-emerald-400 hover:text-emerald-700"
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                      {salonSplitCount !== null && (
+                        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-3 py-2 flex items-center justify-between mb-1">
+                          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{salonSplitCount} kişi · kişi başı</span>
+                          <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(Math.ceil(garsonEditTable.totalPrice / salonSplitCount))}</span>
+                        </div>
+                      )}
+                    </div>
                     <div className="flex items-center gap-3">
                       <div className="flex gap-2 flex-1">
                         <button
@@ -1666,6 +1691,32 @@ ${waiterLine}
                 <div className="pt-2 flex justify-between items-center font-bold">
                   <span className="text-sm">Toplam</span>
                   <span className="text-base text-green-600">{formatCurrency(garsonTable.totalPrice)}</span>
+                </div>
+
+                {/* Hesabı Böl */}
+                <div className="pt-3 border-t border-border/50">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Hesabı Böl</p>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[2,3,4,5,6,7,8,9,10].map(n => (
+                      <button
+                        key={n}
+                        onClick={() => setSalonSplitCount(prev => prev === n ? null : n)}
+                        className={`w-9 h-9 rounded-xl text-sm font-bold transition-all ${
+                          salonSplitCount === n
+                            ? "bg-emerald-600 text-white shadow-md scale-105"
+                            : "bg-secondary border border-border text-foreground hover:border-emerald-400 hover:text-emerald-700"
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  {salonSplitCount !== null && (
+                    <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 flex items-center justify-between">
+                      <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{salonSplitCount} kişi · kişi başı</span>
+                      <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(Math.ceil(garsonTable.totalPrice / salonSplitCount))}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
