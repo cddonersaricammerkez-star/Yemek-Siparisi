@@ -1739,44 +1739,46 @@ ${waiterLine}
                 const data = tables[checkoutTable];
                 const total = data ? tableTotal(data) : 0;
                 return (
-                  <div className="my-4 p-4 bg-secondary/40 rounded-xl space-y-1.5">
-                    {data?.items.map(item => (
-                      <div key={item.id} className="flex justify-between text-sm">
-                        <span className="text-foreground">{item.qty}× {item.name}</span>
-                        <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</span>
-                      </div>
-                    ))}
-                    <div className="border-t border-border pt-2 mt-2 flex justify-between font-bold text-base">
-                      <span className="text-foreground">Toplam</span>
-                      <span className="text-emerald-600">{formatCurrency(total)}</span>
-                    </div>
-                  </div>
-
-                  {/* Hesabı Böl */}
-                  <div className="mb-4">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Hesabı Böl</p>
-                    <div className="flex flex-wrap gap-1.5 mb-2">
-                      {[2,3,4,5,6,7,8,9,10].map(n => (
-                        <button
-                          key={n}
-                          onClick={() => setSalonSplitCount(prev => prev === n ? null : n)}
-                          className={`w-9 h-9 rounded-xl text-sm font-bold transition-all ${
-                            salonSplitCount === n
-                              ? "bg-emerald-600 text-white shadow-md scale-105"
-                              : "bg-secondary border border-border text-foreground hover:border-emerald-400 hover:text-emerald-700"
-                          }`}
-                        >
-                          {n}
-                        </button>
+                  <>
+                    <div className="my-4 p-4 bg-secondary/40 rounded-xl space-y-1.5">
+                      {data?.items.map(item => (
+                        <div key={item.id} className="flex justify-between text-sm">
+                          <span className="text-foreground">{item.qty}× {item.name}</span>
+                          <span className="text-muted-foreground font-medium">{formatCurrency(item.price * item.qty)}</span>
+                        </div>
                       ))}
-                    </div>
-                    {salonSplitCount !== null && (
-                      <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{salonSplitCount} kişi · kişi başı</span>
-                        <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(Math.ceil(total / salonSplitCount))}</span>
+                      <div className="border-t border-border pt-2 mt-2 flex justify-between font-bold text-base">
+                        <span className="text-foreground">Toplam</span>
+                        <span className="text-emerald-600">{formatCurrency(total)}</span>
                       </div>
-                    )}
-                  </div>
+                    </div>
+
+                    {/* Hesabı Böl */}
+                    <div className="mb-4">
+                      <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Hesabı Böl</p>
+                      <div className="flex flex-wrap gap-1.5 mb-2">
+                        {[2,3,4,5,6,7,8,9,10].map(n => (
+                          <button
+                            key={n}
+                            onClick={() => setSalonSplitCount(prev => prev === n ? null : n)}
+                            className={`w-9 h-9 rounded-xl text-sm font-bold transition-all ${
+                              salonSplitCount === n
+                                ? "bg-emerald-600 text-white shadow-md scale-105"
+                                : "bg-secondary border border-border text-foreground hover:border-emerald-400 hover:text-emerald-700"
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                      {salonSplitCount !== null && (
+                        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-2.5 flex items-center justify-between">
+                          <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{salonSplitCount} kişi · kişi başı</span>
+                          <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(Math.ceil(total / salonSplitCount))}</span>
+                        </div>
+                      )}
+                    </div>
+                  </>
                 );
               })()}
 
