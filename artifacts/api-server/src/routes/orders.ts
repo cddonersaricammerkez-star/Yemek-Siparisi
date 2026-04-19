@@ -55,6 +55,7 @@ const orderWithItemsSelect = {
   createdAt: ordersTable.createdAt,
   orderType: ordersTable.orderType,
   tableNumber: ordersTable.tableNumber,
+  salonZone: ordersTable.salonZone,
   waiterName: ordersTable.waiterName,
   courierName: ordersTable.courierName,
   scheduledDeliveryTime: ordersTable.scheduledDeliveryTime,
@@ -1177,10 +1178,11 @@ const salonOrderItemSchema = z.object({
   options: z.array(z.string()).optional(),
 });
 
-// GET /api/salon/tables — tüm açık masaları getir
+// GET /api/salon/tables — tüm açık masaları getir (opsiyonel ?zone= filtresi)
 router.get("/salon/tables", async (req, res) => {
   try {
     const restaurantId = parseInt((req.query.restaurantId as string) || "3");
+    const zone = (req.query.zone as string) || null;
     const tables = await db
       .select(orderWithItemsSelect)
       .from(ordersTable)
@@ -1189,7 +1191,8 @@ router.get("/salon/tables", async (req, res) => {
         and(
           eq(ordersTable.restaurantId, restaurantId),
           eq(ordersTable.orderType, "salon"),
-          eq(ordersTable.status, "salon_open")
+          eq(ordersTable.status, "salon_open"),
+          zone ? eq(ordersTable.salonZone, zone) : undefined
         )
       )
       .orderBy(ordersTable.tableNumber);
@@ -1212,15 +1215,16 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
       items: z.array(salonOrderItemSchema).min(1),
       note: z.string().optional(),
       waiterName: z.string().optional(),
+      salonZone: z.string().optional().default("salon"),
     }).safeParse(req.body);
 
     if (!parsed.success) {
       res.status(400).json({ error: "Geçersiz sipariş verisi" }); return;
     }
 
-    const { restaurantId, items, note, waiterName } = parsed.data;
+    const { restaurantId, items, note, waiterName, salonZone } = parsed.data;
 
-    // Bu masa için açık sipariş var mı?
+    // Bu masa + zone için açık sipariş var mı?
     const [existing] = await db
       .select()
       .from(ordersTable)
@@ -1229,22 +1233,15 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
           eq(ordersTable.restaurantId, restaurantId),
           eq(ordersTable.orderType, "salon"),
           eq(ordersTable.status, "salon_open"),
-          eq(ordersTable.tableNumber, tableNumber)
+          eq(ordersTable.tableNumber, tableNumber),
+          eq(ordersTable.salonZone, salonZone)
         )
       );
 
     if (existing) {
-      // Mevcut siparişe ürünleri ekle
-      const existingItems: any[] = Array.isArray(existing.items) ? existing.items : [];
-      const newItems = [...existingItems];
-      for (const incoming of items) {
-        const idx = newItems.findIndex((it: any) => it.menuItemId === incoming.menuItemId);
-        if (idx >= 0) {
-          newItems[idx] = { ...newItems[idx], quantity: newItems[idx].quantity + incoming.quantity };
-        } else {
-          newItems.push(incoming);
-        }
-      }
+      // Mevcut siparişi TAMAMEN güncellemek için gelen items'ı direkt kullan (garson)
+      // veya admin lokal sync için mevcut ürünlerle birleştir
+      const newItems = items; // Admin sync: gelen liste en güncel hali
       const newTotal = newItems.reduce((sum: number, it: any) => sum + it.price * it.quantity, 0);
       const [updated] = await db
         .update(ordersTable)
@@ -1277,6 +1274,7 @@ router.post("/salon/tables/:tableNumber/order", async (req, res) => {
           status: "salon_open",
           orderType: "salon",
           tableNumber,
+          salonZone,
           waiterName: waiterName ?? null,
         })
         .returning();
@@ -1332,13 +1330,20 @@ router.post("/salon/tables/:tableNumber/checkout", async (req, res) => {
     const parsed = z.object({
       restaurantId: z.number().int().default(3),
       paymentMethod: z.enum(["cash", "card", "online"]),
+      salonZone: z.string().optional(),
     }).safeParse(req.body);
     if (!parsed.success || isNaN(tableNumber)) {
       res.status(400).json({ error: "Geçersiz veri" }); return;
     }
-    const { restaurantId, paymentMethod } = parsed.data;
+    const { restaurantId, paymentMethod, salonZone } = parsed.data;
     const [existing] = await db.select().from(ordersTable).where(
-      and(eq(ordersTable.restaurantId, restaurantId), eq(ordersTable.orderType, "salon"), eq(ordersTable.status, "salon_open"), eq(ordersTable.tableNumber, tableNumber))
+      and(
+        eq(ordersTable.restaurantId, restaurantId),
+        eq(ordersTable.orderType, "salon"),
+        eq(ordersTable.status, "salon_open"),
+        eq(ordersTable.tableNumber, tableNumber),
+        salonZone ? eq(ordersTable.salonZone, salonZone) : undefined
+      )
     );
     if (!existing) { res.status(404).json({ error: "Açık masa siparişi bulunamadı" }); return; }
     const [closed] = await db.update(ordersTable)
@@ -1356,9 +1361,16 @@ router.delete("/salon/tables/:tableNumber", async (req, res) => {
   try {
     const tableNumber = parseInt(req.params.tableNumber);
     const restaurantId = parseInt((req.query.restaurantId as string) || "3");
+    const zone = (req.query.zone as string) || null;
     if (isNaN(tableNumber)) { res.status(400).json({ error: "Geçersiz masa" }); return; }
     const [existing] = await db.select().from(ordersTable).where(
-      and(eq(ordersTable.restaurantId, restaurantId), eq(ordersTable.orderType, "salon"), eq(ordersTable.status, "salon_open"), eq(ordersTable.tableNumber, tableNumber))
+      and(
+        eq(ordersTable.restaurantId, restaurantId),
+        eq(ordersTable.orderType, "salon"),
+        eq(ordersTable.status, "salon_open"),
+        eq(ordersTable.tableNumber, tableNumber),
+        zone ? eq(ordersTable.salonZone, zone) : undefined
+      )
     );
     if (!existing) { res.status(404).json({ error: "Açık masa bulunamadı" }); return; }
     await db.delete(ordersTable).where(eq(ordersTable.id, existing.id));

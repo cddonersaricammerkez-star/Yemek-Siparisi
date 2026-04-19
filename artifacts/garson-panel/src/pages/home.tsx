@@ -8,10 +8,33 @@ import {
 } from "lucide-react";
 import { formatCurrency, formatCurrencyInt } from "@/lib/format";
 
-const TABLE_COUNT = 20;
 const API = "/api";
 const GARSON_NAME_KEY = "garson_panel_waiter_name";
 const GARSON_RESTAURANT_KEY = "garson_panel_restaurant_id";
+const ZONE_CONFIG_KEY = "cd_masa_zone_config";
+
+type ZoneId = "salon" | "ustKat" | "bahce";
+type ZoneConfig = { enabled: boolean; count: number };
+type ZoneMap = Record<ZoneId, ZoneConfig>;
+const ZONE_IDS: ZoneId[] = ["salon", "ustKat", "bahce"];
+const ZONE_LABELS: Record<ZoneId, string> = { salon: "Salon", ustKat: "Üst Kat", bahce: "Bahçe" };
+const DEFAULT_ZONE_CONFIG: ZoneMap = {
+  salon: { enabled: true, count: 20 },
+  ustKat: { enabled: false, count: 10 },
+  bahce: { enabled: false, count: 10 },
+};
+function loadZoneConfig(): ZoneMap {
+  try {
+    const raw = localStorage.getItem(ZONE_CONFIG_KEY);
+    if (!raw) return DEFAULT_ZONE_CONFIG;
+    const parsed = JSON.parse(raw);
+    return {
+      salon: { ...DEFAULT_ZONE_CONFIG.salon, ...parsed.salon },
+      ustKat: { ...DEFAULT_ZONE_CONFIG.ustKat, ...parsed.ustKat },
+      bahce: { ...DEFAULT_ZONE_CONFIG.bahce, ...parsed.bahce },
+    };
+  } catch { return DEFAULT_ZONE_CONFIG; }
+}
 
 type MenuItem = {
   id: number;
@@ -36,6 +59,7 @@ type OrderItem = {
 type TableOrder = {
   id: number;
   tableNumber: number;
+  salonZone?: string | null;
   items: OrderItem[];
   totalPrice: number;
   status: string;
@@ -69,6 +93,10 @@ export default function Home() {
     return isNaN(parsed) ? 3 : parsed;
   });
   const [restaurants, setRestaurants] = useState<{ id: number; name: string }[]>([]);
+  const [zoneConfig, setZoneConfig] = useState<ZoneMap>(loadZoneConfig);
+  const [activeZone, setActiveZone] = useState<ZoneId>("salon");
+  const enabledZones = ZONE_IDS.filter(z => zoneConfig[z].enabled);
+  const tableCount = zoneConfig[activeZone].count;
   const [activeTables, setActiveTables] = useState<TableOrder[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
@@ -204,7 +232,7 @@ export default function Home() {
   // Admin masayı kapatınca overlay'i kapat — sadece sipariş DB'ye kaydedildikten sonra izle
   useEffect(() => {
     if (overlay.mode === "ordering" && tableCommittedRef.current) {
-      const stillActive = activeTables.some(t => t.tableNumber === overlay.tableNum);
+      const stillActive = activeTables.some(t => t.tableNumber === overlay.tableNum && (t.salonZone ?? "salon") === activeZone);
       if (!stillActive) {
         setOverlay({ mode: "closed" });
         setPendingItems([]);
@@ -214,7 +242,7 @@ export default function Home() {
   }, [activeTables]); // overlay bağımlılığı YOK — sadece activeTables değişince çalışır
 
   function handleTableClick(num: number) {
-    const isActive = activeTables.some(t => t.tableNumber === num);
+    const isActive = activeTables.some(t => t.tableNumber === num && (t.salonZone ?? "salon") === activeZone);
     setSelectedCategory("Tümü");
     setMenuSearch("");
     setOptionSearch("");
@@ -358,7 +386,7 @@ ${rows}
       const r = await fetch(`${API}/salon/tables/${tableNum}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId: restaurantId, items: pendingItems, waiterName: waiterName || undefined }),
+        body: JSON.stringify({ restaurantId: restaurantId, items: pendingItems, waiterName: waiterName || undefined, salonZone: activeZone }),
       });
       if (!r.ok) throw new Error();
       const sentItems = [...pendingItems];
@@ -384,7 +412,7 @@ ${rows}
   const overlayTableNum =
     overlay.mode !== "closed" ? overlay.tableNum : null;
   const currentTableOrder = activeTables.find(
-    t => t.tableNumber === overlayTableNum
+    t => t.tableNumber === overlayTableNum && (t.salonZone ?? "salon") === activeZone
   );
   const currentItems: OrderItem[] = currentTableOrder?.items ?? [];
   const categories = ["Tümü", ...Array.from(new Set(menuItems.map(m => m.category)))];
@@ -516,10 +544,10 @@ ${rows}
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span className="w-2.5 h-2.5 rounded-full bg-green-500 inline-block" />
-              <span>{activeTables.length} dolu</span>
+              <span>{activeTables.filter(t => (t.salonZone ?? "salon") === activeZone).length} dolu</span>
               <span className="text-border">·</span>
               <span className="w-2.5 h-2.5 rounded-full bg-border inline-block" />
-              <span>{TABLE_COUNT - activeTables.length} boş</span>
+              <span>{tableCount - activeTables.filter(t => (t.salonZone ?? "salon") === activeZone).length} boş</span>
             </div>
             <button
               onClick={() => fetchTables()}
@@ -539,10 +567,29 @@ ${rows}
           </div>
         </div>
 
+        {/* Zone Tabları (birden fazla zone aktifse göster) */}
+        {enabledZones.length > 1 && (
+          <div className="flex gap-2 mt-1">
+            {enabledZones.map(zId => (
+              <button
+                key={zId}
+                onClick={() => setActiveZone(zId)}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                  activeZone === zId
+                    ? "bg-primary text-white shadow-sm"
+                    : "bg-secondary text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {ZONE_LABELS[zId]}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Masa Grid */}
         <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
-          {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map(num => {
-            const order = activeTables.find(t => t.tableNumber === num);
+          {Array.from({ length: tableCount }, (_, i) => i + 1).map(num => {
+            const order = activeTables.find(t => t.tableNumber === num && (t.salonZone ?? "salon") === activeZone);
             const isActive = !!order;
             const isOverlayOpen = overlayTableNum === num;
 

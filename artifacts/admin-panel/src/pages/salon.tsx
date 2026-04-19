@@ -24,7 +24,7 @@ type DbHistoryOrder = {
 };
 
 type ApiOrderItem = { menuItemId: number; name: string; price: number; quantity: number; note?: string };
-type ApiTable = { id: number; tableNumber: number; items: ApiOrderItem[]; totalPrice: number; status: string; waiterName?: string | null };
+type ApiTable = { id: number; tableNumber: number; salonZone?: string | null; items: ApiOrderItem[]; totalPrice: number; status: string; waiterName?: string | null };
 
 function useApiTables(restaurantId: number) {
   const [apiTables, setApiTables] = useState<ApiTable[]>([]);
@@ -356,13 +356,14 @@ export default function Salon() {
   // ─── API sync: admin lokal masaları garson paneline yansıt ────────────────
   const syncTimers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
-  const syncLocalToApi = useCallback((tableNum: number, items: TableItem[]) => {
-    if (activeZone !== "salon") return; // sadece salon zone API ile konuşur
-    if (syncTimers.current[tableNum]) clearTimeout(syncTimers.current[tableNum]);
-    syncTimers.current[tableNum] = setTimeout(async () => {
+  const syncLocalToApi = useCallback((tableNum: number, items: TableItem[], zone?: ZoneId) => {
+    const syncZone = zone ?? activeZone;
+    const key = `${syncZone}-${tableNum}`;
+    if (syncTimers.current[key as any]) clearTimeout(syncTimers.current[key as any]);
+    (syncTimers.current as any)[key] = setTimeout(async () => {
       if (items.length === 0) {
         // ürün kalmadıysa masayı API'den de sil
-        await fetch(`/api/salon/tables/${tableNum}?restaurantId=${restaurantId}`, { method: "DELETE" }).catch(() => {});
+        await fetch(`/api/salon/tables/${tableNum}?restaurantId=${restaurantId}&zone=${syncZone}`, { method: "DELETE" }).catch(() => {});
       } else {
         const apiItems = items.map(it => ({
           menuItemId: it.id,
@@ -374,7 +375,7 @@ export default function Salon() {
         await fetch(`/api/salon/tables/${tableNum}/order`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ restaurantId, items: apiItems }),
+          body: JSON.stringify({ restaurantId, items: apiItems, salonZone: syncZone }),
         }).catch(() => {});
       }
       refetchApiTables();
@@ -495,8 +496,8 @@ export default function Salon() {
       fetchMenu();
       return;
     }
-    // Garson API'sinde açık mı bak
-    const apiT = activeZone === "salon" ? apiTables.find(t => t.tableNumber === num) : undefined;
+    // Garson API'sinde açık mı bak (zone + tableNumber ile eşleştir)
+    const apiT = apiTables.find(t => t.tableNumber === num && (t.salonZone ?? "salon") === activeZone);
     if (apiT) {
       setGarsonCheckoutPayment("cash");
       setGarsonTable(apiT);
@@ -571,13 +572,11 @@ export default function Salon() {
     setCheckoutTable(null);
     setActiveTable(null);
     // API'de açık masa varsa onu da kapat (garson panelinden silinsin)
-    if (activeZone === "salon") {
-      fetch(`/api/salon/tables/${tableNum}/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId, paymentMethod }),
-      }).then(() => refetchApiTables()).catch(() => {});
-    }
+    fetch(`/api/salon/tables/${tableNum}/checkout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId, paymentMethod, salonZone: activeZone }),
+    }).then(() => refetchApiTables()).catch(() => {});
     toast({
       title: `Masa ${tableNum} hesabı alındı`,
       description: `${formatCurrency(total)} · ${paymentMethod === "cash" ? "Nakit" : "Kredi Kartı"}`,

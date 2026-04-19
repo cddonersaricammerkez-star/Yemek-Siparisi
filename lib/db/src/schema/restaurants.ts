@@ -83,6 +83,7 @@ export const ordersTable = pgTable("orders", {
   status: text("status").notNull().default("pending"),
   orderType: text("order_type").notNull().default("delivery"),
   tableNumber: integer("table_number"),
+  salonZone: text("salon_zone"),
   waiterName: text("waiter_name"),
   rejectionReason: text("rejection_reason"),
   adminUpdated: boolean("admin_updated").notNull().default(false),

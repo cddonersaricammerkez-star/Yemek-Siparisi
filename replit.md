@@ -117,6 +117,11 @@ Salon orders use `orderType = "salon"`, `status = "salon_open"` until checkout (
 DB schema additions in `lib/db/src/schema/restaurants.ts`:
 - `ordersTable.orderType` (text, default "delivery")
 - `ordersTable.tableNumber` (integer, nullable)
+- `ordersTable.salonZone` (text, nullable) — "salon" | "ustKat" | "bahce", zone identifier for multi-zone salon support
+- `garsonNotificationsTable` — waiter call notification records
+- `garsonNotificationReadsTable` — read receipts for waiter notifications
+
+Zone support: Admin panel syncs all zones (Salon/Üst Kat/Bahçe) to API with `salonZone` field. Garson panel reads zone config from `cd_masa_zone_config` localStorage key, shows zone tabs when multiple zones are enabled, and filters table grid by active zone.
 
 ### `scripts` (`@workspace/scripts`)
 
