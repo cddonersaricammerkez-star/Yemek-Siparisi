@@ -6,6 +6,7 @@ import {
   Moon, Sun, LayoutGrid, FolderOpen, Settings2, Loader2,
   ImageIcon, Pencil, Upload, CheckCircle2, RotateCcw,
   Copy, Share2, UtensilsCrossed, Link2, Layers, Phone,
+  HardDrive, Download, AlertTriangle,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useToast } from "@/hooks/use-toast";
@@ -15,7 +16,7 @@ import { loadItemOptions, saveItemOptions, DEFAULT_ITEM_OPTIONS } from "./salon"
 
 const API = "/api";
 
-type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "marka" | "uygulama" | "platformlar";
+type Tab = "puanlama" | "kayan-yazi" | "kullanicilar" | "otomasyon" | "yazici" | "marka" | "uygulama" | "platformlar" | "yedekleme";
 
 export const PRINTER_SETTINGS_KEY = "cdDoner_printerSettings";
 export type PrinterSettings = {
@@ -2951,6 +2952,245 @@ function PlatformlarTab() {
   );
 }
 
+// ─── Yedekleme Tab ───────────────────────────────────────────────────────────
+function YedeklemeTab() {
+  const { restaurantId } = useRestaurant();
+  const { toast } = useToast();
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [lastBackupInfo, setLastBackupInfo] = useState<any>(null);
+  const [restoreResult, setRestoreResult] = useState<any>(null);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+
+  const handleExport = async () => {
+    if (!restaurantId) return;
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/backup/full/${restaurantId}`);
+      if (!res.ok) { toast({ title: "Hata", description: "Yedek alınamadı", variant: "destructive" }); return; }
+      const blob = await res.blob();
+      const data = JSON.parse(await blob.text());
+      setLastBackupInfo({ counts: data.counts, exportedAt: data.exportedAt, restaurantName: data.restaurantName });
+      // İndir
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cd-yedek-${restaurantId}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast({ title: "Yedek alındı", description: "Dosya indirmeye başlandı." });
+    } catch (err) {
+      toast({ title: "Hata", description: String(err), variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPendingFile(file);
+    setConfirmRestore(false);
+    setRestoreResult(null);
+  };
+
+  const handleRestore = async () => {
+    if (!pendingFile) return;
+    setImporting(true);
+    setRestoreResult(null);
+    try {
+      const text = await pendingFile.text();
+      const data = JSON.parse(text);
+      if (!data.version || !data.restaurantId || !data.data) {
+        toast({ title: "Geçersiz dosya", description: "Bu dosya geçerli bir yedek değil.", variant: "destructive" });
+        return;
+      }
+      const res = await fetch("/api/backup/full/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: text,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Bilinmeyen hata" }));
+        toast({ title: "Geri yükleme hatası", description: err.error, variant: "destructive" });
+        return;
+      }
+      const result = await res.json();
+      setRestoreResult(result);
+      setConfirmRestore(false);
+      setPendingFile(null);
+      toast({ title: "Geri yükleme tamamlandı", description: "Veriler başarıyla yüklendi." });
+    } catch (err) {
+      toast({ title: "Hata", description: String(err), variant: "destructive" });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const LABEL_MAP: Record<string, string> = {
+    menuItems: "Menü öğeleri", menuCategories: "Menü kategorileri", menuOptions: "Menü seçenekleri",
+    couriers: "Kuryeler", personnel: "Personel", workingHours: "Çalışma saatleri",
+    socialLinks: "Sosyal linkler", campaigns: "Kampanyalar", kasaEntries: "Kasa kayıtları",
+    addressBook: "Müşteri adresleri", cashCollections: "Nakit tahsilatlar",
+    orders: "Siparişler", orderMessages: "Sipariş mesajları", ratings: "Puanlamalar",
+    courierRatings: "Kurye puanlamaları", courierTransfers: "Kurye transferleri",
+    courierNotifications: "Kurye bildirimleri", courierNotificationReads: "Bildirim okunmaları",
+    appConfigs: "Uygulama ayarları", commissionRates: "Komisyon oranları",
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Dışa Aktar */}
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center">
+            <Download className="w-5 h-5 text-green-500" />
+          </div>
+          <div>
+            <h3 className="font-bold text-foreground">Yedek Al</h3>
+            <p className="text-sm text-muted-foreground">Tüm verileri JSON dosyası olarak indir</p>
+          </div>
+        </div>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          Siparişler, müşteri telefonları ve adresleri, kasa kayıtları, personel, kurye bilgileri,
+          menü, kampanyalar, çalışma saatleri ve daha fazlası tek bir dosyaya aktarılır.
+        </p>
+        <button
+          onClick={handleExport}
+          disabled={exporting}
+          className="flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white rounded-xl font-semibold text-sm transition-colors"
+        >
+          {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          {exporting ? "Hazırlanıyor..." : "Yedeği İndir"}
+        </button>
+
+        {lastBackupInfo && (
+          <div className="bg-secondary/40 rounded-xl p-4 space-y-2">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Son alınan yedek içeriği</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {Object.entries(lastBackupInfo.counts as Record<string, number>).map(([key, val]) => (
+                <div key={key} className="flex justify-between items-center bg-card rounded-lg px-3 py-1.5 text-xs">
+                  <span className="text-muted-foreground">{LABEL_MAP[key] ?? key}</span>
+                  <span className="font-bold text-foreground">{val}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Tarih: {new Date(lastBackupInfo.exportedAt).toLocaleString("tr-TR")} · {lastBackupInfo.restaurantName}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Geri Yükle */}
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+            <Upload className="w-5 h-5 text-blue-500" />
+          </div>
+          <div>
+            <h3 className="font-bold text-foreground">Yedekten Geri Yükle</h3>
+            <p className="text-sm text-muted-foreground">Daha önce alınan bir yedeği sisteme yükle</p>
+          </div>
+        </div>
+
+        <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 flex gap-2 items-start">
+          <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+          <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
+            Geri yükleme mevcut kayıtları <strong>silmez</strong>, sadece eksik olanları ekler.
+            Mevcut verilerle çakışan kayıtlar atlanır (ID bazlı).
+          </p>
+        </div>
+
+        <label className="flex items-center gap-3 px-4 py-3 border-2 border-dashed border-border rounded-xl cursor-pointer hover:border-primary/50 hover:bg-secondary/30 transition-colors group">
+          <FolderOpen className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
+          <div className="flex-1">
+            {pendingFile ? (
+              <div>
+                <p className="text-sm font-semibold text-foreground">{pendingFile.name}</p>
+                <p className="text-xs text-muted-foreground">{(pendingFile.size / 1024).toFixed(1)} KB</p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Yedek dosyasını seçin <span className="text-primary font-semibold">(*.json)</span></p>
+            )}
+          </div>
+          <input type="file" accept=".json,application/json" onChange={handleFileChange} className="hidden" />
+        </label>
+
+        {pendingFile && !confirmRestore && (
+          <button
+            onClick={() => setConfirmRestore(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-sm transition-colors"
+          >
+            <Upload className="w-4 h-4" />
+            Geri Yüklemeyi Başlat
+          </button>
+        )}
+
+        {confirmRestore && (
+          <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 space-y-3">
+            <p className="text-sm font-semibold text-red-600 dark:text-red-400">
+              Emin misiniz? Bu işlem geri alınamaz.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              <strong>{pendingFile?.name}</strong> dosyasındaki veriler sisteme eklenecek.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={handleRestore}
+                disabled={importing}
+                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white rounded-xl font-semibold text-sm transition-colors"
+              >
+                {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                {importing ? "Yükleniyor..." : "Evet, Geri Yükle"}
+              </button>
+              <button
+                onClick={() => { setConfirmRestore(false); setPendingFile(null); }}
+                className="px-4 py-2 bg-secondary hover:bg-secondary/80 text-foreground rounded-xl font-semibold text-sm transition-colors"
+              >
+                İptal
+              </button>
+            </div>
+          </div>
+        )}
+
+        {restoreResult && (
+          <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-4 space-y-2">
+            <p className="text-sm font-semibold text-green-600 dark:text-green-400 flex items-center gap-2">
+              <CheckCircle className="w-4 h-4" /> Geri yükleme tamamlandı
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {Object.entries(restoreResult.restored as Record<string, number>).map(([key, val]) => (
+                <div key={key} className="flex justify-between items-center bg-card rounded-lg px-3 py-1.5 text-xs">
+                  <span className="text-muted-foreground">{LABEL_MAP[key] ?? key}</span>
+                  <span className="font-bold text-foreground">{val}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bilgi */}
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-3">
+        <div className="flex items-center gap-2">
+          <HardDrive className="w-4 h-4 text-muted-foreground" />
+          <h3 className="font-semibold text-sm text-foreground">Yedek İçeriği</h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-muted-foreground">
+          {Object.values(LABEL_MAP).map(label => (
+            <div key={label} className="flex items-center gap-2">
+              <div className="w-1.5 h-1.5 rounded-full bg-primary/60" />
+              {label}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Settings Page ───────────────────────────────────────────────────────
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "marka", label: "Marka", icon: Store },
@@ -2961,6 +3201,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "otomasyon", label: "Otomasyon", icon: Zap },
   { id: "yazici", label: "Yazıcı", icon: Printer },
   { id: "platformlar", label: "Platformlar", icon: Layers },
+  { id: "yedekleme", label: "Yedekleme", icon: HardDrive },
 ];
 
 export default function Settings({ currentUserId, currentUser }: { currentUserId: number; currentUser: { id: number; username: string; restaurantId: number | null } }) {
@@ -3000,6 +3241,7 @@ export default function Settings({ currentUserId, currentUser }: { currentUserId
       {activeTab === "otomasyon" && <OtomasyonTab />}
       {activeTab === "yazici" && <YaziciTab />}
       {activeTab === "platformlar" && <PlatformlarTab />}
+      {activeTab === "yedekleme" && <YedeklemeTab />}
     </div>
   );
 }

@@ -349,6 +349,170 @@ async function syncSequences() {
   }
 }
 
+// ─── GET /api/backup/full/:restaurantId ──────────────────────────────────────
+// TAM yedek: restoran için tüm verileri dışa aktar (admin panel kullanır)
+router.get("/backup/full/:restaurantId", async (req: Request, res: Response) => {
+  const restaurantId = parseInt(req.params["restaurantId"] ?? "");
+  if (isNaN(restaurantId)) { res.status(400).json({ error: "Geçersiz restoran ID" }); return; }
+
+  // Her sorguyu güvenli şekilde çalıştır — hata varsa boş dizi döner
+  const safe = async (sql_: string): Promise<any[]> => {
+    try { return (await db.execute(sql.raw(sql_))).rows as any[]; }
+    catch (e) { console.warn("Backup query skipped:", String(e).slice(0, 120)); return []; }
+  };
+
+  try {
+    const restaurantRows = await safe(`SELECT * FROM restaurants WHERE id = ${restaurantId}`);
+
+    // restaurant_id'ye göre filtreli tablolar
+    const menuItems       = await safe(`SELECT * FROM menu_items WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const menuCategories  = await safe(`SELECT * FROM menu_categories WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const menuOptions     = await safe(`SELECT * FROM menu_options WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const personnel       = await safe(`SELECT * FROM personnel WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const kasaEntries     = await safe(`SELECT * FROM kasa_entries WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const addressBook     = await safe(`SELECT * FROM customer_address_book WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const appConfigs      = await safe(`SELECT * FROM app_configs WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const commissionRates = await safe(`SELECT * FROM commission_rates WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const courierNotifications = await safe(`SELECT * FROM courier_notifications WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+
+    // Global tablolar (restaurant_id filtresi yok)
+    const couriers     = await safe(`SELECT * FROM couriers ORDER BY id`);
+    const workingHours = await safe(`SELECT * FROM working_hours ORDER BY id`);
+    const socialLinks  = await safe(`SELECT * FROM social_links ORDER BY id`);
+    const campaigns    = await safe(`SELECT * FROM campaigns ORDER BY id`);
+
+    // Kuryeye bağlı tahsilatlar
+    const courierIds = couriers.map((c: any) => c.id as number);
+    let cashCollections: any[] = [];
+    if (courierIds.length > 0) {
+      cashCollections = await safe(`SELECT * FROM cash_collections WHERE courier_id IN (${courierIds.join(",")}) ORDER BY id`);
+    }
+
+    // Siparişler ve alt tabloları
+    const orders = await safe(`SELECT * FROM orders WHERE restaurant_id = ${restaurantId} ORDER BY id`);
+    const orderIds = orders.map((o: any) => o.id as number);
+
+    let orderMessages: any[] = [];
+    let ratings: any[] = [];
+    let courierRatings: any[] = [];
+    let courierTransfers: any[] = [];
+    if (orderIds.length > 0) {
+      const idList = orderIds.join(",");
+      orderMessages    = await safe(`SELECT * FROM order_messages WHERE order_id IN (${idList}) ORDER BY id`);
+      ratings          = await safe(`SELECT * FROM ratings WHERE order_id IN (${idList}) ORDER BY id`);
+      courierRatings   = await safe(`SELECT * FROM courier_ratings WHERE order_id IN (${idList}) ORDER BY id`);
+      courierTransfers = await safe(`SELECT * FROM courier_transfers WHERE order_id IN (${idList}) ORDER BY id`);
+    }
+
+    const cnIds = courierNotifications.map((n: any) => n.id as number);
+    let courierNotificationReads: any[] = [];
+    if (cnIds.length > 0) {
+      courierNotificationReads = await safe(`SELECT * FROM courier_notification_reads WHERE notification_id IN (${cnIds.join(",")}) ORDER BY id`);
+    }
+
+    const data = {
+      restaurant: restaurantRows[0] ?? null,
+      menuItems, menuCategories, menuOptions, couriers, personnel,
+      workingHours, socialLinks, campaigns, kasaEntries, addressBook,
+      cashCollections, appConfigs, commissionRates, orders, orderMessages,
+      ratings, courierRatings, courierTransfers, courierNotifications, courierNotificationReads,
+    };
+
+    const counts: Record<string, number> = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (Array.isArray(v)) counts[k] = v.length;
+    }
+
+    const payload = { version: 2, exportedAt: new Date().toISOString(), restaurantId, restaurantName: restaurantRows[0]?.name ?? "", counts, data };
+
+    const filename = `cd-yedek-${restaurantId}-${new Date().toISOString().slice(0, 10)}.json`;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.json(payload);
+  } catch (err) {
+    console.error("Full backup export error:", err);
+    res.status(500).json({ error: "Dışa aktarma başarısız: " + String(err) });
+  }
+});
+
+// ─── POST /api/backup/full/restore ──────────────────────────────────────────
+// TAM geri yükleme — sütun adlarını doğrudan veri satırından okur (şemadan bağımsız)
+router.post("/backup/full/restore", async (req: Request, res: Response) => {
+  const body = req.body as any;
+  if (!body || !body.version || !body.data || !body.restaurantId) {
+    res.status(400).json({ error: "Geçersiz yedek dosyası formatı" });
+    return;
+  }
+
+  const d = body.data;
+  const results: Record<string, number> = {};
+
+  // Satırdan sütunları dinamik oku, ON CONFLICT (id) DO NOTHING ile ekle
+  const upsertRows = async (tableName: string, rows: any[]) => {
+    if (!rows?.length) { results[tableName] = 0; return; }
+    let count = 0;
+    for (const row of rows) {
+      const cols = Object.keys(row).filter(k => k !== "__proto__");
+      if (!cols.length) continue;
+      const values = cols.map(c => {
+        const v = row[c];
+        if (v === null || v === undefined) return "NULL";
+        if (typeof v === "boolean") return v ? "true" : "false";
+        if (typeof v === "number") return String(v);
+        if (typeof v === "object") return sqlJson(v);
+        return sqlStr(String(v));
+      });
+      try {
+        await db.execute(sql.raw(
+          `INSERT INTO ${tableName} (${cols.join(",")}) VALUES (${values.join(",")}) ON CONFLICT (id) DO NOTHING`
+        ));
+        count++;
+      } catch (_) {}
+    }
+    results[tableName] = count;
+  };
+
+  try {
+    // Restore sırası: bağımlılık zinciri gözetilmeli (FK kısıtları)
+    await upsertRows("menu_categories", d.menuCategories ?? []);
+    await upsertRows("menu_items", d.menuItems ?? []);
+    await upsertRows("menu_options", d.menuOptions ?? []);
+    await upsertRows("couriers", d.couriers ?? []);
+    await upsertRows("personnel", d.personnel ?? []);
+    await upsertRows("working_hours", d.workingHours ?? []);
+    await upsertRows("social_links", d.socialLinks ?? []);
+    await upsertRows("campaigns", d.campaigns ?? []);
+    await upsertRows("kasa_entries", d.kasaEntries ?? []);
+    await upsertRows("customer_address_book", d.addressBook ?? []);
+    await upsertRows("cash_collections", d.cashCollections ?? []);
+    await upsertRows("app_configs", d.appConfigs ?? []);
+    await upsertRows("commission_rates", d.commissionRates ?? []);
+    await upsertRows("orders", d.orders ?? []);
+    await upsertRows("order_messages", d.orderMessages ?? []);
+    await upsertRows("ratings", d.ratings ?? []);
+    await upsertRows("courier_ratings", d.courierRatings ?? []);
+    await upsertRows("courier_transfers", d.courierTransfers ?? []);
+    await upsertRows("courier_notifications", d.courierNotifications ?? []);
+    await upsertRows("courier_notification_reads", d.courierNotificationReads ?? []);
+
+    // Sequence senkronizasyonu
+    const seqTables = [
+      "menu_categories","menu_items","menu_options","couriers","personnel",
+      "working_hours","social_links","campaigns","kasa_entries","customer_address_book",
+      "cash_collections","app_configs","commission_rates","orders","order_messages",
+      "ratings","courier_ratings","courier_transfers","courier_notifications","courier_notification_reads",
+    ];
+    for (const t of seqTables) {
+      try { await db.execute(sql.raw(`SELECT setval(pg_get_serial_sequence('${t}','id'), COALESCE((SELECT MAX(id) FROM ${t}),1))`)); } catch (_) {}
+    }
+
+    res.json({ success: true, restored: results });
+  } catch (err) {
+    console.error("Full backup restore error:", err);
+    res.status(500).json({ error: "Geri yükleme başarısız: " + String(err) });
+  }
+});
+
 function sqlStr(val: string): string {
   return "'" + String(val).replace(/'/g, "''") + "'";
 }
