@@ -276,7 +276,7 @@ function AnnouncementsTicker({ restaurantId }: { restaurantId: number }) {
       </div>
       <div className="flex-1 overflow-hidden">
         <div className="ticker-track">
-          <span className="px-6 py-2 text-xs font-medium text-amber-800 dark:text-amber-200">{doubled}</span>
+          <span className="px-6 py-2 text-sm font-semibold text-black dark:text-black">{doubled}</span>
         </div>
       </div>
       <button
