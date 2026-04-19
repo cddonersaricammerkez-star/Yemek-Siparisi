@@ -80,6 +80,7 @@ export default function Menu() {
   const [collapsedCats, setCollapsedCats] = useState<Set<string>>(new Set());
   const [collapsedInactive, setCollapsedInactive] = useState<Set<string>>(new Set());
   const [categoryToggleLoading, setCategoryToggleLoading] = useState<Set<string>>(new Set());
+  const [lockedCategory, setLockedCategory] = useState<string | null>(null);
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
@@ -126,6 +127,7 @@ export default function Menu() {
   const closeAndReset = () => {
     setIsModalOpen(false);
     setEditingId(null);
+    setLockedCategory(null);
     setCurrentImageUrl(null);
     setPreviewSrc(null);
     form.reset({ name: "", description: "", price: undefined, discountPrice: "", campaignLabel: "", category: "", available: true });
@@ -133,6 +135,7 @@ export default function Menu() {
 
   const handleAddForCategory = (category: string) => {
     setEditingId(null);
+    setLockedCategory(category);
     setCurrentImageUrl(null);
     setPreviewSrc(null);
     form.reset({ name: "", description: "", price: undefined, discountPrice: "", campaignLabel: "", category, available: true });
@@ -141,6 +144,7 @@ export default function Menu() {
 
   const handleEdit = (item: any) => {
     setEditingId(item.id);
+    setLockedCategory(null);
     setCurrentImageUrl(item.imageUrl ?? null);
     setPreviewSrc(imageServingUrl(item.imageUrl));
     form.reset({
@@ -629,7 +633,13 @@ export default function Menu() {
 
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-foreground">Kategori <span className="text-destructive">*</span></label>
-                  {modalCategories.length > 0 ? (
+                  {lockedCategory ? (
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-2.5 rounded-xl text-sm font-semibold border-2 border-primary bg-primary/10 text-primary">
+                        {lockedCategory}
+                      </span>
+                    </div>
+                  ) : modalCategories.length > 0 ? (
                     <div className="grid grid-cols-3 gap-2">
                       {modalCategories.map(cat => {
                         const selected = form.watch("category") === cat.name;
